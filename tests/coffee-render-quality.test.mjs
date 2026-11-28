@@ -40,8 +40,8 @@ test('phone, coarse-pointer and high-DPI profiles obey pixel budgets after resiz
     for(const [width,height] of [[390,844],[844,390],[1920,1080],[3840,2160]]) {
       budget.resize(width,height);assertBudget(renderer,profile);
     }
-    if(input.coarse||input.width<750){assert.equal(profile.mobile,true);assert.ok(profile.maxPixelRatio<=1.25);assert.ok(profile.shadowSize<=512);}
-    if(input.canvas){assert.ok(profile.maxPixelRatio<=1);assert.equal(profile.targetFps,20);}
+    if(input.coarse||input.width<750){assert.equal(profile.mobile,true);assert.ok(profile.maxPixelRatio<=2.25);assert.equal(profile.shadowSize,1024);}
+    if(input.canvas){assert.ok(profile.maxPixelRatio<=1.5);assert.equal(profile.targetFps,20);}
   }
 });
 
@@ -71,15 +71,77 @@ test('render interval gates 60 Hz callbacks and reset permits an immediate resum
   }
 });
 
-test('adaptive resolution reduces expensive frames and remains bounded while recovering',()=>{
+// Processed render frames, not raw requestAnimationFrame callbacks.
+function drive(budget,time,seconds,frameInterval,cost) {
+  for(let i=0;i<Math.ceil(seconds*1000/frameInterval);i++){
+    time+=frameInterval;budget.observe(frameInterval,cost,time);
+  }
+  return time;
+}
+
+test('retina phones start with a sharp frame and respect native low-DPI limits',()=>{
+  const profile=deviceProfile({width:390,pixelRatio:3,coarse:true});
+  const renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);budget.resize(390,844);
+  assert.equal(budget.pixelRatio,2.25);assert.equal(profile.maxPixels,2500000);
+  assert.equal(profile.minPixelRatio,1.5);assertBudget(renderer,profile);
+  const newPixels=renderer.width*renderer.height*renderer.ratio**2;
+  const oldPixels=390*844*1.25**2;
+  assert.ok(newPixels/oldPixels>3,'the default must actually improve the old phone raster budget');
+  for(const pixelRatio of [1,1.25]){
+    const lowProfile=deviceProfile({width:390,pixelRatio,coarse:true});
+    const lowRenderer=recordingRenderer(),lowBudget=createRenderBudget(lowRenderer,lowProfile);
+    lowBudget.resize(390,844);drive(lowBudget,0,120,100,90);
+    assert.ok(lowBudget.pixelRatio<=pixelRatio,'do not force a ratio above the physical display');
+    assert.ok(lowBudget.pixelRatio>=Math.min(pixelRatio,lowProfile.minPixelRatio));
+    assertBudget(lowRenderer,lowProfile);
+  }
+});
+
+test('brief startup and later stalls do not make a clear phone frame blurry',()=>{
   const profile=deviceProfile({width:390,pixelRatio:3}),renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);
   budget.resize(390,844);const initial=budget.pixelRatio;
-  for(let i=0;i<400;i++)budget.observe(75,60,8000+i*50);
-  assert.ok(budget.pixelRatio<initial,'expensive frames should lower resolution');
-  assert.ok(budget.pixelRatio>=.75);assertBudget(renderer,profile);
-  for(let i=0;i<1800;i++)budget.observe(1000/30,5,30000+i*1000/30);
-  assertBudget(renderer,profile);assert.ok(budget.pixelRatio<=initial);
-  budget.resize(2560,1440);assertBudget(renderer,profile);
+  let time=drive(budget,0,2,150,120); // Initial asset/shader work is not sustained overload.
+  assert.equal(budget.pixelRatio,initial);
+  time=drive(budget,time,10,1000/30,4);
+  assert.equal(budget.pixelRatio,initial);
+  time=drive(budget,time,1,100,80);
+  drive(budget,time,8,1000/30,4);
+  assert.equal(budget.pixelRatio,initial,'a short stall followed by normal frames must not reduce resolution');
+});
+
+test('sustained overload reduces resolution only down to the readable phone floor and later recovers',()=>{
+  const profile=deviceProfile({width:390,pixelRatio:3}),renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);
+  budget.resize(390,844);const initial=budget.pixelRatio;
+  let time=drive(budget,0,120,100,90);
+  assert.ok(budget.pixelRatio<initial,'sustained expensive frames should lower resolution');
+  assert.ok(budget.pixelRatio>=1.5-1e-10,'the phone must not fall back to sub-CSS-pixel rendering');
+  assert.ok(budget.pixelRatio<=1.53,'long overload should reach the bounded quality floor');
+  assertBudget(renderer,profile);
+  const reduced=budget.pixelRatio;
+  drive(budget,time,180,1000/30,4);
+  assert.ok(budget.pixelRatio>reduced+.1,'stable inexpensive frames should recover lost detail');
+  assert.ok(budget.pixelRatio<=initial+1e-10);assertBudget(renderer,profile);
+});
+
+test('resize restores available sharpness instead of retaining a large-viewport pixel cap',()=>{
+  const profile=deviceProfile({width:390,pixelRatio:3,coarse:true}),renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);
+  budget.resize(390,844);const initial=budget.pixelRatio;
+  budget.resize(3840,2160);assert.ok(budget.pixelRatio<1);assertBudget(renderer,profile);
+  budget.resize(844,390);assert.equal(budget.pixelRatio,initial,'returning to phone dimensions restores its backing resolution');
+  drive(budget,0,120,100,90);const reduced=budget.pixelRatio;
+  budget.resize(3840,2160);assertBudget(renderer,profile);
+  budget.resize(390,844);
+  assert.ok(Math.abs(budget.pixelRatio-reduced)<1e-8,'resize should preserve learned quality rather than silently pinning an absolute low DPR');
+  assertBudget(renderer,profile);
+});
+
+test('Canvas keeps its sharper bounded ratio even when the CPU compatibility renderer is slow',()=>{
+  const profile=deviceProfile({width:390,pixelRatio:3,coarse:true,canvas:true});
+  const renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);budget.resize(390,844);
+  assert.equal(budget.pixelRatio,1.5);assert.equal(profile.maxPixels,1050000);
+  const initial=budget.pixelRatio;drive(budget,0,120,100,90);
+  assert.equal(budget.pixelRatio,initial,'pixel lowering must not chase Canvas polygon CPU cost');
+  assertBudget(renderer,profile);
 });
 
 test('static batching preserves rotated, nonuniformly scaled geometry and ray hits',()=>{
@@ -158,7 +220,7 @@ test('mobile extrusion rebuild preserves bounds, closed faces, shared identity a
   assert.ok(reduced.boundingBox.max.distanceTo(expected.max)<1e-6);
   rays.forEach((ray,i)=>assert.ok(firstHit(ray,mesh).point.distanceTo(points[i])<1e-6,'all six closed faces retain their hit position'));
   assert.equal(reduced.parameters.options.steps,2);
-  assert.equal(reduced.parameters.options.curveSegments,4);assert.equal(reduced.parameters.options.bevelSegments,2);
+  assert.equal(reduced.parameters.options.curveSegments,6);assert.equal(reduced.parameters.options.bevelSegments,3);
   assert.equal(simplifyMobileGeometry(T,root).savedTriangles,0,'a second call does not simplify repeatedly');
   assert.equal(disposed,1);
 });
@@ -167,12 +229,12 @@ test('mobile surface caps preserve constructor openings, arcs, paths and existin
   const path=new T.CatmullRomCurve3([new T.Vector3(1,0,0),new T.Vector3(0,1,0),new T.Vector3(-1,0,0),new T.Vector3(0,-1,0)],true);
   const profile=[new T.Vector2(0,0),new T.Vector2(.7,0),new T.Vector2(.5,1),new T.Vector2(0,1)];
   const cases=[
-    [new T.TorusGeometry(1,.2,12,80,Math.PI*1.3),{radialSegments:6,tubularSegments:40}],
-    [new T.CylinderGeometry(1,.8,2,64,3,true,.2,Math.PI*1.3),{radialSegments:32}],
-    [new T.CylinderGeometry(1,.8,2,48,2,false),{radialSegments:32}],
-    [new T.LatheGeometry(profile,72,.3,Math.PI*1.7),{segments:32}],
-    [new T.TubeGeometry(path,72,.12,12,true),{tubularSegments:32,radialSegments:6}],
-    [new T.SphereGeometry(1,32,24,.4,Math.PI*1.5,.2,Math.PI*.7),{widthSegments:16,heightSegments:10}]
+    [new T.TorusGeometry(1,.2,12,80,Math.PI*1.3),{radialSegments:8,tubularSegments:56}],
+    [new T.CylinderGeometry(1,.8,2,64,3,true,.2,Math.PI*1.3),{radialSegments:48}],
+    [new T.CylinderGeometry(1,.8,2,64,2,false),{radialSegments:48}],
+    [new T.LatheGeometry(profile,72,.3,Math.PI*1.7),{segments:48}],
+    [new T.TubeGeometry(path,72,.12,12,true),{tubularSegments:48,radialSegments:8}],
+    [new T.SphereGeometry(1,32,24,.4,Math.PI*1.5,.2,Math.PI*.7),{widthSegments:20,heightSegments:14}]
   ];
   const root=new T.Group(),material=new T.MeshStandardMaterial();
   const meshes=cases.map(([geometry])=>{const mesh=new T.Mesh(geometry,material);root.add(mesh);return mesh;});

@@ -7,6 +7,7 @@ import {createModels} from '../games/coffee-ritual/models.js';
 import {createCafeRoom} from '../games/coffee-ritual/cafe-room.js';
 import {createVisitors} from '../games/coffee-ritual/visitors.js';
 import {CanvasRenderer} from '../games/coffee-ritual/canvas-renderer.js';
+import {createGameRenderer} from '../games/coffee-ritual/renderer-setup.js';
 import {CoffeeAudio} from '../games/coffee-ritual/audio.js';
 import {CafeState} from '../games/coffee-ritual/cafe-state.js';
 import {DRINKS} from '../games/coffee-ritual/recipes.js';
@@ -30,7 +31,7 @@ const context2d=()=>new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArr
 const document={...docEvents,hidden:false,getElementById(id){return id==='scene'?host:id==='status-text'?status:loading;},createElement(type){const e=element(),ctx=context2d();e.width=1;e.height=1;e.getContext=kind=>kind==='2d'?ctx:null;return e;}};
 globalThis.document=document;globalThis.window={};
 let now=0;
-const scope=vm.createContext({createCafeAtmosphere,simplifyMobileGeometry,createStreet,createCafeLighting,refineToolMaterials,deviceProfile,createRenderBudget,batchStaticMeshes,T,createModels,createCafeRoom,createVisitors,CanvasRenderer,CoffeeAudio,CafeState,DRINKS,document,window:{},matchMedia:()=>({matches:false}),devicePixelRatio:1,ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){this.fn();}},performance:{now:()=>now},requestAnimationFrame:noop,setTimeout:noop,console});
+const scope=vm.createContext({createGameRenderer,createCafeAtmosphere,simplifyMobileGeometry,createStreet,createCafeLighting,refineToolMaterials,deviceProfile,createRenderBudget,batchStaticMeshes,T,createModels,createCafeRoom,createVisitors,CanvasRenderer,CoffeeAudio,CafeState,DRINKS,document,window:{},matchMedia:()=>({matches:false}),devicePixelRatio:1,ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){this.fn();}},performance:{now:()=>now},requestAnimationFrame:noop,setTimeout:noop,console});
 const source=fs.readFileSync(new URL('../games/coffee-ritual/app.js',import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'');
 vm.runInContext(source,scope,{filename:'actual-app.js'});
 const run=code=>vm.runInContext(code,scope);

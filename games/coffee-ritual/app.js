@@ -3,6 +3,7 @@ import {createModels} from './models.js';
 import {createCafeRoom} from './cafe-room.js';
 import {createVisitors} from './visitors.js';
 import {CanvasRenderer} from './canvas-renderer.js';
+import {createGameRenderer} from './renderer-setup.js';
 import {CoffeeAudio} from './audio.js';
 import {CafeState} from './cafe-state.js';
 import {DRINKS} from './recipes.js';
@@ -15,10 +16,7 @@ const host=document.getElementById('scene'),statusText=document.getElementById('
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse=matchMedia('(pointer:coarse)').matches;
 const game=new CafeState(),audio=new CoffeeAudio();
-const surface=document.createElement('canvas');let gl=null;
-const antialias=!coarse&&host.clientWidth>=750;
-try{gl=surface.getContext('webgl2',{antialias,alpha:false,powerPreference:'high-performance'});}catch(_){}
-const renderer=gl?new T.WebGLRenderer({canvas:surface,context:gl,antialias}):new CanvasRenderer(T);
+const renderer=createGameRenderer(T,CanvasRenderer);
 const profile=deviceProfile({width:host.clientWidth,pixelRatio:devicePixelRatio,coarse,canvas:!!renderer.isCanvasRenderer});
 const renderBudget=createRenderBudget(renderer,profile);
 host.appendChild(renderer.domElement);
@@ -41,6 +39,7 @@ if(!profile.canvas){
 }
 host.setAttribute('data-renderer',profile.canvas?'canvas':'webgl2');
 host.setAttribute('data-quality',profile.mobile?'mobile':'desktop');
+host.setAttribute('data-antialias',String(!!renderer.getContextAttributes?.()?.antialias));
 host.setAttribute('data-shadow-size',profile.canvas?'0':String(profile.shadowSize));
 host.setAttribute('data-batched-draws',String(savedDraws));
 scene.updateMatrixWorld(true);
@@ -408,6 +407,7 @@ function frame(time){
   if(elapsed-lastRenderReport>1){
     lastRenderReport=elapsed;
     host.setAttribute('data-render-pixels',`${renderer.domElement.width}x${renderer.domElement.height}`);
+    host.setAttribute('data-pixel-ratio',renderBudget.pixelRatio.toFixed(2));
     host.setAttribute('data-draw-calls',String(renderer.info.render.calls));
     host.setAttribute('data-triangles',String(renderer.info.render.triangles));
     host.setAttribute('data-door-open',String(visitors.doorOpen));

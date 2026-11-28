@@ -2,30 +2,45 @@
 export function deviceProfile({width=1280,pixelRatio=1,coarse=false,canvas=false}={}) {
   const mobile=coarse||width<750;
   return {mobile,canvas,targetFps:canvas?20:mobile?30:60,
-    maxPixelRatio:Math.min(pixelRatio,canvas?1:mobile?1.25:1.6),
-    maxPixels:mobile?1050000:2400000,shadowSize:mobile?512:1024};
+    maxPixelRatio:Math.min(pixelRatio,canvas?1.5:mobile?2.25:1.6),
+    minPixelRatio:Math.min(pixelRatio,canvas?1:mobile?1.5:1),
+    maxPixels:mobile?(canvas?1050000:2500000):2400000,shadowSize:1024};
 }
 
 export function createRenderBudget(renderer,profile) {
-  let width=1,height=1,scale=profile.maxPixelRatio,lastFrame=-Infinity;
-  let averageInterval=1000/profile.targetFps,averageCost=0,samples=0,lastChange=0;
   const interval=1000/profile.targetFps;
+  let width=1,height=1,quality=1,scale=profile.maxPixelRatio,lastFrame=-Infinity;
+  let averageInterval=interval,averageCost=0,warmupStart=null,lastChange=-Infinity;
+  let slowSince=null,fastSince=null;
   const cap=()=>Math.min(profile.maxPixelRatio,Math.sqrt(profile.maxPixels/(width*height)));
-  function apply(){renderer.setPixelRatio(scale);renderer.setSize(width,height,false);}
+  const floor=()=>Math.min(profile.minPixelRatio??1,cap());
+  function apply(){
+    scale=Math.min(cap(),Math.max(floor(),cap()*quality));
+    renderer.setPixelRatio(scale);renderer.setSize(width,height,false);
+  }
   return {
     profile,
-    resize(w,h){width=Math.max(1,w);height=Math.max(1,h);scale=Math.min(scale,cap());apply();},
+    // Keep an adaptive fraction rather than the last absolute pixel ratio. A large
+    // viewport must not permanently blur the scene after returning to portrait.
+    resize(w,h){width=Math.max(1,w);height=Math.max(1,h);apply();},
     shouldRender(time){if(time-lastFrame<interval-.8)return false;lastFrame=time;return true;},
-    reset(){lastFrame=-Infinity;averageInterval=interval;samples=0;},
+    reset(){lastFrame=-Infinity;averageInterval=interval;averageCost=0;warmupStart=null;slowSince=null;fastSince=null;},
     observe(frameInterval,cost,time){
+      if(profile.canvas)return;
+      if(warmupStart===null)warmupStart=time;
       averageInterval+=.045*(Math.min(frameInterval,150)-averageInterval);
-      averageCost+=.045*(cost-averageCost);samples++;
-      if(profile.canvas||samples<90||time-lastChange<7000)return;
-      const minimum=Math.min(.75,cap());
+      averageCost+=.045*(cost-averageCost);
+      // Shader compilation and the first texture uploads are not steady load.
+      if(time-warmupStart<6000){slowSince=null;fastSince=null;return;}
+      const slow=averageInterval>interval*1.5||averageCost>interval*.88;
+      const fast=averageInterval<interval*1.2&&averageCost<interval*.72;
+      slowSince=slow?(slowSince??time):null;
+      fastSince=fast?(fastSince??time):null;
+      if(time-lastChange<6000)return;
       let next=scale;
-      if(averageInterval>interval*1.42||averageCost>interval*.87)next=Math.max(minimum,scale*.84);
-      else if(samples>240&&averageInterval<interval*1.13&&averageCost<interval*.5)next=Math.min(cap(),scale*1.08);
-      if(Math.abs(next-scale)>.035){scale=next;lastChange=time;samples=0;apply();}
+      if(slowSince!==null&&time-slowSince>=3000)next=Math.max(floor(),scale*.92);
+      else if(fastSince!==null&&time-fastSince>=6000)next=Math.min(cap(),scale*1.06);
+      if(Math.abs(next-scale)>.025){quality=next/cap();lastChange=time;slowSince=null;fastSince=null;apply();}
     },
     get pixelRatio(){return scale;},
     get averageFrameMs(){return averageInterval;}
@@ -43,7 +58,7 @@ export function simplifyMobileGeometry(T,root) {
     let next=null;
     switch(g.type){
       case 'ExtrudeGeometry': {
-        const o=p.options||{},curveSegments=Math.min(o.curveSegments??12,4),bevelSegments=Math.min(o.bevelSegments??3,2);
+        const o=p.options||{},curveSegments=Math.min(o.curveSegments??12,6),bevelSegments=Math.min(o.bevelSegments??3,3);
         if(curveSegments===(o.curveSegments??12)&&(o.bevelEnabled===false||bevelSegments===(o.bevelSegments??3)))return g;
         next=new T.ExtrudeGeometry(p.shapes,{...o,curveSegments,bevelSegments});
         // roundedGeometry centers its extrusion after construction. Preserve that
@@ -61,25 +76,25 @@ export function simplifyMobileGeometry(T,root) {
         break;
       }
       case 'TorusGeometry': {
-        const radial=Math.min(p.radialSegments,6),tubular=Math.min(p.tubularSegments,40);
+        const radial=Math.min(p.radialSegments,8),tubular=Math.min(p.tubularSegments,56);
         if(radial===p.radialSegments&&tubular===p.tubularSegments)return g;
         next=new T.TorusGeometry(p.radius,p.tube,radial,tubular,p.arc);break;
       }
       case 'CylinderGeometry': {
-        const radial=Math.min(p.radialSegments,32);if(radial===p.radialSegments)return g;
+        const radial=Math.min(p.radialSegments,48);if(radial===p.radialSegments)return g;
         next=new T.CylinderGeometry(p.radiusTop,p.radiusBottom,p.height,radial,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);break;
       }
       case 'LatheGeometry': {
-        const segments=Math.min(p.segments,32);if(segments===p.segments)return g;
+        const segments=Math.min(p.segments,48);if(segments===p.segments)return g;
         next=new T.LatheGeometry(p.points,segments,p.phiStart,p.phiLength);break;
       }
       case 'TubeGeometry': {
-        const radial=Math.min(p.radialSegments,6),tubular=Math.min(p.tubularSegments,32);
+        const radial=Math.min(p.radialSegments,8),tubular=Math.min(p.tubularSegments,48);
         if(radial===p.radialSegments&&tubular===p.tubularSegments)return g;
         next=new T.TubeGeometry(p.path,tubular,p.radius,radial,p.closed);break;
       }
       case 'SphereGeometry': {
-        const width=Math.min(p.widthSegments,16),height=Math.min(p.heightSegments,10);
+        const width=Math.min(p.widthSegments,20),height=Math.min(p.heightSegments,14);
         if(width===p.widthSegments&&height===p.heightSegments)return g;
         next=new T.SphereGeometry(p.radius,width,height,p.phiStart,p.phiLength,p.thetaStart,p.thetaLength);break;
       }

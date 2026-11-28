@@ -78,7 +78,7 @@ export function refineToolMaterials(T,root,profile) {
     for(const material of materials){
       if(!material||seen.has(material)||!material.isMeshStandardMaterial)continue;seen.add(material);
       if(material.metalness>.65&&!material.map){material.roughness=Math.max(.17,Math.min(.38,material.roughness));material.roughnessMap=brush;material.envMapIntensity=1.15;}
-      if(material.map)material.map.anisotropy=profile.mobile?2:4;
+      if(material.map)material.map.anisotropy=4;
     }
   });
   return {brush};
