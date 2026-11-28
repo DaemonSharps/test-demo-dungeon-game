@@ -6,30 +6,43 @@ import {CanvasRenderer} from './canvas-renderer.js';
 import {CoffeeAudio} from './audio.js';
 import {CafeState} from './cafe-state.js';
 import {DRINKS} from './recipes.js';
+import {createStreet} from './street.js';
+import {createCafeAtmosphere} from './atmosphere.js';
+import {createCafeLighting,refineToolMaterials} from './lighting.js';
+import {deviceProfile,createRenderBudget,batchStaticMeshes,simplifyMobileGeometry} from './render-quality.js';
 
 const host=document.getElementById('scene'),statusText=document.getElementById('status-text');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const coarse=matchMedia('(pointer:coarse)').matches;
 const game=new CafeState(),audio=new CoffeeAudio();
 const surface=document.createElement('canvas');let gl=null;
-try{gl=surface.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});}catch(_){}
-const renderer=gl?new T.WebGLRenderer({canvas:surface,context:gl,antialias:true}):new CanvasRenderer(T);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;renderer.setClearColor(0xf3d9e2,1);
+const antialias=!coarse&&host.clientWidth>=750;
+try{gl=surface.getContext('webgl2',{antialias,alpha:false,powerPreference:'high-performance'});}catch(_){}
+const renderer=gl?new T.WebGLRenderer({canvas:surface,context:gl,antialias}):new CanvasRenderer(T);
+const profile=deviceProfile({width:host.clientWidth,pixelRatio:devicePixelRatio,coarse,canvas:!!renderer.isCanvasRenderer});
+const renderBudget=createRenderBudget(renderer,profile);
 host.appendChild(renderer.domElement);
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,100);
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,180);
 const models=createModels(T);models.root.position.x=-2;scene.add(models.root);
-const cafe=createCafeRoom(T);scene.add(cafe.root);
+const street=createStreet(T,profile);scene.add(street.root);
+const cafe=createCafeRoom(T,profile);scene.add(cafe.root);
 const boardHome={position:cafe.statusBoard.position.clone(),quaternion:cafe.statusBoard.quaternion.clone()};
 cafe.statusBoard.userData.action='board';let boardInspect=false;
-const visitors=createVisitors(T);visitors.root.renderOrder=-1500;scene.add(visitors.root);
-scene.add(new T.HemisphereLight(0xfff0f4,0xc798a1,2.4));
-const sun=new T.DirectionalLight(0xfff8fb,3.4);sun.position.set(-10,14,4);sun.castShadow=true;
-Object.assign(sun.shadow.camera,{left:-10,right:10,top:9,bottom:-8,near:1,far:45});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.035;sun.shadow.bias=-.0002;scene.add(sun);
-const fill=new T.DirectionalLight(0xfff0f4,1.3);fill.position.set(10,9,8);scene.add(fill);
-if(!renderer.isCanvasRenderer){
-  const c=document.createElement('canvas');c.width=1024;c.height=512;const ctx=c.getContext('2d');const g=ctx.createLinearGradient(0,0,0,512);g.addColorStop(0,'#fff0f4');g.addColorStop(.5,'#c798a1');g.addColorStop(1,'#b56f8d');ctx.fillStyle=g;ctx.fillRect(0,0,1024,512);ctx.fillStyle='#fff8fb';ctx.fillRect(95,60,230,270);ctx.fillStyle='#733f59';ctx.fillRect(700,160,200,220);
-  const tex=new T.CanvasTexture(c);tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.SRGBColorSpace;const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromEquirectangular(tex).texture;scene.environmentIntensity=.8;tex.dispose();pmrem.dispose();
+const visitors=createVisitors(T,profile);visitors.root.renderOrder=-1500;scene.add(visitors.root);
+const lighting=createCafeLighting(T,renderer,scene,profile);
+const atmosphere=createCafeAtmosphere(T,{...profile,reduced});scene.add(atmosphere.root);
+refineToolMaterials(T,models.root,profile);
+let savedDraws=0;
+if(profile.mobile&&!profile.canvas)simplifyMobileGeometry(T,models.root);
+if(!profile.canvas){
+  const preserve=new Set(Object.values(models).filter(o=>o?.isObject3D));
+  preserve.add(models.powerSwitch.userData.rocker);preserve.add(models.steamKnob.userData.dial);
+  for(const root of [models.root,cafe.root,visitors.root])savedDraws+=batchStaticMeshes(T,root,preserve).savedDraws;
 }
+host.setAttribute('data-renderer',profile.canvas?'canvas':'webgl2');
+host.setAttribute('data-quality',profile.mobile?'mobile':'desktop');
+host.setAttribute('data-shadow-size',profile.canvas?'0':String(profile.shadowSize));
+host.setAttribute('data-batched-draws',String(savedDraws));
 scene.updateMatrixWorld(true);
 const v=()=>new T.Vector3(),world=o=>o.getWorldPosition(v());
 function setWorld(o,p){o.position.copy(o.parent?o.parent.worldToLocal(p.clone()):p);}
@@ -48,7 +61,7 @@ for(const [object,radius] of [[models.powerSwitch,.22],[models.grindLever,.24],[
 let width=1,height=1,elapsed=0,previousTime=performance.now(),hintUntil=0,helpPage=0,drag=null,hover=null,ready=true;
 const initialNarrow=host.clientWidth<750;
 const orbit={yaw:.10,pitch:.39,zoom:initialNarrow?1.5:1,x:initialNarrow?-.8:0,targetYaw:.10,targetPitch:.39,targetZoom:initialNarrow?1.5:1,targetX:initialNarrow?-.8:0};
-function resize(){const rect=host.getBoundingClientRect();width=Math.max(1,rect.width);height=Math.max(1,rect.height);renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();}
+function resize(){const rect=host.getBoundingClientRect();width=Math.max(1,rect.width);height=Math.max(1,rect.height);renderBudget.resize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(host);resize();
 function cameraUpdate(){orbit.yaw=T.MathUtils.lerp(orbit.yaw,orbit.targetYaw,.10);orbit.pitch=T.MathUtils.lerp(orbit.pitch,orbit.targetPitch,.10);orbit.zoom=T.MathUtils.lerp(orbit.zoom,orbit.targetZoom,.12);orbit.x=T.MathUtils.lerp(orbit.x,orbit.targetX,.10);const d=Math.max(16,13.3/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect))/orbit.zoom;const focus=new T.Vector3(orbit.x,.75,-.7);camera.position.set(focus.x+Math.sin(orbit.yaw)*Math.cos(orbit.pitch)*d,focus.y+Math.sin(orbit.pitch)*d,focus.z+Math.cos(orbit.yaw)*Math.cos(orbit.pitch)*d);camera.lookAt(focus);camera.updateMatrixWorld(true);}
 cameraUpdate();
@@ -282,7 +295,7 @@ renderer.domElement.addEventListener('pointerup',release);renderer.domElement.ad
 renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();orbit.targetZoom=T.MathUtils.clamp(orbit.targetZoom-e.deltaY*.001,.7,2.5);},{passive:false});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function pauseMachinery(){endGrab(true);game.grinding=false;selectMachineMode('heat',false);audio.stopAll();}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseMachinery();previousTime=performance.now();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseMachinery();previousTime=performance.now();renderBudget.reset();});
 host.addEventListener('keydown',e=>{if(e.key==='Escape'){pauseMachinery();boardInspect=false;}else if(e.key.toLowerCase()==='h')clickAction('help');else if(e.key.toLowerCase()==='m')clickAction('menu');else if(e.key==='Home')cameraHome();else if(e.key==='+'||e.key==='=')orbit.targetZoom=Math.min(2.5,orbit.targetZoom+.1);else if(e.key==='-')orbit.targetZoom=Math.max(.7,orbit.targetZoom-.1);});
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;audio.stopAll();const l=document.getElementById('loading');l.hidden=false;l.classList.remove('leaving');l.innerHTML='<span class="cup-mark">☕</span><p>Обнови страницу, чтобы вернуться в кофейню.</p>';});
 
@@ -368,8 +381,13 @@ function animateBoard(dt){
   board.getObjectByName('status-board-backing').renderOrder=raised?300:-820;
   board.getObjectByName('status-board-text').renderOrder=raised?301:-819;
 }
+let lastRenderReport=-1;
 function frame(time){
-  requestAnimationFrame(frame);const dt=Math.min(.1,(time-previousTime)/1000);previousTime=time;if(document.hidden||!ready)return;elapsed+=dt;
+  requestAnimationFrame(frame);
+  if(document.hidden||!ready){previousTime=time;renderBudget.reset();return;}
+  if(!renderBudget.shouldRender(time))return;
+  const frameStart=performance.now(),frameInterval=time-previousTime;
+  const dt=Math.min(.1,Math.max(0,frameInterval/1000));previousTime=time;elapsed+=dt;
   let edgePan=false;
   if(drag?.type==='grab'&&drag.moved&&!drag.target&&!drag.tampAttached&&width<750){const edge=Math.min(42,width*.11);const direction=drag.lastX<edge?-1:drag.lastX>width-edge?1:0;if(direction){orbit.targetX=T.MathUtils.clamp(orbit.targetX+direction*dt*3,-4,4);edgePan=true;}}
   cameraUpdate();animateBoard(dt);if(edgePan)moveGrab(drag,drag.lastX,drag.lastY);
@@ -380,10 +398,21 @@ function frame(time){
   if(milkPouring){positionMilkPitcher();const added=game.pourMilk(dt*.30);if(!game.needsMilk||!game.foamReady||added===0)finishMilkPour();}
   if(waterPouring){positionWaterKettle();const added=game.pourWater(dt*.34);if(!game.needsWater||added===0)finishWaterPour();}
   for(let i=tweens.length-1;i>=0;i--){const t=tweens[i],p=Math.min(1,(elapsed-t.start)/t.duration);t.update(p*p*(3-2*p));if(p===1){tweens.splice(i,1);t.done?.();}}
-  visitors.update(dt,elapsed);offerCup();drawState(dt);syncSounds();
+  visitors.update(dt,elapsed);street.update(dt,elapsed);
+  cafe.update(dt,elapsed,{doorOpen:visitors.doorOpen});lighting.update(elapsed);atmosphere.update(dt,elapsed);
+  offerCup();drawState(dt);syncSounds();
   const mode=machineModes[game.mode].label;if(mode!==lastMode){cafe.setMode(mode);models.setModeLabel(mode);lastMode=mode;}
   const order=visitors.phase==='collect'?'Спасибо!':visitors.order?.label||'Гость скоро придёт',orderSub=visitors.phase==='collect'?'Ваш заказ готов':visitors.order?recipeNote(visitors.order):'Меню — в книжке на стойке';if(order+'|'+orderSub!==lastOrder){cafe.setOrder(order,orderSub);lastOrder=order+'|'+orderSub;}
   guide();renderer.render(scene,camera);
+  renderBudget.observe(frameInterval,performance.now()-frameStart,time);
+  if(elapsed-lastRenderReport>1){
+    lastRenderReport=elapsed;
+    host.setAttribute('data-render-pixels',`${renderer.domElement.width}x${renderer.domElement.height}`);
+    host.setAttribute('data-draw-calls',String(renderer.info.render.calls));
+    host.setAttribute('data-triangles',String(renderer.info.render.triangles));
+    host.setAttribute('data-door-open',String(visitors.doorOpen));
+    host.setAttribute('data-visitor-phase',visitors.phase);
+  }
 }
 cafe.setSound(false);guide();requestAnimationFrame(frame);
 document.getElementById('loading').classList.add('leaving');setTimeout(()=>document.getElementById('loading').hidden=true,500);

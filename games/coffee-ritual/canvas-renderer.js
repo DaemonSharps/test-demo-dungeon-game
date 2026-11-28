@@ -20,6 +20,7 @@ export class CanvasRenderer {
     this._pool = [];
     this._count = 0;
     this._pv = new THREE.Matrix4();
+    this._frustum = new THREE.Frustum();
     this._world = new THREE.Matrix4();
     this._instance = new THREE.Matrix4();
     this._mvp = new THREE.Matrix4();
@@ -34,7 +35,7 @@ export class CanvasRenderer {
     }
   }
 
-  setPixelRatio(ratio) { this._ratio = Math.min(1.5, Math.max(1, ratio || 1)); }
+  setPixelRatio(ratio) { this._ratio = Math.min(1.5, Math.max(.25, ratio || 1)); }
   setSize(width, height, updateStyle = true) {
     this._width = Math.max(1, width); this._height = Math.max(1, height);
     this.domElement.width = Math.round(this._width * this._ratio);
@@ -140,6 +141,7 @@ export class CanvasRenderer {
   }
 
   _collectMesh(object, camera) {
+    if(object.frustumCulled && !this._frustum.intersectsObject(object))return;
     const geometry=this._detail(object.geometry), entry=this._geometry(geometry);
     if (!entry) return;
     const materialArray=Array.isArray(object.material) ? object.material : null;
@@ -233,12 +235,13 @@ export class CanvasRenderer {
   }
 
   render(scene,camera) {
-    const now=performance.now();if(now-this._lastTime<50)return;
+    const now=performance.now();if(now-this._lastTime<49)return;
     this._lastTime=now;
     if(!this.context)return;
     scene.updateMatrixWorld();camera.updateMatrixWorld();
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     this._pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    this._frustum.setFromProjectionMatrix(this._pv);
     const ce=camera.matrixWorld.elements;const vl=Math.hypot(ce[8],ce[9],ce[10])||1;
     this._view[0]=ce[8]/vl;this._view[1]=ce[9]/vl;this._view[2]=ce[10]/vl;
     this._count=0;
