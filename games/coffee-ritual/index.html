@@ -4,13 +4,49 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#733f59">
-  <meta name="description" content="Твоя маленькая кофейня. Готовь кофе своими руками, встречай гостей и никуда не спеши.">
+  <meta name="description" content="Твоя маленькая кофейня. Готовь кофе своими руками, встречай гостей и управляй четырёхминутной сменой.">
   <title>Пауза на кофе — маленькая кофейня</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23733f59'/%3E%3Cpath d='M25 35h43v30a17 17 0 0 1-17 17h-9a17 17 0 0 1-17-17zm43 5h6a12 12 0 0 1 0 24h-6M39 14v10m14-10v10' fill='none' stroke='%23fff0f4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=20261129-room-materials">
+  <link rel="stylesheet" href="./style.css?v=20261129-shifts">
 </head>
 <body>
   <main id="scene" tabindex="0" aria-label="Интерактивная кофейня. Нажимай на выключатели и перетаскивай предметы. Подсказки написаны на табличке на стойке. Перетаскивай пустое место, чтобы осмотреться; два пальца или колесо изменяют масштаб."></main>
+  <section id="career-overlay" class="career-overlay" aria-label="Меню кофейни" hidden>
+    <div id="career-menu" class="career-shell" hidden>
+      <div class="career-main">
+        <div class="career-brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 13h20v10a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8zm20 2h2a5 5 0 0 1 0 10h-3M13 4v5m7-5v5M5 33h25" stroke-linecap="round"/></svg><span>ВАША МАЛЕНЬКАЯ КОФЕЙНЯ</span></div>
+        <h1 id="career-title" tabindex="-1">Пауза<br>на кофе</h1>
+        <p class="career-lead">Четыре минуты за стойкой.<br>Знакомый ритуал, новый заказ.</p>
+        <dl class="career-stats" aria-label="Общая статистика">
+          <div><dt>Продано чашек</dt><dd id="career-sold">0</dd></div>
+          <div><dt>Общая выручка</dt><dd id="career-revenue">0 ₽</dd></div>
+          <div><dt>Завершено смен</dt><dd id="career-shifts">0</dd></div>
+          <div><dt>Общая прибыль</dt><dd id="career-profit">0 ₽</dd></div>
+        </dl>
+        <button id="start-shift" class="career-button career-primary" type="button"><span>Начать смену</span><span class="button-meta">4:00</span></button>
+        <p id="career-start-note" class="career-caption">Гость ждёт заказ 20 секунд. Правильный напиток приносит оплату.</p>
+      </div>
+      <aside class="career-sidebar" aria-label="Состояние кофейни">
+        <div class="career-balance"><span>Баланс кофейни</span><strong id="career-balance">3 000 ₽</strong></div>
+        <section class="career-stock"><h2>На полках</h2><dl><div><dt>Зёрна</dt><dd id="career-beans">500 г</dd></div><div><dt>Вода</dt><dd id="career-water">5 л</dd></div><div><dt>Молоко</dt><dd id="career-milk">3 л</dd></div></dl><p id="career-stock-note" class="career-caption">Стартовые запасы уже на месте. Остатки сохраняются между сменами.</p></section>
+        <button id="shop-button" class="career-button career-shop" type="button" disabled aria-describedby="shop-note"><span>Магазин</span><span class="soon-badge">Скоро</span></button>
+        <p id="shop-note" class="career-caption">Пополнение запасов появится в следующем обновлении.</p>
+        <section class="career-price-list"><h2>Наше меню</h2><dl><div><dt>Эспрессо</dt><dd id="price-espresso">200 ₽</dd></div><div><dt>Американо</dt><dd id="price-americano">250 ₽</dd></div><div><dt>Капучино</dt><dd id="price-cappuccino">350 ₽</dd></div></dl></section>
+        <details class="career-rates"><summary>Расходы кофейни</summary><p class="career-caption">Игровые цены для этой версии.</p><dl><div><dt>Зёрна, 1 кг</dt><dd id="rate-beans">1 200 ₽</dd></div><div><dt>Вода, 1 л</dt><dd id="rate-water">20 ₽</dd></div><div><dt>Молоко, 1 л</dt><dd id="rate-milk">100 ₽</dd></div><div><dt>Аренда за смену</dt><dd id="rate-rent">150 ₽</dd></div><div><dt>Свет за 4 минуты</dt><dd id="rate-electricity">15 ₽</dd></div></dl><p class="career-caption">Ингредиенты списываются при использовании, в том числе для неудачных напитков. Расходы оплачиваются при закрытии смены; свет — за отработанное время.</p></details>
+      </aside>
+    </div>
+    <div id="career-results" class="career-receipt" hidden>
+      <header class="receipt-header"><p id="report-eyebrow" class="career-eyebrow">СМЕНА 1</p><h1 id="report-title" tabindex="-1">Смена завершена</h1><p id="report-reason" class="career-lead">Время закрывать кофейню.</p></header>
+      <div class="receipt-highlight"><span>Результат смены</span><strong id="report-profit">0 ₽</strong><p id="report-overview">0 чашек · 4:00 за стойкой</p></div>
+      <div class="receipt-columns">
+        <section><h2>Продажи</h2><dl class="receipt-lines"><div><dt>Эспрессо <span id="sold-espresso" class="receipt-quantity">0 × 200 ₽</span></dt><dd id="income-espresso">0 ₽</dd></div><div><dt>Американо <span id="sold-americano" class="receipt-quantity">0 × 250 ₽</span></dt><dd id="income-americano">0 ₽</dd></div><div><dt>Капучино <span id="sold-cappuccino" class="receipt-quantity">0 × 350 ₽</span></dt><dd id="income-cappuccino">0 ₽</dd></div><div class="receipt-total"><dt>Выручка</dt><dd id="report-revenue">0 ₽</dd></div></dl><p id="report-guests" class="career-caption">Ушли без заказа: 0. Неверный напиток: 0.</p></section>
+        <section><h2>Расходы</h2><dl class="receipt-lines"><div><dt>Зёрна <span id="used-beans" class="receipt-quantity">0 г</span></dt><dd id="cost-beans">0 ₽</dd></div><div><dt>Вода <span id="used-water" class="receipt-quantity">0 мл</span></dt><dd id="cost-water">0 ₽</dd></div><div><dt>Молоко <span id="used-milk" class="receipt-quantity">0 мл</span></dt><dd id="cost-milk">0 ₽</dd></div><div><dt>Аренда</dt><dd id="cost-rent">0 ₽</dd></div><div><dt>Электричество</dt><dd id="cost-electricity">0 ₽</dd></div><div class="receipt-total"><dt>Всего расходов</dt><dd id="report-expenses">0 ₽</dd></div></dl></section>
+      </div>
+      <div class="receipt-balance"><span>Баланс после смены</span><strong id="report-balance">0 ₽</strong></div>
+      <p class="career-caption receipt-note">В расходах учтено всё использованное — даже кофе, который не удалось продать.</p>
+      <button id="continue-menu" class="career-button career-primary" type="button">В главное меню</button>
+    </div>
+  </section>
   <aside id="quality-controls" aria-label="Настройки игры" hidden>
     <button id="quality-toggle" type="button" title="Настройки" aria-expanded="false" aria-controls="quality-panel" aria-label="Настройки">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 3-.7 2.3-2 .9-2.2-.5-2.5 4.2 1.6 1.8v2.6l-1.6 1.8 2.5 4.2 2.2-.5 2 .9.7 2.3h5l.7-2.3 2-.9 2.2.5 2.5-4.2-1.6-1.8v-2.6l1.6-1.8-2.5-4.2-2.2.5-2-.9L14.5 3z" transform="translate(0 -1) scale(1 .95)"/><circle cx="12" cy="12" r="3.2"/></svg>
@@ -24,11 +60,17 @@
         <label class="quality-option"><input type="radio" name="graphics-quality" value="medium" checked><span><strong>Среднее</strong><small>Баланс чёткости и скорости</small></span></label>
         <label class="quality-option"><input type="radio" name="graphics-quality" value="high"><span><strong>Высокое</strong><small>Больше деталей и сглаживания</small></span></label>
       </fieldset>
+      <section id="settings-shift" class="settings-shift" aria-label="Текущая смена" hidden>
+        <div class="settings-shift-heading"><h3 id="settings-shift-title">Смена 1</h3><strong id="settings-shift-time">4:00</strong></div>
+        <p id="settings-shift-sales">0 чашек · 0 ₽</p>
+        <dl><div><dt>Зёрна</dt><dd id="settings-beans">500 г</dd></div><div><dt>Вода</dt><dd id="settings-water">5 л</dd></div><div><dt>Молоко</dt><dd id="settings-milk">3 л</dd></div></dl>
+        <button id="end-shift" type="button">Завершить смену</button><p class="career-caption">Выручка и расходы войдут в итоговый расчёт.</p>
+      </section>
     </section>
   </aside>
   <p id="status-text" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
   <div id="loading" aria-live="polite"><span class="cup-mark">☕</span><p>Открываем твою кофейню…</p></div>
   <noscript>Для кофейни нужно включить JavaScript.</noscript>
-  <script type="module">import('./app.js?v=20261129-room-materials').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.hidden=false;loading.innerHTML='<span class="cup-mark">☕</span><p>Кофейне нужна небольшая пауза.<br>Обнови страницу, чтобы зайти снова.</p>';});</script>
+  <script type="module">import('./app.js?v=20261129-shifts').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.hidden=false;loading.innerHTML='<span class="cup-mark">☕</span><p>Кофейне нужна небольшая пауза.<br>Обнови страницу, чтобы зайти снова.</p>';});</script>
 </body>
 </html>

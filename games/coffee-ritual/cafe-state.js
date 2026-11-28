@@ -1,5 +1,6 @@
-/* The café has no score, deadline or failure state. Time advances only through update(). */
-import { drinkById } from './recipes.js';
+/* Physical preparation state. The optional resource callback is supplied by the
+   shift ledger; transfers and discards never charge ingredients a second time. */
+import { drinkById } from './recipes.js?v=20261129-shifts';
 
 const EPSILON = 1e-8;
 const RECIPE_TOLERANCE = .012;
@@ -11,8 +12,16 @@ const clamp = (value, min = 0, max = 1) => Number.isFinite(value) ? Math.min(max
 const positive = value => Number.isFinite(value) && value > 0 ? value : 0;
 const close = (value, target) => Number.isFinite(value) && Math.abs(value - target) <= RECIPE_TOLERANCE + EPSILON;
 
+// Game-balance quantities, independent of the cup's visual coordinate fractions.
+export const RESOURCE_USE = Object.freeze({doseBeans:18,espressoWater:40,americanoWater:120,pitcherMilk:300,steamWater:5});
+
 export class CafeState {
-  constructor() {
+  constructor({consume} = {}) {
+    this._consume = typeof consume === 'function' ? consume : null;
+    this.reset();
+  }
+
+  reset() {
     this.power = false;
     this.heat = 0;
     this.mode = 'heat';
@@ -33,6 +42,13 @@ export class CafeState {
     this.pitcherMilk = 0;
     this.froth = 0;
     this.steaming = false;
+    return this;
+  }
+
+  takeResource(resource, quantity) {
+    quantity = positive(quantity);
+    if (!quantity) return 0;
+    return this._consume ? clamp(this._consume(resource, quantity), 0, quantity) : quantity;
   }
 
   togglePower() {
@@ -89,6 +105,13 @@ export class CafeState {
     this.basket = clamp(this.basket + moved);
     if (moved > 0) this.tamped = 0;
     return moved;
+  }
+
+  emptyDose() {
+    const discarded = this.dose;
+    this.grinding = false;
+    this.dose = 0;
+    return discarded;
   }
 
   press(depth) {
@@ -165,7 +188,8 @@ export class CafeState {
 
   pourWater(amount) {
     if (!this.canPourWater) return 0;
-    const moved = Math.min(positive(amount), Math.max(0, AMERICANO.water - this.cupWater));
+    const requested = Math.min(positive(amount), Math.max(0, AMERICANO.water - this.cupWater));
+    const moved = this.takeResource('water', requested * RESOURCE_USE.americanoWater / AMERICANO.water) * AMERICANO.water / RESOURCE_USE.americanoWater;
     if (moved <= EPSILON) return 0;
     this.cupWater = Math.min(AMERICANO.water, this.cupWater + moved);
     return moved;
@@ -174,9 +198,13 @@ export class CafeState {
   fillPitcher(docked = true) {
     if (!docked) return { ok: false, message: 'Поставь питчер на место, чтобы налить молоко' };
     if (this.steaming) return { ok: false, message: 'Сначала останови пар' };
-    this.pitcherMilk = 1;
+    const requested = 1 - clamp(this.pitcherMilk);
+    if (requested <= EPSILON) return {ok:true,addedMl:0};
+    const addedMl = this.takeResource('milk', requested * RESOURCE_USE.pitcherMilk);
+    if (addedMl <= EPSILON) return {ok:false,message:'Молоко закончилось'};
+    this.pitcherMilk = clamp(this.pitcherMilk + addedMl / RESOURCE_USE.pitcherMilk);
     this.froth = 0;
-    return { ok: true };
+    return { ok: true, addedMl };
   }
 
   pourMilk(amount) {
@@ -232,19 +260,29 @@ export class CafeState {
     if (this.power) this.heat = clamp(this.heat + dt * .45);
     if (this.grinding) {
       if (!doseDocked || this.dose >= 1) this.grinding = false;
-      else this.dose = clamp(this.dose + dt * .25);
+      else {
+        const requested = Math.min(dt * .25, 1 - this.dose);
+        const added = this.takeResource('beans', requested * RESOURCE_USE.doseBeans) / RESOURCE_USE.doseBeans;
+        this.dose = clamp(this.dose + added);
+        if (added + EPSILON < requested || this.dose >= 1 - EPSILON) this.grinding = false;
+      }
     }
     if (this.brewing) {
       if (this.mode !== 'brew' || !cupDocked || !this.power || this.heat < 1 || !this.mounted || !this.locked || this.steaming || this.cupClaimed) this.brewing = false;
       else {
-        this.cupCoffee = clamp(this.cupCoffee + dt * .12, 0, this.targetFill);
-        if (this.cupCoffee >= this.targetFill - EPSILON) this.brewing = false;
+        const requested = Math.min(dt * .12, this.targetFill - this.cupCoffee);
+        const added = this.takeResource('water', requested * RESOURCE_USE.espressoWater / this.targetFill) * this.targetFill / RESOURCE_USE.espressoWater;
+        this.cupCoffee = clamp(this.cupCoffee + added, 0, this.targetFill);
+        if (added + EPSILON < requested || this.cupCoffee >= this.targetFill - EPSILON) this.brewing = false;
       }
     }
     if (this.steaming) {
       if (this.mode !== 'steam' || !pitcherDocked || !this.power || this.heat < 1 || this.brewing || this.pitcherMilk <= EPSILON) this.steaming = false;
       else {
-        this.froth = clamp(this.froth + dt * .25);
+        const requested = Math.min(dt * .25, 1 - this.froth);
+        const added = this.takeResource('water', requested * RESOURCE_USE.steamWater) / RESOURCE_USE.steamWater;
+        this.froth = clamp(this.froth + added);
+        if (added + EPSILON < requested) this.steaming = false;
         if (this.froth >= 1 - EPSILON) { this.froth = 1; this.steaming = false; }
       }
     }

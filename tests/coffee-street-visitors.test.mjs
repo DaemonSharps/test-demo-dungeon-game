@@ -24,7 +24,7 @@ const counts = root => {
 };
 
 test('a visible passer becomes the same customer and physically crosses the open doorway', () => {
-  const before=canvasCount,visitors=createVisitors(T,{mobile:true,canvas:true});
+  const before=canvasCount,visitors=createVisitors(T,{mobile:true,canvas:true,random:()=>0});
   const initial=actors(visitors),first=initial.find(x=>x.userData.cafeVisitorId===0);
   const id=first.uuid,previous=first.position.clone();let crossed=false,waitedAt=0;
   assert.equal(initial.length,5);assert.equal(first.userData.cafeRole,'passerby');
@@ -47,7 +47,8 @@ test('a visible passer becomes the same customer and physically crosses the open
 });
 
 test('waiting customers do not stop the street and the actor/texture pool stays bounded', () => {
-  const before=canvasCount,visitors=createVisitors(T,{mobile:false,canvas:false});
+  let timedOut=0;
+  const before=canvasCount,visitors=createVisitors(T,{mobile:false,canvas:false,random:()=>.5,onLeave:event=>{if(event.reason==='timeout')timedOut++;}});
   const initial=actors(visitors),ids=initial.map(x=>x.uuid).sort(),baseline=counts(visitors.root);
   const walker=initial.find(x=>x.userData.cafeVisitorId===1),start=walker.position.clone();
   let resets=0;const previous=walker.position.clone();
@@ -59,7 +60,8 @@ test('waiting customers do not stop the street and the actor/texture pool stays 
     assert.ok(visitors.visitorCount<=2);assert.equal(visitors.actorCount,7);
   });
   assert.ok(walker.position.distanceTo(start)>1);assert.ok(resets>1);
-  assert.equal(visitors.waitingCount,1);assert.equal(visitors.pedestrianCount,5);
+  assert.ok(timedOut>=2,'unserved customers leave while the street keeps moving');
+  assert.ok(visitors.waitingCount<=1);assert.ok(visitors.pedestrianCount>=4);
   assert.deepEqual(actors(visitors).map(x=>x.uuid).sort(),ids);
   assert.deepEqual(counts(visitors.root),baseline);assert.equal(canvasCount-before,1);
   visitors.dispose();
@@ -105,7 +107,8 @@ test('the Canvas compatibility renderer uses the same bounded detail and pool as
 });
 
 test('repeated orders preserve cup ownership, exit through the door, and recycle persistent actors', () => {
-  const before=canvasCount,visitors=createVisitors(T,{mobile:true,canvas:true}),scene=new T.Scene();scene.add(visitors.root);
+  const choices=[.88,.88,.1,.55,.55,.88];let nextChoice=0;
+  const before=canvasCount,visitors=createVisitors(T,{mobile:true,canvas:true,random:()=>choices[nextChoice++%choices.length]}),scene=new T.Scene();scene.add(visitors.root);
   const initialIds=actors(visitors).map(x=>x.uuid).sort(),orders=[];
   const previous=new Map(actors(visitors).map(x=>[x.uuid,x.position.clone()]));
   let offered=0,taken=0,done=0,exits=0;
@@ -132,8 +135,7 @@ test('repeated orders preserve cup ownership, exit through the door, and recycle
     assert.ok(taken<=offered);assert.ok(done<=taken);
     if(offered===6&&done===6)break;
   }
-  assert.deepEqual(orders.slice(0,3),['espresso','americano','cappuccino']);
-  assert.deepEqual([...orders.slice(3,6)].sort(),['americano','cappuccino','espresso']);
+  assert.deepEqual(orders,['cappuccino','cappuccino','espresso','americano','americano','cappuccino']);
   assert.equal(offered,6);assert.equal(taken,6);assert.equal(done,6);assert.equal(exits,6);
   assert.deepEqual(actors(visitors).map(x=>x.uuid).sort(),initialIds);assert.equal(canvasCount-before,1);
   visitors.dispose();assert.equal(visitors.actorCount,0);assert.equal(visitors.doorOpen,false);

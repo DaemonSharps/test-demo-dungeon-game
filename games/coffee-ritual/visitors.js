@@ -1,5 +1,7 @@
-/* Patient café guests. Geometry, faces and dialogue are generated locally. */
-import { DRINKS, drinkById } from './recipes.js';
+/* Café guests keep their scene nodes between visits and shifts. */
+import { DRINKS } from './recipes.js?v=20261129-shifts';
+
+export const PATIENCE_SECONDS = 20;
 
 export function createVisitors(T, options = {}) {
   const root = new T.Group();
@@ -14,27 +16,21 @@ export function createVisitors(T, options = {}) {
   const seats = [new T.Vector3(6.35, floorY, -11.2), new T.Vector3(-3, floorY, -12.6)];
   const guests = [];
   let active = null, clock = 0, spawnAfter = .45, serial = 0, disposed = false, doorOpen = false;
-  const firstOrders = ['espresso', 'americano', 'cappuccino'];
-  let orderDeck = [], previousOrder = null, firstOrderIndex = 0;
+  let open = options.open !== false;
+  const randomWord = new Uint32Array(1), cryptoSource = options.crypto ?? globalThis.crypto;
   function nextOrder() {
-    // Introduce plain coffee, water, then milk before shuffling complete recipe decks.
-    if (firstOrderIndex < firstOrders.length) {
-      previousOrder = firstOrders[firstOrderIndex++];
-      return drinkById(previousOrder);
+    // Each customer draws independently, including the first. Repeated orders
+    // are valid; rejection sampling avoids a modulo bias for three choices.
+    if (typeof options.random !== 'function' && cryptoSource?.getRandomValues) {
+      try {
+        const limit = 0x100000000 - 0x100000000 % DRINKS.length;
+        do { cryptoSource.getRandomValues(randomWord); } while (randomWord[0] >= limit);
+        return DRINKS[randomWord[0] % DRINKS.length];
+      } catch { /* A restricted browser may not expose the crypto source. */ }
     }
-    if (!orderDeck.length) {
-      orderDeck = DRINKS.map(drink => drink.id);
-      for (let i = orderDeck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [orderDeck[i], orderDeck[j]] = [orderDeck[j], orderDeck[i]];
-      }
-      if (orderDeck[0] === previousOrder) {
-        const other = orderDeck.findIndex(id => id !== previousOrder);
-        if (other > 0) [orderDeck[0], orderDeck[other]] = [orderDeck[other], orderDeck[0]];
-      }
-    }
-    previousOrder = orderDeck.shift();
-    return drinkById(previousOrder);
+    const sampled = typeof options.random === 'function' ? options.random() : Math.random();
+    const value = Number.isFinite(sampled) ? Math.max(0, Math.min(1 - Number.EPSILON, sampled)) : Math.random();
+    return DRINKS[Math.floor(value * DRINKS.length)];
   }
   const orderRequest = guest => `${guest.order.label}, пожалуйста`;
   const geometries = new Set(), materials = new Map();
@@ -88,7 +84,7 @@ export function createVisitors(T, options = {}) {
     const map = new T.CanvasTexture(canvas); map.colorSpace=T.SRGBColorSpace;
     const material = new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide});
     const object = new T.Mesh(plane,material); object.scale.set(3.85,1.12,1);
-    object.position.set(0,9.85,.25);object.rotation.x=-.08;object.visible=false;
+    object.position.set(0,10,.25);object.rotation.x=-.08;object.visible=false;
     let message='';
     const set = value => {
       if(value===message)return;message=value;
@@ -102,6 +98,22 @@ export function createVisitors(T, options = {}) {
     return {object,set,dispose(){map.dispose();material.dispose();}};
   }
   const sharedBubble = label();root.add(sharedBubble.object);
+  const patienceBar = new T.Group();patienceBar.name='customer-patience';patienceBar.position.set(0,9.28,.29);patienceBar.rotation.x=-.08;patienceBar.visible=false;root.add(patienceBar);
+  const patienceTrackMaterial=new T.MeshBasicMaterial({color:'#624f53',side:T.DoubleSide,depthWrite:false});
+  const patienceFillMaterial=new T.MeshBasicMaterial({color:'#73b488',side:T.DoubleSide,depthWrite:false});
+  const patienceTrack=mesh(plane,patienceTrackMaterial,patienceBar,0,0,0,3.65,.22,1);
+  const patienceFill=mesh(plane,patienceFillMaterial,patienceBar,0,0,.012,3.53,.12,1);
+  patienceTrack.name='customer-patience-track';patienceFill.name='customer-patience-fill';
+  for(const part of [patienceTrack,patienceFill]){part.userData.noBatch=true;part.castShadow=false;part.receiveShadow=false;}
+  patienceTrack.renderOrder=-1499;patienceFill.renderOrder=-1498;
+  const patientGreen=new T.Color('#73b488'),patientOrange=new T.Color('#eda44f'),patientRed=new T.Color('#db6772');
+  function updatePatience(guest){
+    const ratio=Math.max(0,Math.min(1,1-guest.waited/PATIENCE_SECONDS));
+    patienceBar.visible=open&&guest.phase==='waiting'&&ratio>0;
+    patienceFill.scale.x=3.53*ratio;patienceFill.position.x=(patienceFill.scale.x-3.53)/2;
+    patienceFillMaterial.color.copy(ratio>=.5?patientGreen:patientOrange).lerp(ratio>=.5?patientOrange:patientRed,ratio>=.5?(1-ratio)*2:1-ratio*2);
+    guest.group.userData.patienceRemaining=Math.max(0,PATIENCE_SECONDS-guest.waited);
+  }
   function movingPart(object, part) {
     // Poses update these meshes individually; static batching must preserve their identities.
     object.userData.noBatch = true;
@@ -133,7 +145,10 @@ export function createVisitors(T, options = {}) {
     if(index%3===0)mesh(sphere,hair,head,0,.3,-.66,.65,.62,.38);
     mesh(sphere,eyeMat,head,-.28,.06,.715,.047,.065,.033);mesh(sphere,eyeMat,head,.28,.06,.715,.047,.065,.033);
     mesh(sphere,skin,head,0,-.09,.79,.135,.17,.15);
-    mesh(mouthGeometry,mat('#855b4d'),head,0,-.34,.69);
+    const mouth=mesh(mouthGeometry,mat('#855b4d'),head,0,-.34,.69);
+    mouth.userData.noBatch=true;mouth.userData.cafeExpression='mouth';
+    const brows=[mesh(box,hair,head,-.28,.245,.728,.19,.026,.025),mesh(box,hair,head,.28,.245,.728,.19,.026,.025)];
+    for(const brow of brows){brow.userData.noBatch=true;brow.userData.cafeExpression='brow';}
     const collar=mesh(collarGeometry,creamMat,body,0,7.33,0);collar.rotation.x=Math.PI/2;
     if(index%2===0){
       const scarf=mesh(box,mat(p.scarf),body,.28,6.82,.68,.35,1.22,.13);scarf.rotation.z=-.10;
@@ -147,7 +162,7 @@ export function createVisitors(T, options = {}) {
     const legs=new T.Group();group.add(legs);
     const legL=makeLeg(legs,pants,-1),legR=makeLeg(legs,pants,1);
     const bubble=sharedBubble;
-    const actor={group,body,head,left,right,legs,legL,legR,bubble,name:p.name,index,order:null,phase:ambient?'ambient':'passing',age:0,walk:0,sit:ambient?1:0,
+    const actor={group,body,head,left,right,legs,legL,legR,bubble,mouth,brows,name:p.name,index,order:null,phase:ambient?'ambient':'passing',age:0,walk:0,sit:ambient?1:0,waited:0,angry:false,leftReported:false,
       path:[],armParts:[left,right],legParts:[legL,legR],cup:null,cupStart:new T.Vector3(),onTaken:null,onDone:null,taken:false,ambient,direction:index%2===0?1:-1,seatIndex:-1,visitSerial:-1,passes:0};
     if(actor.order)group.userData.orderId=actor.order.id;
     if(ambient){group.position.set(-6.5,floorY,-10.9);group.rotation.y=-Math.PI/2;actor.cup=makeAmbientCup();root.add(actor.cup);}
@@ -173,20 +188,33 @@ export function createVisitors(T, options = {}) {
     if(typeof cb==='function')cb();
   }
   function startPassing(guest, x, direction=guest.direction) {
-    guest.direction=direction;guest.phase='passing';guest.age=0;guest.sit=0;guest.order=null;guest.seatIndex=-1;
-    guest.group.userData.orderId=null;guest.group.userData.cafeRole='passerby';
+    guest.direction=direction;guest.phase='passing';guest.age=0;guest.sit=0;guest.order=null;guest.seatIndex=-1;guest.waited=0;guest.angry=false;guest.leftReported=false;
+    guest.group.userData.orderId=null;guest.group.userData.orderToken=null;guest.group.userData.cafeRole='passerby';guest.group.userData.patienceRemaining=0;
     guest.group.position.set(x,floorY,direction>0?sidewalkNear:sidewalkFar);
     guest.group.rotation.y=direction>0?Math.PI/2:-Math.PI/2;
+    if(sharedBubble.object.parent===guest.group)sharedBubble.object.visible=false;
+    if(patienceBar.parent===guest.group)patienceBar.visible=false;
     makePath(guest,[[direction*streetEdge,guest.group.position.z]]);
   }
   function promote(guest) {
     // The same figure, clothing, skeleton and scene node continue from pavement to counter.
-    guest.order=nextOrder();guest.phase='arriving';guest.age=0;guest.visitSerial=serial++;
-    guest.group.userData.orderId=guest.order.id;guest.group.userData.cafeRole='customer';
+    guest.order=nextOrder();guest.phase='arriving';guest.age=0;guest.visitSerial=serial++;guest.waited=0;guest.angry=false;guest.leftReported=false;
+    guest.group.userData.orderId=guest.order.id;guest.group.userData.orderToken=`order-${guest.visitSerial}`;guest.group.userData.cafeRole='customer';
     guest.seatIndex=guests.some(other=>other!==guest&&!other.ambient&&other.seatIndex===0)?1:0;
     guest.group.add(sharedBubble.object);sharedBubble.object.visible=false;
+    guest.group.add(patienceBar);patienceBar.visible=false;
     makePath(guest,[[doorX,guest.group.position.z],[doorX,sidewalkNear],[doorX,-21.7],[entry.x,entry.z],[3.3,-15.5],[3.3,-8],[queue.x,queue.z]]);
     active=guest;
+  }
+  function leaveUnserved(guest,reason){
+    if(guest.phase!=='waiting'||guest.leftReported)return false;
+    guest.leftReported=true;guest.angry=true;guest.phase='leaving';guest.age=0;guest.seatIndex=-1;
+    patienceBar.visible=false;
+    guest.bubble.set(reason==='timeout'?'Я не дождался…':'Это не мой заказ');guest.bubble.object.visible=true;
+    makePath(guest,[[3.3,-8],[3.3,-15.5],[doorX,-17.4],[doorX,-21.7],[doorX,sidewalkNear],[streetEdge,sidewalkNear]]);
+    if(active===guest)active=null;spawnAfter=2.8;
+    if(typeof options.onLeave==='function')options.onLeave({reason,orderId:guest.order.id,token:guest.group.userData.orderToken});
+    return true;
   }
   function choosePasser() {
     let candidate=null,distance=Infinity;
@@ -249,6 +277,9 @@ export function createVisitors(T, options = {}) {
     guest.body.position.y=-1.5*sit+(walking?Math.abs(Math.sin(guest.walk))*.055:Math.sin(elapsed*1.4+guest.index)*.024);
     guest.head.rotation.z=walking?0:Math.sin(elapsed*.65+guest.index)*.018;
     guest.head.rotation.y=guest.phase==='waiting'?Math.sin(elapsed*.35)*.035:0;
+    guest.mouth.rotation.z=guest.angry?Math.PI:0;
+    guest.brows[0].rotation.z=guest.angry?-.36:.06;guest.brows[1].rotation.z=guest.angry?.36:-.06;
+    guest.group.userData.cafeMood=guest.angry?'angry':'calm';
     // The counter hides the lower body in the normal renderer. Hide it explicitly on the
     // compatibility path too, so a painter renderer does not draw knees through the bar.
     guest.legs.visible=!options.canvas||guest.group.position.z<-5.4;
@@ -294,15 +325,16 @@ export function createVisitors(T, options = {}) {
   for(const guest of guests){arms(guest,0);cupPose(guest);updateOrderLayer(guest);}
   const api={
     root,
-    update(dt,elapsed){
+    update(dt,elapsed,{patienceDt=dt}={}){
       if(disposed)return;
+      const waitDelta=Number.isFinite(patienceDt)?Math.max(0,patienceDt):0;
       dt=Math.max(0,Math.min(.1,Number(dt)||0));clock+=dt;const time=Number.isFinite(elapsed)?elapsed:clock;
       let count=0,counterClear=true;
       for(const guest of guests){
         if(!guest.ambient&&guest.phase!=='passing')count++;
-        if(guest.phase==='toSeat'&&Math.hypot(guest.group.position.x-queue.x,guest.group.position.z-queue.z)<2.4)counterClear=false;
+        if((guest.phase==='toSeat'||guest.phase==='leaving')&&Math.hypot(guest.group.position.x-queue.x,guest.group.position.z-queue.z)<2.4)counterClear=false;
       }
-      if(!active&&count<2&&counterClear){
+      if(open&&!active&&count<2&&counterClear){
         spawnAfter=Math.max(0,spawnAfter-dt);
         if(spawnAfter===0){const passer=choosePasser();if(passer){promote(passer);spawnAfter=3.5;}}
       }
@@ -319,7 +351,12 @@ export function createVisitors(T, options = {}) {
           if(pathMove(guest,dt)){
             guest.phase='waiting';guest.age=0;guest.group.position.copy(queue);guest.group.rotation.y=0;
             guest.bubble.set(orderRequest(guest));guest.bubble.object.visible=true;
+            guest.waited=0;updatePatience(guest);
           }
+        }else if(guest.phase==='waiting'){
+          if(open)guest.waited=Math.min(PATIENCE_SECONDS,guest.waited+waitDelta);
+          updatePatience(guest);
+          if(guest.waited>=PATIENCE_SECONDS-1e-9)leaveUnserved(guest,'timeout');
         }else if(guest.phase==='collect'){
           const approach=Math.min(1,guest.age/.8);guest.group.position.z=T.MathUtils.lerp(-3.8,-3.1,approach);guest.group.rotation.y=0;
           if(guest.age>=1.75){
@@ -342,6 +379,7 @@ export function createVisitors(T, options = {}) {
             makePath(guest,guest.seatIndex===0?[[11.4,-14.8],[doorX,-17.4],[doorX,-21.7],[doorX,sidewalkNear],[streetEdge,sidewalkNear]]:[[3.3,-14.8],[doorX,-17.4],[doorX,-21.7],[doorX,sidewalkNear],[streetEdge,sidewalkNear]]);
           }
         }else if(guest.phase==='leaving'){
+          if(guest.angry&&guest.age>2&&sharedBubble.object.parent===guest.group)sharedBubble.object.visible=false;
           if(pathMove(guest,dt,3)){
             finishCup(guest);startPassing(guest,-streetEdge,1);
             if(active===guest)active=null;
@@ -351,7 +389,7 @@ export function createVisitors(T, options = {}) {
         arms(guest,time);cupPose(guest);updateOrderLayer(guest);
       }
     },
-    canReceive(){return !!active&&active.phase==='waiting'&&!active.cup;},
+    canReceive(){return !disposed&&open&&!!active&&active.phase==='waiting'&&active.waited<PATIENCE_SECONDS-1e-9&&!active.cup;},
     remindOrder(){
       if(disposed||!api.canReceive())return false;
       active.bubble.set(`Мне ${active.order.label.toLocaleLowerCase('ru')}, пожалуйста`);
@@ -360,16 +398,40 @@ export function createVisitors(T, options = {}) {
     offer(cup,onTaken,onDone){
       if(disposed||!api.canReceive()||!cup?.isObject3D)return false;
       const guest=active;
-      if(cup.userData.drinkId!==guest.order.id||cup.userData.drinkReady!==true){api.remindOrder();return false;}
+      if(cup.userData.drinkReady!==true){api.remindOrder();return false;}
+      if(cup.userData.drinkId!==guest.order.id){api.reject('wrong');return false;}
       root.updateMatrixWorld(true);cup.updateWorldMatrix(true,false);root.attach(cup);
       cup.userData.cafeVisitorOwned=true;
       guest.cup=cup;guest.cupStart.copy(cup.position);guest.onTaken=onTaken;guest.onDone=onDone;guest.taken=false;guest.phase='collect';guest.age=0;
+      patienceBar.visible=false;
       guest.bubble.set('Спасибо!');return true;
+    },
+    reject(reason='wrong'){
+      if(!api.canReceive())return false;
+      return leaveUnserved(active,reason==='timeout'?'timeout':'wrong');
+    },
+    setOpen(value){open=!!value;if(!open)patienceBar.visible=false;return open;},
+    reset({open:nextOpen=true}={}){
+      if(disposed)return false;
+      open=!!nextOpen;active=null;doorOpen=false;spawnAfter=.45;clock=0;
+      sharedBubble.object.visible=false;patienceBar.visible=false;
+      root.add(sharedBubble.object,patienceBar);
+      for(const guest of guests){
+        if(guest.ambient)continue;
+        finishCup(guest);guest.taken=false;guest.walk=0;
+        const i=guest.index;
+        startPassing(guest,i===0?-7.6:i%2===0?-30+(i-2)*10:24-(i-1)*11,i%2===0?1:-1);
+        arms(guest,0);updateOrderLayer(guest);
+      }
+      return true;
     },
     get waitingCount(){return api.canReceive()?1:0;},
     get currentName(){return active?.name||null;},
     get order(){return active?.order||null;},
     get phase(){return active?.phase||'quiet';},
+    get orderToken(){return active?.group.userData.orderToken??null;},
+    get remainingPatience(){return active?.phase==='waiting'?Math.max(0,PATIENCE_SECONDS-active.waited):0;},
+    get patienceRatio(){return api.remainingPatience/PATIENCE_SECONDS;},
     get visitorCount(){let count=0;for(const guest of guests)if(!guest.ambient&&guest.phase!=='passing')count++;return count;},
     get pedestrianCount(){let count=0;for(const guest of guests)if(guest.phase==='passing')count++;return count;},
     get doorOpen(){return doorOpen;},
@@ -378,6 +440,7 @@ export function createVisitors(T, options = {}) {
       if(disposed)return;disposed=true;
       for(const guest of guests){finishCup(guest);guest.group.removeFromParent();}
       guests.length=0;active=null;doorOpen=false;sharedBubble.object.removeFromParent();sharedBubble.dispose();
+      patienceBar.removeFromParent();patienceTrackMaterial.dispose();patienceFillMaterial.dispose();
       for(const geometry of geometries)geometry.dispose();for(const material of materials.values())material.dispose();
       root.removeFromParent();
     }

@@ -1,5 +1,5 @@
 /* Original procedural café environment. Text lives on objects inside the room. */
-import { DRINKS } from './recipes.js';
+import { DRINKS } from './recipes.js?v=20261129-shifts';
 import { createCafeDecor } from './cafe-decor.js?v=20261129-room-materials';
 
 export function createCafeRoom(T, options={}) {
@@ -146,7 +146,8 @@ export function createCafeRoom(T, options={}) {
       c.restore();c.strokeStyle='#733f59';c.lineWidth=4;c.beginPath();c.roundRect(x,cupY,cupW,cupH,15);c.stroke();
       c.beginPath();c.arc(x+cupW+9,cupY+51,25,-Math.PI/2,Math.PI/2);c.stroke();
       c.beginPath();c.moveTo(x-12,cupY+cupH+13);c.lineTo(x+cupW+19,cupY+cupH+13);c.stroke();
-      c.textAlign='left';c.fillStyle='#4e2d3c';c.font='bold 49px Georgia';c.fillText(drink.label,291,y+49,650);
+      c.textAlign='left';c.fillStyle='#4e2d3c';c.font='bold 49px Georgia';c.fillText(drink.label,291,y+49,455);
+      c.textAlign='right';c.font='35px Arial';c.fillText(`${drink.price} ₽`,w-86,y+49,170);c.textAlign='left';
       c.font='31px Arial';c.fillStyle='#733f59';const detail=menuDescriptions[drink.id]||[];
       detail.forEach((line,j)=>c.fillText(line,291,y+103+j*43,650));
       if(i<DRINKS.length-1){const divider=281+(i+1)*rowHeight-12;c.strokeStyle='#e7bdcf';c.lineWidth=2;c.beginPath();c.moveTo(78,divider);c.lineTo(w-78,divider);c.stroke();}
@@ -279,10 +280,20 @@ export function createCafeRoom(T, options={}) {
   const statusCanvas=document.createElement('canvas');statusCanvas.width=1095;statusCanvas.height=345;const statusCtx=statusCanvas.getContext('2d');
   const statusTexture=new T.CanvasTexture(statusCanvas);statusTexture.colorSpace=T.SRGBColorSpace;
   const statusFace=paper(3.48,1.08,statusTexture,statusBoard,0,0,.059);statusFace.name='status-board-text';statusFace.renderOrder=-819;
-  let currentText='Включи кофемашину',currentSub='Нажми на её кнопку питания',currentMode='Нагрев';
-  function redrawStatus(){const c=statusCtx,w=1095,h=345;c.fillStyle='#733f59';c.fillRect(0,0,w,h);c.fillStyle='#e7bdcf';c.font='23px Arial';c.textAlign='left';c.fillText('МАЛЕНЬКИЙ КОФЕЙНЫЙ РИТУАЛ',38,43);c.textAlign='right';c.fillStyle='#ffd9e8';c.fillText(currentMode.toLocaleUpperCase('ru'),w-38,43);c.textAlign='left';c.fillStyle='#fff4f8';c.font='bold 60px Georgia';const main=wrap(c,currentText,w-76).slice(0,2);main.forEach((line,i)=>c.fillText(line,38,105+i*65));c.fillStyle='#f2d6e1';c.font='44px Arial';const sub=wrap(c,currentSub,w-76).slice(0,2);sub.forEach((line,i)=>c.fillText(line,38,230+i*50));statusTexture.needsUpdate=true;}
+  let currentText='Включи кофемашину',currentSub='Нажми на её кнопку питания',currentMode='Нагрев',shiftHeader=null;
+  const shiftMoney=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+  function redrawStatus(){const c=statusCtx,w=1095,h=345;c.fillStyle='#733f59';c.fillRect(0,0,w,h);c.fillStyle='#e7bdcf';c.font=shiftHeader?'28px Arial':'23px Arial';c.textAlign='left';c.fillText(shiftHeader?.left||'МАЛЕНЬКИЙ КОФЕЙНЫЙ РИТУАЛ',38,43,530);c.textAlign='right';c.fillStyle='#ffd9e8';c.fillText(shiftHeader?.right||currentMode.toLocaleUpperCase('ru'),w-38,43,460);c.textAlign='left';c.fillStyle='#fff4f8';c.font='bold 60px Georgia';const main=wrap(c,currentText,w-76).slice(0,2);main.forEach((line,i)=>c.fillText(line,38,105+i*65));c.fillStyle='#f2d6e1';c.font='44px Arial';const sub=wrap(c,currentSub,w-76).slice(0,2);sub.forEach((line,i)=>c.fillText(line,38,230+i*50));statusTexture.needsUpdate=true;}
   function updateStatus(text,subtext=''){currentText=String(text);currentSub=String(subtext);redrawStatus();}
   function setMode(text){currentMode=String(text);redrawStatus();}
+  function setShift(summary){
+    let next=null;
+    if(summary){
+      const seconds=Math.max(0,Math.ceil(Number(summary.remaining)||0)),time=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
+      next={left:`СМЕНА ${Number(summary.number)||1} · ${time}`,right:`КОФЕ: ${Number(summary.sold)||0} · ${shiftMoney.format(Number(summary.revenue)||0)} ₽`};
+    }
+    if(next?.left===shiftHeader?.left&&next?.right===shiftHeader?.right)return;
+    shiftHeader=next;redrawStatus();
+  }
   redrawStatus();
 
   const modePlaque=new T.Group();modePlaque.name='recipe-marker';modePlaque.position.set(2.60,.045,.95);root.add(modePlaque);
@@ -291,5 +302,5 @@ export function createCafeRoom(T, options={}) {
   const markerPaper=paper(.79,.39,markerMap,modePlaque,0,.028,0);markerPaper.rotation.x=-Math.PI/2;
 
   const anchors={service:serviceSpot.clone(),knock:new T.Vector3(2.75,.5,1.75),sound:new T.Vector3(-5.25,.3,-.3),help:new T.Vector3(3.65,.08,2.12),entry:new T.Vector3(10,-6.5,-18.2),queue:new T.Vector3(5,-6.5,-3.8),doorThreshold:new T.Vector3(10,-6.5,-20.2),windowCenter:new T.Vector3(-7.7,1.1,-20.02)};
-  return {root,serviceSpot,serviceTray,knockBox,radio,helpCard,menuCard,modePlaque,statusBoard,updateStatus,setMode,setOrder,setSound,anchors,door,windowGlass,lampFixtures,ceiling,backWall,roomBounds,decor,update};
+  return {root,serviceSpot,serviceTray,knockBox,radio,helpCard,menuCard,modePlaque,statusBoard,updateStatus,setMode,setShift,setOrder,setSound,anchors,door,windowGlass,lampFixtures,ceiling,backWall,roomBounds,decor,update};
 }
