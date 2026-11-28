@@ -1,5 +1,6 @@
 /* One shadow-casting sun, a baked reflection environment, and cheap contact cues. */
 export function createCafeLighting(T,renderer,scene,profile) {
+  let quality=profile.quality||'medium';
   const sky=new T.HemisphereLight(0xdce9f4,0xa98e7a,1.05);scene.add(sky);
   const sun=new T.DirectionalLight(0xffe4c1,3.1);sun.name='afternoon-window-sun';
   sun.position.set(-22,22,-42);sun.target.position.set(0,-2,-10);sun.castShadow=!profile.canvas;
@@ -58,8 +59,17 @@ export function createCafeLighting(T,renderer,scene,profile) {
     patch.name='window-light-on-floor';patch.renderOrder=-2980;scene.add(patch);
   }
   let shadowTime=-1;
-  return {sun,sky,environment,update(time){
-    if(time-shadowTime>(profile.mobile?.14:.05)){renderer.shadowMap.needsUpdate=true;shadowTime=time;}
+  return {sun,sky,environment,setQuality(next){
+    quality=next.quality;
+    if(sun.shadow.mapSize.x!==next.shadowSize){
+      sun.shadow.map?.dispose();sun.shadow.map=null;
+      sun.shadow.mapPass?.dispose();sun.shadow.mapPass=null;
+      sun.shadow.mapSize.set(next.shadowSize,next.shadowSize);
+    }
+    renderer.shadowMap.needsUpdate=true;
+  },update(time){
+    const interval=quality==='high'?.05:quality==='low'?.25:.14;
+    if(time-shadowTime>interval){renderer.shadowMap.needsUpdate=true;shadowTime=time;}
   },dispose(){
     if(environment&&scene.environment===environment.texture)scene.environment=null;
     environment?.dispose();sun.shadow.dispose();

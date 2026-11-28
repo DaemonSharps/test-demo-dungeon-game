@@ -1,5 +1,11 @@
 /* Canvas2D compatibility renderer. Projects the same Three.js geometry and animations
    when a browser/device does not provide a WebGL context. No network or static substitute. */
+const CANVAS_QUALITY = {
+  low: { supersampling: 1, maxSourcePixels: 1200000, radial: 24, torus: [6,32], tube: [6,20], extrude: [3,1] },
+  medium: { supersampling: 1.35, maxSourcePixels: 2400000, radial: 32, torus: [8,40], tube: [8,28], extrude: [4,2] },
+  high: { supersampling: 1.5, maxSourcePixels: 6000000, radial: 48, torus: [10,64], tube: [10,48], extrude: [6,3] }
+};
+
 export class CanvasRenderer {
   constructor(THREE) {
     this.THREE = THREE;
@@ -7,6 +13,20 @@ export class CanvasRenderer {
     this.domElement = document.createElement('canvas');
     this.domElement.setAttribute('aria-label', 'Интерактивная сцена кофейного уголка');
     this.context = this.domElement.getContext('2d', { alpha: true });
+    // Reuse one larger image and filter it once into the input canvas. Canvas
+    // image smoothing alone does not antialias the projected triangle paths.
+    this._sampleCanvas = null;
+    this._sampleContext = null;
+    if (this.context) {
+      try {
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d', { alpha: true });
+        if (context) { this._sampleCanvas = canvas; this._sampleContext = context; }
+      } catch (_) { /* A second surface is optional; direct Canvas still works. */ }
+    }
+    this._quality = 'medium';
+    this._bufferActive = false;
+    this._supersamplingRatio = 1;
     this.shadowMap = {};
     this.info = { render: { triangles: 0, calls: 0, points: 0 } };
     this._ratio = 1;
@@ -16,6 +36,7 @@ export class CanvasRenderer {
     this._lastTime = -Infinity;
     this._geometryCache = new WeakMap();
     this._detailCache = new WeakMap();
+    this._generatedGeometries = new Set();
     this._faces = [];
     this._pool = [];
     this._count = 0;
@@ -35,11 +56,37 @@ export class CanvasRenderer {
     }
   }
 
-  setPixelRatio(ratio) { this._ratio = Math.min(1.5, Math.max(.25, ratio || 1)); }
+  setPixelRatio(ratio) { this._ratio = Math.min(3, Math.max(.25, ratio || 1)); }
+  setQuality(level) {
+    const quality = Object.hasOwn(CANVAS_QUALITY, level) ? level : 'medium';
+    if (quality !== this._quality) { this._quality = quality; this._clearGeometryCaches(); }
+    this.setSize(this._width, this._height, false);
+    return this;
+  }
+  get quality() { return this._quality; }
+  get supersamplingRatio() { return this._supersamplingRatio; }
   setSize(width, height, updateStyle = true) {
     this._width = Math.max(1, width); this._height = Math.max(1, height);
-    this.domElement.width = Math.round(this._width * this._ratio);
-    this.domElement.height = Math.round(this._height * this._ratio);
+    const outputWidth = Math.max(1, Math.round(this._width * this._ratio));
+    const outputHeight = Math.max(1, Math.round(this._height * this._ratio));
+    if (this.domElement.width !== outputWidth) this.domElement.width = outputWidth;
+    if (this.domElement.height !== outputHeight) this.domElement.height = outputHeight;
+    this._bufferActive = false; this._supersamplingRatio = 1;
+    if (this._sampleContext) {
+      const quality = CANVAS_QUALITY[this._quality];
+      const sampleRatio = Math.max(this._ratio, Math.min(this._ratio * quality.supersampling,
+        Math.sqrt(quality.maxSourcePixels / (this._width * this._height))));
+      const sampleWidth = Math.max(outputWidth, Math.floor(this._width * sampleRatio));
+      const sampleHeight = Math.max(outputHeight, Math.floor(this._height * sampleRatio));
+      this._bufferActive = sampleWidth > outputWidth || sampleHeight > outputHeight;
+      // Low quality draws directly; release the large backing store but retain
+      // the canvas/context for the next explicit quality change.
+      const bufferWidth = this._bufferActive ? sampleWidth : 1;
+      const bufferHeight = this._bufferActive ? sampleHeight : 1;
+      if (this._sampleCanvas.width !== bufferWidth) this._sampleCanvas.width = bufferWidth;
+      if (this._sampleCanvas.height !== bufferHeight) this._sampleCanvas.height = bufferHeight;
+      if (this._bufferActive) this._supersamplingRatio = Math.min(sampleWidth / outputWidth, sampleHeight / outputHeight);
+    }
     if (updateStyle) { this.domElement.style.width = width + 'px'; this.domElement.style.height = height + 'px'; }
     this._lastTime = -Infinity;
   }
@@ -49,29 +96,56 @@ export class CanvasRenderer {
     this._alpha = alpha;
   }
   compile() {}
-  dispose() { this._faces.length = 0; this._pool.length = 0; }
+  _clearGeometryCaches() {
+    // These are renderer-owned copies only. Original scene/raycast geometries
+    // remain live when the user changes quality, including shared originals.
+    for (const geometry of this._generatedGeometries) geometry.dispose();
+    this._generatedGeometries.clear();
+    this._detailCache = new WeakMap(); this._geometryCache = new WeakMap();
+  }
+  dispose() {
+    this._faces.length = 0; this._pool.length = 0;
+    this._clearGeometryCaches();
+    if (this._sampleCanvas) { this._sampleCanvas.width = 1; this._sampleCanvas.height = 1; }
+    this._sampleCanvas = null; this._sampleContext = null;
+    this._bufferActive = false; this._supersamplingRatio = 1;
+  }
 
   _detail(source) {
     // Re-tessellate curved primitives once, without changing the scene objects or raycasting.
     // This preserves closed surfaces instead of dropping arbitrary small triangles.
     if (this._detailCache.has(source)) return this._detailCache.get(source);
-    const T=this.THREE,p=source.parameters;let reduced=source;
+    const T=this.THREE,p=source.parameters,q=CANVAS_QUALITY[this._quality];let reduced=source;
     if(p){
-      if(source.type==='CylinderGeometry'&&p.radialSegments>24)
-        reduced=new T.CylinderGeometry(p.radiusTop,p.radiusBottom,p.height,24,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);
-      else if(source.type==='LatheGeometry'&&p.segments>24)
-        reduced=new T.LatheGeometry(p.points,24,p.phiStart,p.phiLength);
-      else if(source.type==='TorusGeometry'&&(p.tubularSegments>32||p.radialSegments>6))
-        reduced=new T.TorusGeometry(p.radius,p.tube,Math.min(6,p.radialSegments),Math.min(32,p.tubularSegments),p.arc);
-      else if(source.type==='TubeGeometry'&&(p.tubularSegments>20||p.radialSegments>6))
-        reduced=new T.TubeGeometry(p.path,Math.min(20,p.tubularSegments),p.radius,Math.min(6,p.radialSegments),p.closed);
-      else if(source.type==='ExtrudeGeometry'&&((p.options.curveSegments||12)>3||(p.options.bevelSegments||3)>1))
-        reduced=new T.ExtrudeGeometry(p.shapes,{...p.options,curveSegments:3,bevelSegments:1});
+      if(source.type==='CylinderGeometry'&&p.radialSegments>q.radial)
+        reduced=new T.CylinderGeometry(p.radiusTop,p.radiusBottom,p.height,q.radial,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);
+      else if(source.type==='LatheGeometry'&&p.segments>q.radial)
+        reduced=new T.LatheGeometry(p.points,q.radial,p.phiStart,p.phiLength);
+      else if(source.type==='TorusGeometry'&&(p.tubularSegments>q.torus[1]||p.radialSegments>q.torus[0]))
+        reduced=new T.TorusGeometry(p.radius,p.tube,Math.min(q.torus[0],p.radialSegments),Math.min(q.torus[1],p.tubularSegments),p.arc);
+      else if(source.type==='TubeGeometry'&&(p.tubularSegments>q.tube[1]||p.radialSegments>q.tube[0]))
+        reduced=new T.TubeGeometry(p.path,Math.min(q.tube[1],p.tubularSegments),p.radius,Math.min(q.tube[0],p.radialSegments),p.closed);
+      else if(source.type==='ExtrudeGeometry'){
+        const o=p.options||{},curveSegments=Math.min(o.curveSegments??12,q.extrude[0]),bevelSegments=Math.min(o.bevelSegments??3,q.extrude[1]);
+        if(curveSegments!==(o.curveSegments??12)||(o.bevelEnabled!==false&&bevelSegments!==(o.bevelSegments??3)))
+          reduced=new T.ExtrudeGeometry(p.shapes,{...o,curveSegments,bevelSegments});
+      }
       if(reduced!==source){
         source.computeBoundingBox();reduced.computeBoundingBox();
         const before=source.boundingBox,after=reduced.boundingBox;
-        reduced.translate((before.min.x+before.max.x-after.min.x-after.max.x)/2,(before.min.y+before.max.y-after.min.y-after.max.y)/2,(before.min.z+before.max.z-after.min.z-after.max.z)/2);
-        reduced.computeVertexNormals();
+        const scale=new T.Vector3(),offset=new T.Vector3();let usable=true;
+        for(const axis of ['x','y','z']){
+          const span=after.max[axis]-after.min[axis],target=before.max[axis]-before.min[axis];
+          if(span===0&&target!==0){usable=false;break;}
+          scale[axis]=span===0?1:target/span;
+          offset[axis]=before.min[axis]-after.min[axis]*scale[axis];
+        }
+        if(usable){
+          // In particular, bevel reduction must not shrink a thin translated
+          // plate or move its visible surface away from the interaction model.
+          reduced.applyMatrix4(new T.Matrix4().makeScale(scale.x,scale.y,scale.z).setPosition(offset));
+          reduced.computeVertexNormals();this._generatedGeometries.add(reduced);
+        }else{reduced.dispose();reduced=source;}
       }
     }
     this._detailCache.set(source,reduced);return reduced;
@@ -248,8 +322,10 @@ export class CanvasRenderer {
     scene.traverseVisible(object=>{if(object.isMesh)this._collectMesh(object,camera);else if(object.isPoints)this._collectPoints(object,camera);});
     this._faces.length=this._count;
     this._faces.sort((a,b)=>a.order-b.order||b.z-a.z);
-    const ctx=this.context;
-    ctx.setTransform(this._ratio,0,0,this._ratio,0,0);ctx.globalAlpha=1;
+    const ctx=this._bufferActive?this._sampleContext:this.context;
+    const target=this._bufferActive?this._sampleCanvas:this.domElement;
+    ctx.setTransform(target.width/this._width,0,0,target.height/this._height,0,0);ctx.globalAlpha=1;
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     ctx.clearRect(0,0,this._width,this._height);
     if(this._alpha>0){ctx.globalAlpha=this._alpha;ctx.fillStyle=this._clear;ctx.fillRect(0,0,this._width,this._height);ctx.globalAlpha=1;}
     let color=-1,alpha=-1,edgeWidth=.45,batch=0,calls=0,triangles=0,points=0;
@@ -270,6 +346,15 @@ export class CanvasRenderer {
       ctx.moveTo(f.x0,f.y0);ctx.lineTo(f.x1,f.y1);ctx.lineTo(f.x2,f.y2);ctx.closePath();batch++;
     }
     flush();ctx.globalAlpha=1;
+    if(this._bufferActive){
+      const output=this.context;
+      output.setTransform(1,0,0,1,0,0);output.globalAlpha=1;
+      output.imageSmoothingEnabled=true;output.imageSmoothingQuality='high';
+      output.clearRect(0,0,this.domElement.width,this.domElement.height);
+      output.drawImage(this._sampleCanvas,0,0,this._sampleCanvas.width,this._sampleCanvas.height,
+        0,0,this.domElement.width,this.domElement.height);
+      calls++;
+    }
     this.info.render.triangles=triangles;this.info.render.calls=calls;this.info.render.points=points;
   }
 }

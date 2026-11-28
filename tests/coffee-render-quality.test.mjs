@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../games/coffee-ritual/assets/three.module.min.js';
-import { deviceProfile, createRenderBudget, batchStaticMeshes, simplifyMobileGeometry } from '../games/coffee-ritual/render-quality.js';
+import { qualityProfile, createRenderBudget, batchStaticMeshes, simplifyMobileGeometry } from '../games/coffee-ritual/render-quality.js';
 import { CanvasRenderer } from '../games/coffee-ritual/canvas-renderer.js';
 
 function recordingRenderer() {
@@ -29,119 +29,127 @@ function firstHit(ray,root) {
   return hit;
 }
 
-test('phone, coarse-pointer and high-DPI profiles obey pixel budgets after resize',()=>{
+test('manual presets default to medium and never infer quality from viewport or pointer',()=>{
+  const medium=qualityProfile({pixelRatio:3});
+  assert.equal(medium.quality,'medium');assert.equal(medium.detail,'medium');
+  assert.equal(medium.compact,true);assert.equal(medium.maxPixelRatio,2);
+  assert.equal(medium.maxPixels,2400000);assert.equal(medium.shadowSize,1024);
+  assert.equal(medium.antialias,'fxaa');assert.equal(medium.maxSamples,0);
   for(const input of [
-    {width:390,pixelRatio:3},
-    {width:844,pixelRatio:3,coarse:true},
-    {width:1920,pixelRatio:4},
-    {width:3840,pixelRatio:2,canvas:true}
-  ]) {
-    const profile=deviceProfile(input),renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);
-    for(const [width,height] of [[390,844],[844,390],[1920,1080],[3840,2160]]) {
+    {width:390,coarse:true}, {width:1920,coarse:false},
+    {width:844,coarse:true}, {width:3840,coarse:false}
+  ])assert.deepEqual(qualityProfile({...input,pixelRatio:3}),medium);
+  assert.deepEqual(qualityProfile({quality:'automatic',pixelRatio:3}),medium,'unknown saved settings use medium');
+  assert.deepEqual(qualityProfile({quality:'__proto__',pixelRatio:3}),medium);
+  assert.equal('mobile' in medium,false,'the profile must not imply hardware detection');
+});
+
+test('the three manual levels have explicit WebGL and Canvas budgets',()=>{
+  const expected={
+    low:{ratio:1,pixels:900000,shadow:512,fps:30,canvasRatio:1,canvasPixels:800000},
+    medium:{ratio:2,pixels:2400000,shadow:1024,fps:30,canvasRatio:1.5,canvasPixels:1500000},
+    high:{ratio:3,pixels:4000000,shadow:2048,fps:60,canvasRatio:2.5,canvasPixels:3000000}
+  };
+  for(const [quality,settings] of Object.entries(expected))for(const canvas of [false,true]){
+    const profile=qualityProfile({quality,pixelRatio:4,canvas});
+    assert.equal(profile.quality,quality);assert.equal(profile.detail,quality);
+    assert.equal(profile.compact,quality!=='high');assert.equal(profile.canvas,canvas);
+    assert.equal(profile.maxPixelRatio,canvas?settings.canvasRatio:settings.ratio);
+    assert.equal(profile.maxPixels,canvas?settings.canvasPixels:settings.pixels);
+    assert.equal(profile.shadowSize,settings.shadow);assert.equal(profile.targetFps,canvas?20:settings.fps);
+    assert.equal(profile.maxSamples,quality==='high'?4:0);
+    assert.equal(profile.antialias,quality==='high'?'msaa-fxaa':'fxaa');
+    const renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);
+    for(const [width,height] of [[390,844],[844,390],[1920,1080],[3840,2160]]){
       budget.resize(width,height);assertBudget(renderer,profile);
+      assert.equal(budget.profile.quality,quality,'resizing cannot pick a different preset');
     }
-    if(input.coarse||input.width<750){assert.equal(profile.mobile,true);assert.ok(profile.maxPixelRatio<=2.25);assert.equal(profile.shadowSize,1024);}
-    if(input.canvas){assert.ok(profile.maxPixelRatio<=1.5);assert.equal(profile.targetFps,20);}
   }
 });
 
-test('Canvas fallback applies a sub-unit ratio instead of exceeding its 4K pixel budget',()=>{
+test('preset resolution respects the physical display ratio without changing selected detail',()=>{
+  for(const pixelRatio of [.8,1,1.25,2,3])for(const quality of ['low','medium','high']){
+    const profile=qualityProfile({quality,pixelRatio});
+    const renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);budget.resize(390,844);
+    assert.ok(budget.pixelRatio<=pixelRatio,'the selected raster never exceeds native display density');
+    assert.equal(profile.quality,quality);assert.equal(profile.detail,quality);
+    assertBudget(renderer,profile);
+  }
+  for(const pixelRatio of [0,-1,NaN,Infinity]){
+    const profile=qualityProfile({quality:'high',pixelRatio});
+    assert.equal(profile.maxPixelRatio,1,'invalid display metrics have a finite fallback');
+    assert.equal(profile.quality,'high');
+  }
+});
+
+test('Canvas fallback applies a sub-unit ratio instead of exceeding the chosen 4K pixel budget',()=>{
   const previousDocument=globalThis.document;
   globalThis.document={createElement:()=>({width:0,height:0,style:{},setAttribute(){},getContext:()=>({})})};
   try {
-    const renderer=new CanvasRenderer(T),profile=deviceProfile({width:3840,pixelRatio:2,canvas:true});
-    const budget=createRenderBudget(renderer,profile);budget.resize(3840,2160);
-    assert.ok(budget.pixelRatio<1);
-    const actualPixels=renderer.domElement.width*renderer.domElement.height;
-    // Rounded integer dimensions may differ by up to one pixel on each edge.
-    assert.ok(actualPixels<=profile.maxPixels+3840+2160,`${actualPixels} pixels exceed the fallback budget`);
-    renderer.dispose();
+    for(const quality of ['low','medium','high']){
+      const renderer=new CanvasRenderer(T),profile=qualityProfile({quality,pixelRatio:3,canvas:true});
+      const budget=createRenderBudget(renderer,profile);budget.resize(3840,2160);
+      assert.ok(budget.pixelRatio<1);
+      const actualPixels=renderer.domElement.width*renderer.domElement.height;
+      // Integer backing dimensions may differ by up to one pixel on each edge.
+      assert.ok(actualPixels<=profile.maxPixels+3840+2160,`${actualPixels} pixels exceed the fallback budget`);
+      renderer.dispose();
+    }
   } finally {globalThis.document=previousDocument;}
 });
 
-test('render interval gates 60 Hz callbacks and reset permits an immediate resumed frame',()=>{
-  for(const [input,expected] of [[{width:390,pixelRatio:3},30],[{width:1400,pixelRatio:2},60],[{width:1400,canvas:true},20]]) {
-    const profile=deviceProfile(input),budget=createRenderBudget(recordingRenderer(),profile);
+test('each manual preset gates frames and reset immediately permits a resumed frame',()=>{
+  for(const quality of ['low','medium','high'])for(const canvas of [false,true]){
+    const profile=qualityProfile({quality,pixelRatio:3,canvas}),budget=createRenderBudget(recordingRenderer(),profile);
     let renders=0;
     for(let i=0;i<60;i++)if(budget.shouldRender(i*1000/60))renders++;
-    assert.equal(renders,expected);
+    assert.equal(renders,profile.targetFps);
     assert.equal(budget.shouldRender(20000),true,'resume after a long pause');
     assert.equal(budget.shouldRender(20000.1),false,'do not render duplicate callbacks');
-    budget.reset();assert.equal(budget.shouldRender(20000.1),true,'reset does not stall the first frame');
+    budget.reset();assert.equal(budget.shouldRender(20000.1),true);
   }
 });
 
-// Processed render frames, not raw requestAnimationFrame callbacks.
-function drive(budget,time,seconds,frameInterval,cost) {
-  for(let i=0;i<Math.ceil(seconds*1000/frameInterval);i++){
-    time+=frameInterval;budget.observe(frameInterval,cost,time);
-  }
-  return time;
-}
-
-test('retina phones start with a sharp frame and respect native low-DPI limits',()=>{
-  const profile=deviceProfile({width:390,pixelRatio:3,coarse:true});
-  const renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);budget.resize(390,844);
-  assert.equal(budget.pixelRatio,2.25);assert.equal(profile.maxPixels,2500000);
-  assert.equal(profile.minPixelRatio,1.5);assertBudget(renderer,profile);
-  const newPixels=renderer.width*renderer.height*renderer.ratio**2;
-  const oldPixels=390*844*1.25**2;
-  assert.ok(newPixels/oldPixels>3,'the default must actually improve the old phone raster budget');
-  for(const pixelRatio of [1,1.25]){
-    const lowProfile=deviceProfile({width:390,pixelRatio,coarse:true});
-    const lowRenderer=recordingRenderer(),lowBudget=createRenderBudget(lowRenderer,lowProfile);
-    lowBudget.resize(390,844);drive(lowBudget,0,120,100,90);
-    assert.ok(lowBudget.pixelRatio<=pixelRatio,'do not force a ratio above the physical display');
-    assert.ok(lowBudget.pixelRatio>=Math.min(pixelRatio,lowProfile.minPixelRatio));
-    assertBudget(lowRenderer,lowProfile);
+test('slow callbacks and long pauses never lower the manually selected resolution',()=>{
+  for(const quality of ['low','medium','high'])for(const canvas of [false,true]){
+    const profile=qualityProfile({quality,pixelRatio:3,canvas});
+    const renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);budget.resize(390,844);
+    const ratio=budget.pixelRatio,resizes=renderer.resizes;
+    for(let i=0;i<1800;i++)budget.shouldRender(i*150);
+    budget.reset();budget.shouldRender(1000000);
+    assert.equal(budget.pixelRatio,ratio);assert.equal(renderer.resizes,resizes);
+    assert.equal(budget.profile.quality,quality);
+    assert.equal('observe' in budget,false,'there is no performance-based adaptation hook');
   }
 });
 
-test('brief startup and later stalls do not make a clear phone frame blurry',()=>{
-  const profile=deviceProfile({width:390,pixelRatio:3}),renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);
-  budget.resize(390,844);const initial=budget.pixelRatio;
-  let time=drive(budget,0,2,150,120); // Initial asset/shader work is not sustained overload.
-  assert.equal(budget.pixelRatio,initial);
-  time=drive(budget,time,10,1000/30,4);
-  assert.equal(budget.pixelRatio,initial);
-  time=drive(budget,time,1,100,80);
-  drive(budget,time,8,1000/30,4);
-  assert.equal(budget.pixelRatio,initial,'a short stall followed by normal frames must not reduce resolution');
+test('manual profile switching applies resolution and frame pacing without reloading',()=>{
+  const renderer=recordingRenderer(),medium=qualityProfile({pixelRatio:3});
+  const budget=createRenderBudget(renderer,medium);budget.resize(390,844);
+  assert.equal(budget.pixelRatio,2);assert.equal(budget.profile,medium);
+  assert.equal(budget.shouldRender(0),true);assert.equal(budget.shouldRender(1000/60),false);
+  const high=qualityProfile({quality:'high',pixelRatio:3});budget.setProfile(high);
+  assert.equal(budget.profile,high);assert.equal(budget.pixelRatio,3);
+  assert.equal(budget.shouldRender(1000/60),true,'a manual change draws immediately');
+  assert.equal(budget.shouldRender(2000/60),true,'high permits 60 Hz callbacks');
+  const low=qualityProfile({quality:'low',pixelRatio:3});budget.setProfile(low);
+  assert.equal(budget.profile,low);assert.equal(budget.pixelRatio,1);
+  assert.equal(budget.shouldRender(100),true);assert.equal(budget.shouldRender(100+1000/60),false);
+  assert.equal(budget.shouldRender(100+2000/60),true);
+  assert.equal(renderer.width,390);assert.equal(renderer.height,844);assertBudget(renderer,low);
 });
 
-test('sustained overload reduces resolution only down to the readable phone floor and later recovers',()=>{
-  const profile=deviceProfile({width:390,pixelRatio:3}),renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);
-  budget.resize(390,844);const initial=budget.pixelRatio;
-  let time=drive(budget,0,120,100,90);
-  assert.ok(budget.pixelRatio<initial,'sustained expensive frames should lower resolution');
-  assert.ok(budget.pixelRatio>=1.5-1e-10,'the phone must not fall back to sub-CSS-pixel rendering');
-  assert.ok(budget.pixelRatio<=1.53,'long overload should reach the bounded quality floor');
-  assertBudget(renderer,profile);
-  const reduced=budget.pixelRatio;
-  drive(budget,time,180,1000/30,4);
-  assert.ok(budget.pixelRatio>reduced+.1,'stable inexpensive frames should recover lost detail');
-  assert.ok(budget.pixelRatio<=initial+1e-10);assertBudget(renderer,profile);
-});
-
-test('resize restores available sharpness instead of retaining a large-viewport pixel cap',()=>{
-  const profile=deviceProfile({width:390,pixelRatio:3,coarse:true}),renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);
-  budget.resize(390,844);const initial=budget.pixelRatio;
-  budget.resize(3840,2160);assert.ok(budget.pixelRatio<1);assertBudget(renderer,profile);
-  budget.resize(844,390);assert.equal(budget.pixelRatio,initial,'returning to phone dimensions restores its backing resolution');
-  drive(budget,0,120,100,90);const reduced=budget.pixelRatio;
-  budget.resize(3840,2160);assertBudget(renderer,profile);
-  budget.resize(390,844);
-  assert.ok(Math.abs(budget.pixelRatio-reduced)<1e-8,'resize should preserve learned quality rather than silently pinning an absolute low DPR');
-  assertBudget(renderer,profile);
-});
-
-test('Canvas keeps its sharper bounded ratio even when the CPU compatibility renderer is slow',()=>{
-  const profile=deviceProfile({width:390,pixelRatio:3,coarse:true,canvas:true});
-  const renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);budget.resize(390,844);
-  assert.equal(budget.pixelRatio,1.5);assert.equal(profile.maxPixels,1050000);
-  const initial=budget.pixelRatio;drive(budget,0,120,100,90);
-  assert.equal(budget.pixelRatio,initial,'pixel lowering must not chase Canvas polygon CPU cost');
-  assertBudget(renderer,profile);
+test('viewport and profile changes always recompute the selected fixed pixel budget',()=>{
+  const high=qualityProfile({quality:'high',pixelRatio:3}),renderer=recordingRenderer(),budget=createRenderBudget(renderer,high);
+  budget.resize(390,844);assert.equal(budget.pixelRatio,3);
+  budget.resize(3840,2160);assert.ok(budget.pixelRatio<1);assertBudget(renderer,high);
+  const medium=qualityProfile({quality:'medium',pixelRatio:3});budget.setProfile(medium);
+  assertBudget(renderer,medium);
+  assert.equal(budget.pixelRatio,Math.sqrt(2400000/(3840*2160)));
+  budget.resize(844,390);assert.equal(budget.pixelRatio,2);
+  budget.setProfile(high);assert.equal(budget.pixelRatio,3);
+  budget.resize(390,844);assert.equal(budget.pixelRatio,3);
+  assert.equal(budget.profile.quality,'high');assertBudget(renderer,high);
 });
 
 test('static batching preserves rotated, nonuniformly scaled geometry and ray hits',()=>{

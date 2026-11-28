@@ -1,7 +1,7 @@
 /* Original, bounded approximation of sunlight in air. No raymarch or extra render pass. */
-export function createCafeAtmosphere(T,{mobile=false,canvas=false,reduced=false}={}) {
+export function createCafeAtmosphere(T,{mobile=false,compact=mobile,canvas=false,reduced=false}={}) {
   const root=new T.Group();root.name='cafe-window-atmosphere';
-  const compact=mobile||canvas,beamCount=compact?2:4,dustCount=compact?24:64;
+  const economical=compact||canvas,beamCount=economical?2:4,dustCount=economical?24:64;
   const geometries=[],materials=[],textures=[],beams=[];
   // The direction agrees with lighting.js: (-22,22,-42) -> (0,-2,-10).
   const sunX=22,sunY=-24,sunZ=32,floor=-6.5;

@@ -1,45 +1,51 @@
 import * as T from './assets/three.module.min.js';
 import {createModels} from './models.js';
 import {createCafeRoom} from './cafe-room.js';
-import {createVisitors} from './visitors.js';
-import {CanvasRenderer} from './canvas-renderer.js';
+import {createVisitors} from './visitors.js?v=20261128-manual-aa';
+import {CanvasRenderer} from './canvas-renderer.js?v=20261128-manual-aa';
 import {createGameRenderer} from './renderer-setup.js';
+import {createSceneAntialiasing} from './antialiasing.js?v=20261128-manual-aa';
+import {readQuality,createQualitySettings} from './quality-settings.js?v=20261128-manual-aa';
 import {CoffeeAudio} from './audio.js';
 import {CafeState} from './cafe-state.js';
 import {DRINKS} from './recipes.js';
-import {createStreet} from './street.js';
-import {createCafeAtmosphere} from './atmosphere.js';
-import {createCafeLighting,refineToolMaterials} from './lighting.js';
-import {deviceProfile,createRenderBudget,batchStaticMeshes,simplifyMobileGeometry} from './render-quality.js';
+import {createStreet} from './street.js?v=20261128-manual-aa';
+import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';
+import {createCafeLighting,refineToolMaterials} from './lighting.js?v=20261128-manual-aa';
+import {qualityProfile,createRenderBudget,batchStaticMeshes} from './render-quality.js?v=20261128-manual-aa';
 
 const host=document.getElementById('scene'),statusText=document.getElementById('status-text');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const coarse=matchMedia('(pointer:coarse)').matches;
 const game=new CafeState(),audio=new CoffeeAudio();
 const renderer=createGameRenderer(T,CanvasRenderer);
-const profile=deviceProfile({width:host.clientWidth,pixelRatio:devicePixelRatio,coarse,canvas:!!renderer.isCanvasRenderer});
+let profile=qualityProfile({quality:readQuality(),pixelRatio:devicePixelRatio,canvas:!!renderer.isCanvasRenderer});
 const renderBudget=createRenderBudget(renderer,profile);
 host.appendChild(renderer.domElement);
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,180);
 const models=createModels(T);models.root.position.x=-2;scene.add(models.root);
-const street=createStreet(T,profile);scene.add(street.root);
-const cafe=createCafeRoom(T,profile);scene.add(cafe.root);
+// The simulation has one fixed pool, independent of graphics quality or device.
+// Changing quality must never restart a guest, replace a cup, or cancel a gesture.
+const worldProfile={compact:true,canvas:profile.canvas};
+const street=createStreet(T,worldProfile);scene.add(street.root);
+const cafe=createCafeRoom(T,{canvas:profile.canvas});scene.add(cafe.root);
 const boardHome={position:cafe.statusBoard.position.clone(),quaternion:cafe.statusBoard.quaternion.clone()};
 cafe.statusBoard.userData.action='board';let boardInspect=false;
-const visitors=createVisitors(T,profile);visitors.root.renderOrder=-1500;scene.add(visitors.root);
+const visitors=createVisitors(T,worldProfile);visitors.root.renderOrder=-1500;scene.add(visitors.root);
 const lighting=createCafeLighting(T,renderer,scene,profile);
-const atmosphere=createCafeAtmosphere(T,{...profile,reduced});scene.add(atmosphere.root);
+const antialiasing=createSceneAntialiasing(T,renderer,profile);
+const atmosphere=createCafeAtmosphere(T,{...worldProfile,reduced});scene.add(atmosphere.root);
 refineToolMaterials(T,models.root,profile);
 let savedDraws=0;
-if(profile.mobile&&!profile.canvas)simplifyMobileGeometry(T,models.root);
+// Keep original tool geometry on phones too. Resolution and AA are user choices.
 if(!profile.canvas){
   const preserve=new Set(Object.values(models).filter(o=>o?.isObject3D));
   preserve.add(models.powerSwitch.userData.rocker);preserve.add(models.steamKnob.userData.dial);
   for(const root of [models.root,cafe.root,visitors.root])savedDraws+=batchStaticMeshes(T,root,preserve).savedDraws;
 }
 host.setAttribute('data-renderer',profile.canvas?'canvas':'webgl2');
-host.setAttribute('data-quality',profile.mobile?'mobile':'desktop');
+host.setAttribute('data-quality',profile.quality);
 host.setAttribute('data-antialias',String(!!renderer.getContextAttributes?.()?.antialias));
+host.setAttribute('data-antialias-mode',antialiasing.mode);
 host.setAttribute('data-shadow-size',profile.canvas?'0':String(profile.shadowSize));
 host.setAttribute('data-batched-draws',String(savedDraws));
 scene.updateMatrixWorld(true);
@@ -62,6 +68,27 @@ const initialNarrow=host.clientWidth<750;
 const orbit={yaw:.10,pitch:.39,zoom:initialNarrow?1.5:1,x:initialNarrow?-.8:0,targetYaw:.10,targetPitch:.39,targetZoom:initialNarrow?1.5:1,targetX:initialNarrow?-.8:0};
 function resize(){const rect=host.getBoundingClientRect();width=Math.max(1,rect.width);height=Math.max(1,rect.height);renderBudget.resize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(host);resize();
+function applyQuality(level){
+  profile=qualityProfile({quality:level,pixelRatio:devicePixelRatio,canvas:!!renderer.isCanvasRenderer});
+  antialiasing.setQuality(profile.quality);renderBudget.setProfile(profile);lighting.setQuality(profile);
+  const anisotropy=Math.min(renderer.capabilities?.getMaxAnisotropy?.()??1,profile.quality==='high'?8:profile.quality==='medium'?4:1);
+  const textures=new Set();
+  scene.traverse(object=>{
+    for(const material of Array.isArray(object.material)?object.material:[object.material]){
+      for(const map of [material?.map,material?.roughnessMap,material?.normalMap]){
+        if(map&&!textures.has(map)){textures.add(map);if(map.anisotropy!==anisotropy){map.anisotropy=anisotropy;map.needsUpdate=true;}}
+      }
+    }
+  });
+  host.setAttribute('data-quality',profile.quality);
+  host.setAttribute('data-antialias-mode',antialiasing.mode);
+  host.setAttribute('data-aa-samples',String(antialiasing.samples));
+  host.setAttribute('data-shadow-size',profile.canvas?'0':String(profile.shadowSize));
+  host.setAttribute('data-render-pixels',`${renderer.domElement.width}x${renderer.domElement.height}`);
+  host.setAttribute('data-pixel-ratio',renderBudget.pixelRatio.toFixed(2));
+}
+applyQuality(profile.quality);
+createQualitySettings({level:profile.quality,onChange:applyQuality});
 function cameraUpdate(){orbit.yaw=T.MathUtils.lerp(orbit.yaw,orbit.targetYaw,.10);orbit.pitch=T.MathUtils.lerp(orbit.pitch,orbit.targetPitch,.10);orbit.zoom=T.MathUtils.lerp(orbit.zoom,orbit.targetZoom,.12);orbit.x=T.MathUtils.lerp(orbit.x,orbit.targetX,.10);const d=Math.max(16,13.3/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect))/orbit.zoom;const focus=new T.Vector3(orbit.x,.75,-.7);camera.position.set(focus.x+Math.sin(orbit.yaw)*Math.cos(orbit.pitch)*d,focus.y+Math.sin(orbit.pitch)*d,focus.z+Math.cos(orbit.yaw)*Math.cos(orbit.pitch)*d);camera.lookAt(focus);camera.updateMatrixWorld(true);}
 cameraUpdate();
 function cameraHome(){orbit.targetYaw=.10;orbit.targetPitch=.39;orbit.targetZoom=width<750?1.5:1;orbit.targetX=width<750?-.8:0;}
@@ -385,7 +412,7 @@ function frame(time){
   requestAnimationFrame(frame);
   if(document.hidden||!ready){previousTime=time;renderBudget.reset();return;}
   if(!renderBudget.shouldRender(time))return;
-  const frameStart=performance.now(),frameInterval=time-previousTime;
+  const frameInterval=time-previousTime;
   const dt=Math.min(.1,Math.max(0,frameInterval/1000));previousTime=time;elapsed+=dt;
   let edgePan=false;
   if(drag?.type==='grab'&&drag.moved&&!drag.target&&!drag.tampAttached&&width<750){const edge=Math.min(42,width*.11);const direction=drag.lastX<edge?-1:drag.lastX>width-edge?1:0;if(direction){orbit.targetX=T.MathUtils.clamp(orbit.targetX+direction*dt*3,-4,4);edgePan=true;}}
@@ -402,12 +429,12 @@ function frame(time){
   offerCup();drawState(dt);syncSounds();
   const mode=machineModes[game.mode].label;if(mode!==lastMode){cafe.setMode(mode);models.setModeLabel(mode);lastMode=mode;}
   const order=visitors.phase==='collect'?'Спасибо!':visitors.order?.label||'Гость скоро придёт',orderSub=visitors.phase==='collect'?'Ваш заказ готов':visitors.order?recipeNote(visitors.order):'Меню — в книжке на стойке';if(order+'|'+orderSub!==lastOrder){cafe.setOrder(order,orderSub);lastOrder=order+'|'+orderSub;}
-  guide();renderer.render(scene,camera);
-  renderBudget.observe(frameInterval,performance.now()-frameStart,time);
+  guide();antialiasing.render(scene,camera);
   if(elapsed-lastRenderReport>1){
     lastRenderReport=elapsed;
     host.setAttribute('data-render-pixels',`${renderer.domElement.width}x${renderer.domElement.height}`);
     host.setAttribute('data-pixel-ratio',renderBudget.pixelRatio.toFixed(2));
+    host.setAttribute('data-antialias-mode',antialiasing.mode);
     host.setAttribute('data-draw-calls',String(renderer.info.render.calls));
     host.setAttribute('data-triangles',String(renderer.info.render.triangles));
     host.setAttribute('data-door-open',String(visitors.doorOpen));

@@ -1,6 +1,6 @@
 /* A compact, real 3D street. Repeated details are instanced; traffic uses a fixed pool. */
 export function createStreet(T, options = {}) {
-  const mobile = !!options.mobile, canvasMode = !!options.canvas;
+  const mobile = !!(options.compact??options.mobile), canvasMode = !!options.canvas;
   const root = new T.Group(); root.name = 'street-outside-cafe'; root.renderOrder = -4000;
   const geometries = new Set(), materials = new Set(), textures = new Set();
   const geometry = value => { geometries.add(value); return value; };

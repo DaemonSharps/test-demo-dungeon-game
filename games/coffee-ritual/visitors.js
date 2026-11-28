@@ -7,7 +7,7 @@ export function createVisitors(T, options = {}) {
   const floorY = -6.5;
   const doorX = 10, doorZ = -20.2;
   const sidewalkNear = -24.2, sidewalkFar = -27.3, streetEdge = 34;
-  const economical = !!(options.mobile || options.canvas);
+  const economical = !!((options.compact??options.mobile) || options.canvas);
   const poolSize = economical ? 4 : 6;
   const entry = new T.Vector3(doorX, floorY, -17.4);
   const queue = new T.Vector3(5, floorY, -3.8);

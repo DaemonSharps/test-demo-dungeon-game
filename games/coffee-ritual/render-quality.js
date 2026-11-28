@@ -1,49 +1,36 @@
-/* A bounded render budget. Gameplay time and input are independent of resolution. */
-export function deviceProfile({width=1280,pixelRatio=1,coarse=false,canvas=false}={}) {
-  const mobile=coarse||width<750;
-  return {mobile,canvas,targetFps:canvas?20:mobile?30:60,
-    maxPixelRatio:Math.min(pixelRatio,canvas?1.5:mobile?2.25:1.6),
-    minPixelRatio:Math.min(pixelRatio,canvas?1:mobile?1.5:1),
-    maxPixels:mobile?(canvas?1050000:2500000):2400000,shadowSize:1024};
+/* Quality is selected by the player. Viewport, pointer type and frame timings
+   never select a preset or lower it while the player is making coffee. */
+const QUALITY_PRESETS={
+  low:{pixelRatio:1,maxPixels:900000,shadowSize:512,targetFps:30,canvasPixelRatio:1,canvasPixels:800000},
+  medium:{pixelRatio:2,maxPixels:2400000,shadowSize:1024,targetFps:30,canvasPixelRatio:1.5,canvasPixels:1500000},
+  high:{pixelRatio:3,maxPixels:4000000,shadowSize:2048,targetFps:60,canvasPixelRatio:2.5,canvasPixels:3000000}
+};
+
+export function qualityProfile({quality='medium',pixelRatio=1,canvas=false}={}) {
+  const level=Object.hasOwn(QUALITY_PRESETS,quality)?quality:'medium',preset=QUALITY_PRESETS[level];
+  const nativeRatio=Number.isFinite(pixelRatio)&&pixelRatio>0?pixelRatio:1;
+  return {quality:level,detail:level,compact:level!=='high',canvas:!!canvas,
+    antialias:level==='high'?'msaa-fxaa':'fxaa',maxSamples:level==='high'?4:0,
+    targetFps:canvas?20:preset.targetFps,
+    maxPixelRatio:Math.min(nativeRatio,canvas?preset.canvasPixelRatio:preset.pixelRatio),
+    maxPixels:canvas?preset.canvasPixels:preset.maxPixels,shadowSize:preset.shadowSize};
 }
 
 export function createRenderBudget(renderer,profile) {
-  const interval=1000/profile.targetFps;
-  let width=1,height=1,quality=1,scale=profile.maxPixelRatio,lastFrame=-Infinity;
-  let averageInterval=interval,averageCost=0,warmupStart=null,lastChange=-Infinity;
-  let slowSince=null,fastSince=null;
-  const cap=()=>Math.min(profile.maxPixelRatio,Math.sqrt(profile.maxPixels/(width*height)));
-  const floor=()=>Math.min(profile.minPixelRatio??1,cap());
+  let interval=1000/profile.targetFps,width=1,height=1,scale=profile.maxPixelRatio,lastFrame=-Infinity;
   function apply(){
-    scale=Math.min(cap(),Math.max(floor(),cap()*quality));
+    // The chosen preset's fixed pixel ceiling also bounds large desktop screens.
+    // This is sizing, not a performance-based change of the selected quality.
+    scale=Math.min(profile.maxPixelRatio,Math.sqrt(profile.maxPixels/(width*height)));
     renderer.setPixelRatio(scale);renderer.setSize(width,height,false);
   }
   return {
-    profile,
-    // Keep an adaptive fraction rather than the last absolute pixel ratio. A large
-    // viewport must not permanently blur the scene after returning to portrait.
-    resize(w,h){width=Math.max(1,w);height=Math.max(1,h);apply();},
+    get profile(){return profile;},
+    resize(w,h){width=Number.isFinite(w)?Math.max(1,w):1;height=Number.isFinite(h)?Math.max(1,h):1;apply();},
+    setProfile(next){profile=next;interval=1000/profile.targetFps;lastFrame=-Infinity;apply();},
     shouldRender(time){if(time-lastFrame<interval-.8)return false;lastFrame=time;return true;},
-    reset(){lastFrame=-Infinity;averageInterval=interval;averageCost=0;warmupStart=null;slowSince=null;fastSince=null;},
-    observe(frameInterval,cost,time){
-      if(profile.canvas)return;
-      if(warmupStart===null)warmupStart=time;
-      averageInterval+=.045*(Math.min(frameInterval,150)-averageInterval);
-      averageCost+=.045*(cost-averageCost);
-      // Shader compilation and the first texture uploads are not steady load.
-      if(time-warmupStart<6000){slowSince=null;fastSince=null;return;}
-      const slow=averageInterval>interval*1.5||averageCost>interval*.88;
-      const fast=averageInterval<interval*1.2&&averageCost<interval*.72;
-      slowSince=slow?(slowSince??time):null;
-      fastSince=fast?(fastSince??time):null;
-      if(time-lastChange<6000)return;
-      let next=scale;
-      if(slowSince!==null&&time-slowSince>=3000)next=Math.max(floor(),scale*.92);
-      else if(fastSince!==null&&time-fastSince>=6000)next=Math.min(cap(),scale*1.06);
-      if(Math.abs(next-scale)>.025){quality=next/cap();lastChange=time;slowSince=null;fastSince=null;apply();}
-    },
-    get pixelRatio(){return scale;},
-    get averageFrameMs(){return averageInterval;}
+    reset(){lastFrame=-Infinity;},
+    get pixelRatio(){return scale;}
   };
 }
 

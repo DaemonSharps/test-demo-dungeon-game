@@ -8,6 +8,8 @@ import {createCafeRoom} from '../games/coffee-ritual/cafe-room.js';
 import {createVisitors} from '../games/coffee-ritual/visitors.js';
 import {CanvasRenderer} from '../games/coffee-ritual/canvas-renderer.js';
 import {createGameRenderer} from '../games/coffee-ritual/renderer-setup.js';
+import {createSceneAntialiasing} from '../games/coffee-ritual/antialiasing.js';
+import {readQuality,createQualitySettings} from '../games/coffee-ritual/quality-settings.js';
 import {CoffeeAudio} from '../games/coffee-ritual/audio.js';
 import {CafeState} from '../games/coffee-ritual/cafe-state.js';
 import {DRINKS} from '../games/coffee-ritual/recipes.js';
@@ -15,7 +17,7 @@ import {DRINKS} from '../games/coffee-ritual/recipes.js';
 import {createStreet} from '../games/coffee-ritual/street.js';
 import {createCafeAtmosphere} from '../games/coffee-ritual/atmosphere.js';
 import {createCafeLighting,refineToolMaterials} from '../games/coffee-ritual/lighting.js';
-import {deviceProfile,createRenderBudget,batchStaticMeshes,simplifyMobileGeometry} from '../games/coffee-ritual/render-quality.js';
+import {qualityProfile,createRenderBudget,batchStaticMeshes} from '../games/coffee-ritual/render-quality.js';
 const noop=()=>{};
 function element(){
   const listeners=new Map();
@@ -31,7 +33,7 @@ const context2d=()=>new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArr
 const document={...docEvents,hidden:false,getElementById(id){return id==='scene'?host:id==='status-text'?status:loading;},createElement(type){const e=element(),ctx=context2d();e.width=1;e.height=1;e.getContext=kind=>kind==='2d'?ctx:null;return e;}};
 globalThis.document=document;globalThis.window={};
 let now=0;
-const scope=vm.createContext({createGameRenderer,createCafeAtmosphere,simplifyMobileGeometry,createStreet,createCafeLighting,refineToolMaterials,deviceProfile,createRenderBudget,batchStaticMeshes,T,createModels,createCafeRoom,createVisitors,CanvasRenderer,CoffeeAudio,CafeState,DRINKS,document,window:{},matchMedia:()=>({matches:false}),devicePixelRatio:1,ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){this.fn();}},performance:{now:()=>now},requestAnimationFrame:noop,setTimeout:noop,console});
+const scope=vm.createContext({createSceneAntialiasing,readQuality,createQualitySettings,createGameRenderer,createCafeAtmosphere,createStreet,createCafeLighting,refineToolMaterials,qualityProfile,createRenderBudget,batchStaticMeshes,T,createModels,createCafeRoom,createVisitors,CanvasRenderer,CoffeeAudio,CafeState,DRINKS,document,window:{},matchMedia:()=>({matches:false}),devicePixelRatio:1,ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){this.fn();}},performance:{now:()=>now},requestAnimationFrame:noop,setTimeout:noop,console});
 const source=fs.readFileSync(new URL('../games/coffee-ritual/app.js',import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'');
 vm.runInContext(source,scope,{filename:'actual-app.js'});
 const run=code=>vm.runInContext(code,scope);
@@ -99,4 +101,28 @@ placeCupAtService();assert.equal(run('game.cupClaimed'),false);assert.match(stat
 startPour('pitcher');step(2);assert.equal(run('milkPouring'),false);assert.equal(run('world(models.milkPitcher).distanceTo(homes.pitcher)<1e-9'),true);assert.equal(run('game.canServe'),true);placeCupAtService();assert.equal(run('game.cupClaimed'),true);step(1.6);assert.equal(run('game.served'),3);results.push('partial milk blocks serving, page pause stops safely, resumed milk returns pitcher and completes cappuccino');
 
 assert.equal(run('game.served'),3);assert.equal(run('game.mode'),'heat');
+});
+
+test('manual graphics changes preserve a live brew, cup, customer and pointer mapping',()=>{
+  prepare();tapDial(.18);step(.4);
+  const cup=run('activeCup'),guestRoot=run('visitors.root'),canvasBefore=run('renderer.domElement');
+  const order=run('visitors.order'),coffeeBefore=run('game.cupCoffee'),servedBefore=run('game.served');
+  const knob=knobPoint(0);
+  assert.equal(run('game.brewing'),true);
+  for(const level of ['low','high','medium']){
+    run(`applyQuality('${level}')`);
+    assert.equal(run('profile.quality'),level);
+    assert.equal(run('renderer.quality'),level);
+    assert.equal(run('activeCup'),cup);
+    assert.equal(run('visitors.root'),guestRoot);
+    assert.equal(run('visitors.order'),order);
+    assert.equal(run('renderer.domElement'),canvasBefore);
+    assert.equal(run('game.cupCoffee'),coffeeBefore);
+    assert.equal(run('game.served'),servedBefore);
+    assert.equal(run('game.brewing'),true);
+    assert.deepEqual(knobPoint(0),knob);
+    assert.equal(run(`pick(${knob.x},${knob.y})?.kind`),'mode');
+  }
+  step(.4);assert.ok(run('game.cupCoffee')>coffeeBefore);
+  tapDial(0);assert.equal(run('game.brewing'),false);
 });
