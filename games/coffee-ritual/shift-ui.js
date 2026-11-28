@@ -1,5 +1,5 @@
 import {DRINKS} from './recipes.js?v=20261129-shifts';
-import {SHIFT_RULES} from './cafe-shift.js?v=20261129-shifts';
+import {SHIFT_RULES} from './cafe-shift.js?v=20261129-shop';
 
 const number=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 const finite=value=>Number.isFinite(Number(value))?Number(value):0;
@@ -22,7 +22,7 @@ const depleted={beans:'Закончились кофейные зёрна.',wate
 
 // The career menu is outside the shift. During play only the existing gear and
 // physical scene remain; this module adds no persistent overlay HUD.
-export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},documentRef=globalThis.document}={}){
+export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onShop=()=>{},documentRef=globalThis.document}={}){
   const overlay=documentRef?.getElementById('career-overlay');
   if(!overlay?.querySelector)return {render(){},dispose(){}};
   const get=id=>documentRef.getElementById(id),menu=get('career-menu'),results=get('career-results');
@@ -32,6 +32,7 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},doc
   function text(id,value){const element=get(id);if(element&&element.textContent!==String(value))element.textContent=String(value);}
   function closeSettings(){if(get('quality-panel')?.hidden===false)get('quality-toggle')?.click?.();}
   listen(start,'click',()=>{if(snapshot?.phase==='menu'&&snapshot.canStart)onStart();});
+  listen(get('shop-button'),'click',()=>{if(snapshot?.phase==='menu')onShop();});
   listen(get('continue-menu'),'click',()=>{if(snapshot?.phase==='results')onContinue();});
   listen(get('end-shift'),'click',()=>{if(snapshot?.phase==='shift'){closeSettings();onEnd();}});
   listen(overlay,'pointerdown',event=>event.stopPropagation());
@@ -47,8 +48,8 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},doc
     text('career-revenue',money(totals.revenue));text('career-shifts',finite(totals.shifts));text('career-profit',money(totals.profit));
     for(const key of resources)text(`career-${key}`,quantity(key,stock[key]));
     start.disabled=!value.canStart;
-    text('career-start-note',value.canStart?'Гость ждёт заказ 30 секунд. Правильный напиток приносит оплату.':'Для новой смены нужны зёрна, вода и молоко. Пополнение станет доступно вместе с магазином.');
-    text('career-stock-note',finite(totals.shifts)===0?'Стартовые запасы уже на месте. Остатки сохраняются между сменами.':'Это остатки после прошлых смен. При открытии они не пополняются.');
+    text('career-start-note',value.canStart?'Гость ждёт заказ 30 секунд. Правильный напиток приносит оплату.':'Для новой смены нужны зёрна, вода и молоко. Пополните запасы в магазине.');
+    text('career-stock-note',finite(totals.purchaseSpent)>0?'Оплаченные покупки уже на складе. При открытии смены запасы не пополняются.':finite(totals.shifts)===0?'Стартовые запасы уже на месте. Остатки сохраняются между сменами.':'Это остатки после прошлых смен. Пополните их в магазине перед открытием.');
   }
   function renderShift(value){
     const shift=value.shift||{},stock=value.stock||{};
@@ -69,25 +70,30 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},doc
     for(const key of resources){text(`used-${key}`,quantity(key,used[key]));text(`cost-${key}`,money(costs[key]));}
     text('cost-rent',money(costs.rent));text('cost-electricity',money(costs.electricity));
     text('report-revenue',money(report.revenue));text('report-expenses',money(report.expenses??costs.total));
+    text('report-prepaid',money(report.prepaidCosts));
+    text('report-cash-expenses',money(report.cashExpenses??report.expenses??costs.total));
     text('report-guests',`Не дождались: ${finite(report.lost)}. Ушли из-за неверного напитка: ${finite(report.wrong)}.`);
     text('report-balance',money(report.balanceAfter??value.balance));
   }
   return {
     render(value){
       if(!value)return;snapshot=value;
-      const phase=value.phase==='shift'||value.phase==='results'?value.phase:'menu';
+      const phase=['shift','results','shop'].includes(value.phase)?value.phase:'menu';
       const changed=phase!==previousPhase;
-      overlay.hidden=phase==='shift';menu.hidden=phase!=='menu';results.hidden=phase!=='results';
+      const inScene=phase==='shift'||phase==='shop';
+      overlay.hidden=inScene;menu.hidden=phase!=='menu';results.hidden=phase!=='results';
       if(settings)settings.hidden=phase!=='shift';
       overlay.setAttribute('data-phase',phase);
       if(scene){
-        scene.setAttribute('aria-hidden',String(phase!=='shift'));
-        if(phase==='shift')scene.removeAttribute('inert');else scene.setAttribute('inert','');
+        scene.setAttribute('aria-hidden',String(!inScene));
+        if(inScene)scene.removeAttribute('inert');else scene.setAttribute('inert','');
+        scene.setAttribute('aria-label',phase==='shop'?'Продуктовый магазин. WASD — ходить, перетаскивание — осмотреться. Подойдите к товару и нажмите на него. Касса и выход находятся у входа.':'Интерактивная кофейня. Нажимайте на выключатели и перетаскивайте предметы. Подсказки — на табличке на стойке.');
       }
-      if(phase==='menu')renderMenu(value);else if(phase==='results')renderReport(value);else renderShift(value);
+      if(phase==='menu')renderMenu(value);else if(phase==='results')renderReport(value);else if(phase==='shift')renderShift(value);
       if(changed){
-        if(phase!=='shift'){
-          closeSettings();overlay.scrollTop=0;
+        closeSettings();
+        if(!inScene){
+          overlay.scrollTop=0;
           // Each bounded panel owns its scroll; returning to it starts at the top.
           (phase==='results'?results:menu).scrollTop=0;
           get(phase==='results'?'report-title':'career-title')?.focus({preventScroll:true});

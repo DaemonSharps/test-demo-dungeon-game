@@ -4,14 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#733f59">
-  <meta name="description" content="Твоя маленькая кофейня. Готовь кофе своими руками, встречай гостей и управляй четырёхминутной сменой.">
+  <meta name="description" content="Твоя маленькая кофейня. Готовь кофе своими руками, встречай гостей и покупай продукты в соседнем магазине.">
   <title>Пауза на кофе — маленькая кофейня</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23733f59'/%3E%3Cpath d='M25 35h43v30a17 17 0 0 1-17 17h-9a17 17 0 0 1-17-17zm43 5h6a12 12 0 0 1 0 24h-6M39 14v10m14-10v10' fill='none' stroke='%23fff0f4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=20261129-viewport">
+  <link rel="stylesheet" href="./style.css?v=20261129-shop">
 </head>
 <body>
   <div id="game-screen">
   <main id="scene" tabindex="0" aria-label="Интерактивная кофейня. Нажимай на выключатели и перетаскивай предметы. Подсказки написаны на табличке на стойке. Перетаскивай пустое место, чтобы осмотреться; два пальца или колесо изменяют масштаб."></main>
+  <div id="shop-controls" aria-label="Управление в магазине" hidden>
+    <div id="shop-crosshair" aria-hidden="true"></div>
+    <div id="shop-stick" role="group" aria-label="Сенсорный стик: перемещайте палец для ходьбы">
+      <span class="shop-stick-arrows" aria-hidden="true">⌃</span><span id="shop-stick-knob" aria-hidden="true"></span>
+    </div>
+  </div>
   <section id="career-overlay" class="career-overlay" aria-label="Меню кофейни" hidden>
     <div id="career-menu" class="career-shell" hidden>
       <div class="career-main">
@@ -30,10 +36,10 @@
       <aside class="career-sidebar" aria-label="Состояние кофейни">
         <div class="career-balance"><span>Баланс кофейни</span><strong id="career-balance">3 000 ₽</strong></div>
         <section class="career-stock"><h2>На полках</h2><dl><div><dt>Зёрна</dt><dd id="career-beans">500 г</dd></div><div><dt>Вода</dt><dd id="career-water">5 л</dd></div><div><dt>Молоко</dt><dd id="career-milk">3 л</dd></div></dl><p id="career-stock-note" class="career-caption">Стартовые запасы уже на месте. Остатки сохраняются между сменами.</p></section>
-        <button id="shop-button" class="career-button career-shop" type="button" disabled aria-describedby="shop-note"><span>Магазин</span><span class="soon-badge">Скоро</span></button>
-        <p id="shop-note" class="career-caption">Пополнение запасов появится в следующем обновлении.</p>
+        <button id="shop-button" class="career-button career-shop" type="button" aria-describedby="shop-note"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 9 4-6 4 6M3 9h18l-2 11H5L3 9Zm6 4v3m6-3v3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Магазин</span><span class="shop-arrow" aria-hidden="true">↗</span></button>
+        <p id="shop-note" class="career-caption">Прогуляйтесь за зёрнами, водой и молоком. Покупки оплачиваются на кассе.</p>
         <section class="career-price-list"><h2>Наше меню</h2><dl><div><dt>Эспрессо</dt><dd id="price-espresso">200 ₽</dd></div><div><dt>Американо</dt><dd id="price-americano">250 ₽</dd></div><div><dt>Капучино</dt><dd id="price-cappuccino">350 ₽</dd></div></dl></section>
-        <details class="career-rates"><summary>Расходы кофейни</summary><p class="career-caption">Игровые цены для этой версии.</p><dl><div><dt>Зёрна, 1 кг</dt><dd id="rate-beans">1 200 ₽</dd></div><div><dt>Вода, 1 л</dt><dd id="rate-water">20 ₽</dd></div><div><dt>Молоко, 1 л</dt><dd id="rate-milk">100 ₽</dd></div><div><dt>Аренда за смену</dt><dd id="rate-rent">150 ₽</dd></div><div><dt>Свет за 4 минуты</dt><dd id="rate-electricity">15 ₽</dd></div></dl><p class="career-caption">Ингредиенты списываются при использовании, в том числе для неудачных напитков. Расходы оплачиваются при закрытии смены; свет — за отработанное время.</p></details>
+        <details class="career-rates"><summary>Расходы кофейни</summary><p class="career-caption">Игровые тарифы стартовых запасов. Покупки учитываются по цене упаковки.</p><dl><div><dt>Зёрна, 1 кг</dt><dd id="rate-beans">1 200 ₽</dd></div><div><dt>Вода, 1 л</dt><dd id="rate-water">20 ₽</dd></div><div><dt>Молоко, 1 л</dt><dd id="rate-milk">100 ₽</dd></div><div><dt>Аренда за смену</dt><dd id="rate-rent">150 ₽</dd></div><div><dt>Свет за 4 минуты</dt><dd id="rate-electricity">15 ₽</dd></div></dl><p class="career-caption">Ингредиенты расходуются при использовании. Покупки оплачиваются в магазине и повторно не списываются. Стартовые запасы, аренда и свет оплачиваются при закрытии смены.</p></details>
       </aside>
     </div>
     <div id="career-results" class="career-receipt" hidden>
@@ -43,8 +49,9 @@
         <section><h2>Продажи</h2><dl class="receipt-lines"><div><dt>Эспрессо <span id="sold-espresso" class="receipt-quantity">0 × 200 ₽</span></dt><dd id="income-espresso">0 ₽</dd></div><div><dt>Американо <span id="sold-americano" class="receipt-quantity">0 × 250 ₽</span></dt><dd id="income-americano">0 ₽</dd></div><div><dt>Капучино <span id="sold-cappuccino" class="receipt-quantity">0 × 350 ₽</span></dt><dd id="income-cappuccino">0 ₽</dd></div><div class="receipt-total"><dt>Выручка</dt><dd id="report-revenue">0 ₽</dd></div></dl><p id="report-guests" class="career-caption">Ушли без заказа: 0. Неверный напиток: 0.</p></section>
         <section><h2>Расходы</h2><dl class="receipt-lines"><div><dt>Зёрна <span id="used-beans" class="receipt-quantity">0 г</span></dt><dd id="cost-beans">0 ₽</dd></div><div><dt>Вода <span id="used-water" class="receipt-quantity">0 мл</span></dt><dd id="cost-water">0 ₽</dd></div><div><dt>Молоко <span id="used-milk" class="receipt-quantity">0 мл</span></dt><dd id="cost-milk">0 ₽</dd></div><div><dt>Аренда</dt><dd id="cost-rent">0 ₽</dd></div><div><dt>Электричество</dt><dd id="cost-electricity">0 ₽</dd></div><div class="receipt-total"><dt>Всего расходов</dt><dd id="report-expenses">0 ₽</dd></div></dl></section>
       </div>
+      <dl class="receipt-payment"><div><dt>Из них уже оплачено в магазине</dt><dd id="report-prepaid">0 ₽</dd></div><div><dt>К списанию за смену</dt><dd id="report-cash-expenses">0 ₽</dd></div></dl>
       <div class="receipt-balance"><span>Баланс после смены</span><strong id="report-balance">0 ₽</strong></div>
-      <p class="career-caption receipt-note">В расходах учтено всё использованное — даже кофе, который не удалось продать.</p>
+      <p class="career-caption receipt-note">В прибыли учтена стоимость всего использованного. Оплаченные в магазине продукты повторно не списываются с баланса.</p>
       <button id="continue-menu" class="career-button career-primary" type="button">В главное меню</button>
     </div>
   </section>
@@ -73,6 +80,6 @@
   <div id="loading" aria-live="polite"><span class="cup-mark">☕</span><p>Открываем твою кофейню…</p></div>
   <noscript>Для кофейни нужно включить JavaScript.</noscript>
   </div>
-  <script type="module">import('./app.js?v=20261129-patience30').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.hidden=false;loading.innerHTML='<span class="cup-mark">☕</span><p>Кофейне нужна небольшая пауза.<br>Обнови страницу, чтобы зайти снова.</p>';});</script>
+  <script type="module">import('./app.js?v=20261129-shop').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.hidden=false;loading.innerHTML='<span class="cup-mark">☕</span><p>Кофейне нужна небольшая пауза.<br>Обнови страницу, чтобы зайти снова.</p>';});</script>
 </body>
 </html>

@@ -15,6 +15,7 @@ import {CoffeeAudio} from '../games/coffee-ritual/audio.js';
 import {CafeState} from '../games/coffee-ritual/cafe-state.js';
 import {CafeCareer} from '../games/coffee-ritual/cafe-shift.js';
 import {createShiftUI} from '../games/coffee-ritual/shift-ui.js';
+import {createShopExperience} from '../games/coffee-ritual/shop-experience.js';
 import {DRINKS} from '../games/coffee-ritual/recipes.js';
 
 import {createStreet} from '../games/coffee-ritual/street.js';
@@ -39,7 +40,7 @@ globalThis.document=document;globalThis.window={};
 let now=0;
 let orderSamples=[0,.4,.8];
 const testVisitors=(T,options)=>createVisitors(T,{...options,random:()=>orderSamples.shift()??0});
-const scope=vm.createContext({CafeCareer,createShiftUI,createCafeSurfaceMaterials,createCafeCameraController,createSceneAntialiasing,readQuality,createQualitySettings,createGameRenderer,createCafeAtmosphere,createStreet,createCafeLighting,qualityProfile,createRenderBudget,batchStaticMeshes,T,createModels,createCafeRoom,createVisitors:testVisitors,CanvasRenderer,CoffeeAudio,CafeState,DRINKS,document,window:{},matchMedia:()=>({matches:false}),devicePixelRatio:1,ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){this.fn();}},performance:{now:()=>now},requestAnimationFrame:noop,setTimeout:noop,console});
+const scope=vm.createContext({CafeCareer,createShiftUI,createShopExperience,createCafeSurfaceMaterials,createCafeCameraController,createSceneAntialiasing,readQuality,createQualitySettings,createGameRenderer,createCafeAtmosphere,createStreet,createCafeLighting,qualityProfile,createRenderBudget,batchStaticMeshes,T,createModels,createCafeRoom,createVisitors:testVisitors,CanvasRenderer,CoffeeAudio,CafeState,DRINKS,document,window:{},matchMedia:()=>({matches:false}),devicePixelRatio:1,ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){this.fn();}},performance:{now:()=>now},requestAnimationFrame:noop,setTimeout:noop,console});
 const source=fs.readFileSync(new URL('../games/coffee-ritual/app.js',import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'');
 vm.runInContext(source,scope,{filename:'actual-app.js'});
 const run=code=>vm.runInContext(code,scope);
@@ -301,5 +302,36 @@ test('the 240-second boundary and stock exhaustion settle once and stop preparat
   assert.equal(run('career.report.used.milk'),milkAtStart);
   assert.equal(run('game.grinding||game.brewing||game.steaming'),false);
   assert.equal(run('drag'),null);assert.equal(run('pointers.size'),0);
-  run('returnToMenu()');assert.equal(run('startShift()'),false,'stock is not silently refilled while the shop is unavailable');
+  run('returnToMenu()');assert.equal(run('startShift()'),false,'stock is not silently refilled without a purchase');
+});
+
+test('the store reuses the renderer, pauses cafe work, restores depleted stock and returns to a playable shift',()=>{
+  const savedScene=run('scene'),savedRenderer=run('renderer'),balanceBefore=run('career.snapshot().balance');
+  const shiftsBefore=run('career.snapshot().totals.shifts');
+  assert.equal(run('career.snapshot().stock.milk'),0);
+  assert.equal(run('enterShop()'),true);assert.equal(run('career.phase'),'shop');assert.equal(run('shop.active'),true);
+  const experience=run('shop'),storeScene=run('shop.scene');
+  assert.equal(run('enterShop()'),false,'an active location is not rebuilt by another click');
+  assert.equal(run('startShift()'),false,'a cafe shift cannot run behind the store');
+  step(4);
+  assert.equal(run('career.snapshot().totals.shifts'),shiftsBefore);
+  assert.equal(run('career.snapshot().balance'),balanceBefore,'browsing adds no rent or electricity');
+  assert.equal(run('game.grinding||game.brewing||game.steaming'),false);
+  assert.equal(run('renderer'),savedRenderer);assert.equal(run('scene'),savedScene);
+  const purchase=run('career.purchase([{id:"milk-1000",quantity:1}],"app-restock")');
+  assert.equal(purchase.ok,true);assert.equal(purchase.total,100);assert.equal(run('career.snapshot().stock.milk'),1000);
+  const afterPurchase=run('career.snapshot()'),position=run('shop.camera.position.toArray()');
+  for(const quality of ['low','high','medium']){
+    run(`applyQuality('${quality}');resize()`);
+    assert.equal(run('shop'),experience);assert.equal(run('shop.scene'),storeScene);assert.equal(run('renderer'),savedRenderer);
+    assert.deepEqual(run('shop.camera.position.toArray()'),position);assert.deepEqual(run('career.snapshot()'),afterPurchase);
+  }
+  assert.equal(run('leaveShop()'),true);assert.equal(run('shop.active'),false);assert.equal(run('career.phase'),'menu');
+  assert.equal(run('career.canStart'),true);assert.equal(run('enterShop()'),true);assert.equal(run('shop'),experience);
+  assert.equal(run('shop.snapshot().count'),0,'every visit starts with an empty unpaid basket');
+  assert.equal(run('career.snapshot().stock.milk'),1000,'paid goods survive the next visit');
+  run('leaveShop()');assert.equal(run('startShift()'),true);
+  run('clickAction("milk")');assert.equal(run('career.snapshot().stock.milk'),700);
+  const report=run('finishShift("manual")');assert.equal(report.prepaidCosts,30);
+  assert.equal(report.costs.milk,30);assert.equal(report.cashExpenses,report.expenses-30,'restocked milk is never charged a second time');
 });

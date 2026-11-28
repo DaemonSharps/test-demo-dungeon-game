@@ -9,8 +9,9 @@ import {createSceneAntialiasing} from './antialiasing.js?v=20261128-manual-aa';
 import {readQuality,createQualitySettings} from './quality-settings.js?v=20261129-room-materials';
 import {CoffeeAudio} from './audio.js';
 import {CafeState} from './cafe-state.js?v=20261129-shifts';
-import {CafeCareer} from './cafe-shift.js?v=20261129-shifts';
-import {createShiftUI} from './shift-ui.js?v=20261129-patience30';
+import {CafeCareer} from './cafe-shift.js?v=20261129-shop';
+import {createShiftUI} from './shift-ui.js?v=20261129-shop';
+import {createShopExperience} from './shop-experience.js?v=20261129-shop';
 import {DRINKS} from './recipes.js?v=20261129-shifts';
 import {createStreet} from './street.js?v=20261129-room-materials';
 import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';
@@ -25,6 +26,9 @@ const game=new CafeState({consume:(resource,amount)=>career.consume(resource,amo
 const renderer=createGameRenderer(T,CanvasRenderer);
 let profile=qualityProfile({quality:readQuality(),pixelRatio:devicePixelRatio,canvas:!!renderer.isCanvasRenderer});
 const renderBudget=createRenderBudget(renderer,profile);
+// The store is built on its first visit and shares the existing renderer. A
+// location change never creates another WebGL context or resets the career.
+let shop=null;
 host.appendChild(renderer.domElement);
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,180);
 const models=createModels(T);models.root.position.x=-2;scene.add(models.root);
@@ -73,7 +77,7 @@ for(const [object,radius] of [[models.powerSwitch,.22],[models.grindLever,.24],[
 let width=1,height=1,elapsed=0,previousTime=performance.now(),hintUntil=0,helpPage=0,drag=null,hover=null,ready=true;
 const initialNarrow=host.clientWidth<750;
 const orbit={yaw:.10,pitch:.39,zoom:initialNarrow?1.5:1,x:initialNarrow?-.8:0,targetYaw:.10,targetPitch:.39,targetZoom:initialNarrow?1.5:1,targetX:initialNarrow?-.8:0};
-function resize(){const rect=host.getBoundingClientRect();width=Math.max(1,rect.width);height=Math.max(1,rect.height);renderBudget.resize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();}
+function resize(){const rect=host.getBoundingClientRect();width=Math.max(1,rect.width);height=Math.max(1,rect.height);renderBudget.resize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();shop?.resize(width,height);}
 new ResizeObserver(resize).observe(host);resize();
 function applyQuality(level){
   profile=qualityProfile({quality:level,pixelRatio:devicePixelRatio,canvas:!!renderer.isCanvasRenderer});
@@ -81,7 +85,7 @@ function applyQuality(level){
   surfaces.setQuality(profile.quality);
   const anisotropy=Math.min(renderer.capabilities?.getMaxAnisotropy?.()??1,profile.quality==='high'?8:profile.quality==='medium'?4:1);
   const textures=new Set();
-  scene.traverse(object=>{
+  for(const location of shop?[scene,shop.scene]:[scene])location.traverse(object=>{
     for(const material of Array.isArray(object.material)?object.material:[object.material]){
       for(const map of [material?.map,material?.roughnessMap,material?.normalMap]){
         if(map&&!textures.has(map)){textures.add(map);if(map.anisotropy!==anisotropy){map.anisotropy=anisotropy;map.needsUpdate=true;}}
@@ -429,6 +433,36 @@ function finishShift(reason='manual'){
   say('Смена завершена','Итоги и расходы — в отчёте смены',4);return report;
 }
 function returnToMenu(){career.returnToMenu();renderCareer(true);}
+function enterShop(){
+  if(career.phase!=='menu')return false;
+  if(!shop){
+    shop=createShopExperience(T,{host,career,canvas:profile.canvas,onExit:leaveShop,onStatus:message=>{statusText.textContent=message;}});
+    shop.scene.environment=scene.environment;
+    shop.scene.environmentIntensity=.55;
+    surfaces.apply(shop.scene);
+    if(!profile.canvas){
+      const preserve=new Set();
+      for(const root of [...shop.world.interactiveRoots,shop.world.basket,shop.world.checkoutPanel,shop.world.exitPanel])root?.traverse(object=>preserve.add(object));
+      batchStaticMeshes(T,shop.world.root,preserve);
+    }
+    shop.resize(width,height);applyQuality(profile.quality);
+  }
+  if(!career.enterShop())return false;
+  pauseMachinery();pointers.clear();pinchDistance=0;
+  shop.enter();previousTime=performance.now();renderBudget.reset();
+  renderCareer(true);host.setAttribute('data-location','shop');host.focus({preventScroll:true});
+  renderer.domElement.setAttribute('aria-label','Продуктовый магазин: интерактивная сцена с корзиной, полками и кассой самообслуживания');
+  return true;
+}
+function leaveShop(){
+  if(career.phase!=='shop')return false;
+  shop?.leave();career.leaveShop();
+  previousTime=performance.now();renderBudget.reset();renderCareer(true);
+  host.setAttribute('data-location','cafe');
+  renderer.domElement.setAttribute('aria-label','Интерактивная сцена кофейни');
+  statusText.textContent='Вы вернулись в кофейню. Оплаченные продукты уже на складе.';
+  return true;
+}
 function offerCup(){
   if(!career.active||!activeCup||activeCup.userData.rejected||!game.canServe||drag?.kind==='cup'||distanceXZ(world(activeCup),cafe.serviceSpot)>.6||!visitors.canReceive())return;
   if(!game.matchesOrder(visitors.order?.id)){
@@ -488,6 +522,17 @@ function frame(time){
   const frameInterval=time-previousTime;
   const activeSeconds=Math.max(0,frameInterval/1000);
   const dt=Math.min(.1,activeSeconds);previousTime=time;elapsed+=dt;
+  if(shop?.active){
+    shop.update(dt,elapsed);antialiasing.render(shop.scene,shop.camera);
+    if(elapsed-lastRenderReport>1){
+      lastRenderReport=elapsed;
+      host.setAttribute('data-render-pixels',`${renderer.domElement.width}x${renderer.domElement.height}`);
+      host.setAttribute('data-pixel-ratio',renderBudget.pixelRatio.toFixed(2));
+      host.setAttribute('data-draw-calls',String(renderer.info.render.calls));
+      host.setAttribute('data-triangles',String(renderer.info.render.triangles));
+    }
+    return;
+  }
   const patienceDt=career.active?Math.min(activeSeconds,career.remaining):0;
   let visitorsAdvanced=false;
   if(career.active){
@@ -526,6 +571,7 @@ function frame(time){
     host.setAttribute('data-visitor-phase',visitors.phase);
   }
 }
-shiftUI=createShiftUI({onStart:startShift,onContinue:returnToMenu,onEnd:()=>finishShift('manual')});
+shiftUI=createShiftUI({onStart:startShift,onContinue:returnToMenu,onEnd:()=>finishShift('manual'),onShop:enterShop});
+host.setAttribute('data-location','cafe');
 cafe.setSound(false);say('Кофейня ждёт открытия','Начни четырёхминутную смену в меню');renderCareer(true);requestAnimationFrame(frame);
 document.getElementById('loading').classList.add('leaving');setTimeout(()=>document.getElementById('loading').hidden=true,500);
