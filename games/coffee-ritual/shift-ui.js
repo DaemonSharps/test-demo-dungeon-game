@@ -47,7 +47,7 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},doc
     text('career-revenue',money(totals.revenue));text('career-shifts',finite(totals.shifts));text('career-profit',money(totals.profit));
     for(const key of resources)text(`career-${key}`,quantity(key,stock[key]));
     start.disabled=!value.canStart;
-    text('career-start-note',value.canStart?'Гость ждёт заказ 20 секунд. Правильный напиток приносит оплату.':'Для новой смены нужны зёрна, вода и молоко. Пополнение станет доступно вместе с магазином.');
+    text('career-start-note',value.canStart?'Гость ждёт заказ 30 секунд. Правильный напиток приносит оплату.':'Для новой смены нужны зёрна, вода и молоко. Пополнение станет доступно вместе с магазином.');
     text('career-stock-note',finite(totals.shifts)===0?'Стартовые запасы уже на месте. Остатки сохраняются между сменами.':'Это остатки после прошлых смен. При открытии они не пополняются.');
   }
   function renderShift(value){

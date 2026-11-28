@@ -2,7 +2,7 @@ import * as T from './assets/three.module.min.js';
 import {createModels} from './models.js?v=20261129-room-materials';
 import {createCafeRoom} from './cafe-room.js?v=20261129-shifts';
 import {createCafeCameraController} from './cafe-camera.js?v=20261129-room-materials';
-import {createVisitors} from './visitors.js?v=20261129-shifts';
+import {createVisitors} from './visitors.js?v=20261129-patience30';
 import {CanvasRenderer} from './canvas-renderer.js?v=20261129-room-materials';
 import {createGameRenderer} from './renderer-setup.js';
 import {createSceneAntialiasing} from './antialiasing.js?v=20261128-manual-aa';
@@ -10,7 +10,7 @@ import {readQuality,createQualitySettings} from './quality-settings.js?v=2026112
 import {CoffeeAudio} from './audio.js';
 import {CafeState} from './cafe-state.js?v=20261129-shifts';
 import {CafeCareer} from './cafe-shift.js?v=20261129-shifts';
-import {createShiftUI} from './shift-ui.js?v=20261129-viewport';
+import {createShiftUI} from './shift-ui.js?v=20261129-patience30';
 import {DRINKS} from './recipes.js?v=20261129-shifts';
 import {createStreet} from './street.js?v=20261129-room-materials';
 import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';

@@ -1,7 +1,7 @@
 /* Café guests keep their scene nodes between visits and shifts. */
 import { DRINKS } from './recipes.js?v=20261129-shifts';
 
-export const PATIENCE_SECONDS = 20;
+export const PATIENCE_SECONDS = 30;
 
 export function createVisitors(T, options = {}) {
   const root = new T.Group();

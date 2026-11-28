@@ -40,15 +40,16 @@ test('crypto selection rejects the incomplete modulo bucket instead of biasing a
   visitors.dispose();
 });
 
-test('patience starts at the counter, shrinks from its left edge, changes green-orange-red and expires at 20 seconds',()=>{
+test('patience starts at the counter, shrinks from its left edge, changes green-orange-red and expires at 30 seconds',()=>{
+  assert.equal(PATIENCE_SECONDS,30);
   const left=[],visitors=createVisitors(T,{compact:true,random:()=>.5,onLeave:event=>left.push(event)});
   const guest=waitForCustomer(visitors),bar=visitors.root.getObjectByName('customer-patience'),fill=visitors.root.getObjectByName('customer-patience-fill');
   assert.equal(visitors.remainingPatience,PATIENCE_SECONDS);assert.equal(visitors.patienceRatio,1);assert.equal(bar.visible,true);
   assert.equal(fill.material.color.getHexString(),'73b488');const edge=fill.position.x-fill.scale.x/2;
-  visitors.update(.05,undefined,{patienceDt:10});
-  assert.equal(visitors.remainingPatience,10);assert.equal(visitors.patienceRatio,.5);
+  visitors.update(.05,undefined,{patienceDt:PATIENCE_SECONDS/2});
+  assert.equal(visitors.remainingPatience,PATIENCE_SECONDS/2);assert.equal(visitors.patienceRatio,.5);
   assert.equal(fill.material.color.getHexString(),'eda44f');assert.ok(Math.abs(fill.position.x-fill.scale.x/2-edge)<1e-9);
-  visitors.update(.05,undefined,{patienceDt:9.999});
+  visitors.update(.05,undefined,{patienceDt:PATIENCE_SECONDS/2-.001});
   assert.ok(visitors.canReceive());assert.ok(visitors.remainingPatience>0);
   const color=fill.material.color,red=new T.Color('#db6772');
   assert.ok(Math.hypot(color.r-red.r,color.g-red.g,color.b-red.b)<.001);
@@ -63,7 +64,7 @@ test('patience starts at the counter, shrinks from its left edge, changes green-
 
 test('a timed-out guest carries no cup and exits continuously through the door',()=>{
   const visitors=createVisitors(T,{compact:true,canvas:true,random:()=>0}),guest=waitForCustomer(visitors);
-  visitors.update(.05,undefined,{patienceDt:20});visitors.setOpen(false);
+  visitors.update(.05,undefined,{patienceDt:PATIENCE_SECONDS});visitors.setOpen(false);
   const previous=guest.position.clone();let crossed=false;
   for(let t=0;t<25;t+=.05){
     visitors.update(.05);
@@ -88,7 +89,7 @@ test('wrong complete drinks cause one angry departure, while incomplete drinks a
   assert.equal(events.length,1);assert.equal(events[0].reason,'wrong');assert.equal(visitors.reject('wrong'),false);
   visitors.update(0);assert.equal(guest.userData.cafeMood,'angry');
   assert.equal(visitors.offer(cup,()=>taken++,()=>done++),false);assert.equal(taken,0);assert.equal(done,0);
-  visitors.reset();waitForCustomer(visitors);visitors.update(.05,undefined,{patienceDt:20});
+  visitors.reset();waitForCustomer(visitors);visitors.update(.05,undefined,{patienceDt:PATIENCE_SECONDS});
   cup.userData.drinkId='espresso';assert.equal(visitors.offer(cup,()=>taken++,()=>done++),false);assert.equal(cup.parent,scene);
   assert.equal(events.length,2);assert.equal(events[1].reason,'timeout');
   visitors.dispose();
@@ -96,7 +97,7 @@ test('wrong complete drinks cause one angry departure, while incomplete drinks a
 
 test('accepting a correct cup before the deadline freezes patience and each callback happens at most once',()=>{
   const events=[],visitors=createVisitors(T,{compact:true,random:()=>.75,onLeave:event=>events.push(event)});
-  waitForCustomer(visitors);visitors.update(.05,undefined,{patienceDt:19.99});
+  waitForCustomer(visitors);visitors.update(.05,undefined,{patienceDt:PATIENCE_SECONDS-.01});
   const cup=cupFor(visitors);let taken=0,done=0;
   assert.equal(visitors.offer(cup,()=>taken++,()=>done++),true);
   assert.equal(visitors.root.getObjectByName('customer-patience').visible,false);
@@ -130,7 +131,7 @@ test('batching keeps the patience fill and changing expressions live',()=>{
   assert.equal(expressions.length,visitors.actorCount*3);
   batchStaticMeshes(T,visitors.root,new Set());
   for(const object of [fill,...expressions]){assert.equal(object.userData.noBatch,true);assert.ok(object.parent);}
-  const guest=waitForCustomer(visitors);visitors.update(.05,undefined,{patienceDt:10});assert.equal(fill.scale.x,3.53/2);
+  const guest=waitForCustomer(visitors);visitors.update(.05,undefined,{patienceDt:PATIENCE_SECONDS/2});assert.equal(fill.scale.x,3.53/2);
   visitors.reject('wrong');visitors.update(0);
   const mouth=expressions.find(object=>object.userData.cafeExpression==='mouth'&&guest.getObjectById(object.id));
   assert.equal(mouth.rotation.z,Math.PI);visitors.dispose();

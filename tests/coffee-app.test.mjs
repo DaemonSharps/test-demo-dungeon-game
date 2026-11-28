@@ -6,7 +6,7 @@ import * as T from '../games/coffee-ritual/assets/three.module.min.js';
 import {createModels} from '../games/coffee-ritual/models.js';
 import {createCafeRoom} from '../games/coffee-ritual/cafe-room.js';
 import {createCafeCameraController} from '../games/coffee-ritual/cafe-camera.js';
-import {createVisitors} from '../games/coffee-ritual/visitors.js';
+import {createVisitors,PATIENCE_SECONDS} from '../games/coffee-ritual/visitors.js';
 import {CanvasRenderer} from '../games/coffee-ritual/canvas-renderer.js';
 import {createGameRenderer} from '../games/coffee-ritual/renderer-setup.js';
 import {createSceneAntialiasing} from '../games/coffee-ritual/antialiasing.js';
@@ -260,8 +260,8 @@ test('shift transitions preserve stock, reject wrong drinks without payment and 
   assert.deepEqual(run('career.snapshot().stock'),preparedStock,'refusal never refunds or charges the same ingredients again');
   awaitOrder('espresso');
   assert.equal(run('career.snapshot().shift.revenue'),0,'a refused cup is not repeatedly offered without another player gesture');
-  const patience=run('visitors.remainingPatience');assert.ok(patience>19.9&&patience<=20);
-  step(19.7);assert.equal(run('visitors.canReceive()'),true);
+  const patience=run('visitors.remainingPatience');assert.ok(patience>PATIENCE_SECONDS-.1&&patience<=PATIENCE_SECONDS);
+  step(PATIENCE_SECONDS-.3);assert.equal(run('visitors.canReceive()'),true);
   step(.4);assert.equal(run('visitors.canReceive()'),false);
   assert.equal(run('career.snapshot().shift.lost'),1);
   assert.equal(run('career.snapshot().shift.wrong'),1);
@@ -284,7 +284,7 @@ test('the 240-second boundary and stock exhaustion settle once and stop preparat
   const balance=run('career.snapshot().balance');run('finishShift("manual")');step(.2);
   assert.equal(run('career.snapshot().balance'),balance,'later frames never settle the same shift twice');
   run('returnToMenu()');orderSamples=[0];assert.equal(run('startShift()'),true);awaitOrder('espresso');
-  run('visitors.update(0,undefined,{patienceDt:19.5});career.tick(career.remaining-.75)');
+  run('visitors.update(0,undefined,{patienceDt:visitors.remainingPatience-.5});career.tick(career.remaining-.75)');
   now+=1000;run(`frame(${now})`);
   assert.equal(run('career.report.reason'),'time');
   assert.equal(run('career.report.lost'),1,'a guest deadline before closing is included in the final report');
