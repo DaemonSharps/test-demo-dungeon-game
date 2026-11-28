@@ -1,0 +1,272 @@
+/* Canvas2D compatibility renderer. Projects the same Three.js geometry and animations
+   when a browser/device does not provide a WebGL context. No network or static substitute. */
+export class CanvasRenderer {
+  constructor(THREE) {
+    this.THREE = THREE;
+    this.isCanvasRenderer = true;
+    this.domElement = document.createElement('canvas');
+    this.domElement.setAttribute('aria-label', 'Интерактивная сцена кофейного уголка');
+    this.context = this.domElement.getContext('2d', { alpha: true });
+    this.shadowMap = {};
+    this.info = { render: { triangles: 0, calls: 0, points: 0 } };
+    this._ratio = 1;
+    this._width = this._height = 1;
+    this._alpha = 0;
+    this._clear = '#f3f0e8';
+    this._lastTime = -Infinity;
+    this._geometryCache = new WeakMap();
+    this._detailCache = new WeakMap();
+    this._faces = [];
+    this._pool = [];
+    this._count = 0;
+    this._pv = new THREE.Matrix4();
+    this._world = new THREE.Matrix4();
+    this._instance = new THREE.Matrix4();
+    this._mvp = new THREE.Matrix4();
+    this._normal = new THREE.Matrix3();
+    const light = new THREE.Vector3(-.4, .8, .5).normalize();
+    this._light = [light.x, light.y, light.z];
+    this._view = [0, 0, 1];
+    this._colorLookup = new Uint8Array(4097);
+    for (let i = 0; i <= 4096; i++) {
+      const v = i / 4096;
+      this._colorLookup[i] = Math.round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - .055));
+    }
+  }
+
+  setPixelRatio(ratio) { this._ratio = Math.min(1.5, Math.max(1, ratio || 1)); }
+  setSize(width, height, updateStyle = true) {
+    this._width = Math.max(1, width); this._height = Math.max(1, height);
+    this.domElement.width = Math.round(this._width * this._ratio);
+    this.domElement.height = Math.round(this._height * this._ratio);
+    if (updateStyle) { this.domElement.style.width = width + 'px'; this.domElement.style.height = height + 'px'; }
+    this._lastTime = -Infinity;
+  }
+  setClearColor(color, alpha = 1) {
+    const c = color && color.isColor ? color : new this.THREE.Color(color);
+    this._clear = '#' + c.getHexString(this.THREE.SRGBColorSpace);
+    this._alpha = alpha;
+  }
+  compile() {}
+  dispose() { this._faces.length = 0; this._pool.length = 0; }
+
+  _detail(source) {
+    // Re-tessellate curved primitives once, without changing the scene objects or raycasting.
+    // This preserves closed surfaces instead of dropping arbitrary small triangles.
+    if (this._detailCache.has(source)) return this._detailCache.get(source);
+    const T=this.THREE,p=source.parameters;let reduced=source;
+    if(p){
+      if(source.type==='CylinderGeometry'&&p.radialSegments>24)
+        reduced=new T.CylinderGeometry(p.radiusTop,p.radiusBottom,p.height,24,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);
+      else if(source.type==='LatheGeometry'&&p.segments>24)
+        reduced=new T.LatheGeometry(p.points,24,p.phiStart,p.phiLength);
+      else if(source.type==='TorusGeometry'&&(p.tubularSegments>32||p.radialSegments>6))
+        reduced=new T.TorusGeometry(p.radius,p.tube,Math.min(6,p.radialSegments),Math.min(32,p.tubularSegments),p.arc);
+      else if(source.type==='TubeGeometry'&&(p.tubularSegments>20||p.radialSegments>6))
+        reduced=new T.TubeGeometry(p.path,Math.min(20,p.tubularSegments),p.radius,Math.min(6,p.radialSegments),p.closed);
+      else if(source.type==='ExtrudeGeometry'&&((p.options.curveSegments||12)>3||(p.options.bevelSegments||3)>1))
+        reduced=new T.ExtrudeGeometry(p.shapes,{...p.options,curveSegments:3,bevelSegments:1});
+      if(reduced!==source){
+        source.computeBoundingBox();reduced.computeBoundingBox();
+        const before=source.boundingBox,after=reduced.boundingBox;
+        reduced.translate((before.min.x+before.max.x-after.min.x-after.max.x)/2,(before.min.y+before.max.y-after.min.y-after.max.y)/2,(before.min.z+before.max.z-after.min.z-after.max.z)/2);
+        reduced.computeVertexNormals();
+      }
+    }
+    this._detailCache.set(source,reduced);return reduced;
+  }
+
+  _geometry(geometry) {
+    const pos = geometry.attributes.position;
+    if (!pos) return null;
+    let entry = this._geometryCache.get(geometry);
+    if (!entry || entry.version !== pos.version || entry.count !== pos.count) {
+      const normal = geometry.attributes.normal, uv = geometry.attributes.uv;
+      const positions = new Float32Array(pos.count * 3);
+      const normals = normal ? new Float32Array(pos.count * 3) : null;
+      const uvs = uv ? new Float32Array(pos.count * 2) : null;
+      for (let i = 0; i < pos.count; i++) {
+        positions[i*3] = pos.getX(i); positions[i*3+1] = pos.getY(i); positions[i*3+2] = pos.getZ(i);
+        if (normal) { normals[i*3] = normal.getX(i); normals[i*3+1] = normal.getY(i); normals[i*3+2] = normal.getZ(i); }
+        if (uv) { uvs[i*2] = uv.getX(i); uvs[i*2+1] = uv.getY(i); }
+      }
+      entry = { positions, normals, uvs, count: pos.count, version: pos.version,
+        projected: new Float64Array(pos.count * 4), index: geometry.index ? geometry.index.array : null };
+      this._geometryCache.set(geometry, entry);
+    }
+    return entry;
+  }
+
+  _project(entry, matrix) {
+    const e = matrix.elements, p = entry.positions, out = entry.projected;
+    const hw = this._width / 2, hh = this._height / 2;
+    for (let i = 0, j = 0; i < p.length; i += 3, j += 4) {
+      const x=p[i], y=p[i+1], z=p[i+2];
+      const w = e[3]*x + e[7]*y + e[11]*z + e[15];
+      const inv = w ? 1/w : 0;
+      out[j] = ((e[0]*x + e[4]*y + e[8]*z + e[12]) * inv + 1) * hw;
+      out[j+1] = (1 - (e[1]*x + e[5]*y + e[9]*z + e[13]) * inv) * hh;
+      out[j+2] = (e[2]*x + e[6]*y + e[10]*z + e[14]) * inv;
+      out[j+3] = w;
+    }
+  }
+
+  _face() {
+    let face = this._pool[this._count];
+    if (!face) this._pool[this._count] = face = {};
+    this._faces[this._count++] = face;
+    return face;
+  }
+
+  _shade(material, nx, ny, nz, back) {
+    if (back) { nx=-nx; ny=-ny; nz=-nz; }
+    const il = 1 / (Math.hypot(nx, ny, nz) || 1); nx*=il;ny*=il;nz*=il;
+    const light = this._light;
+    let brightness = material.isMeshBasicMaterial ? 1 : .65 + .40 * Math.round(Math.max(0, nx*light[0] + ny*light[1] + nz*light[2])*24)/24;
+    // Broad studio reflections keep the machine's metal readable on the compatibility path.
+    if ((material.metalness || 0) > .5) {
+      const view=this._view, nv=nx*view[0]+ny*view[1]+nz*view[2];
+      const rx=2*nx*nv-view[0], ry=2*ny*nv-view[1];
+      const band = .5 + .5 * Math.sin(rx*7.2 + .5);
+      const metalLight = .43 + .28*Math.max(0,ry) + .33*Math.pow(band,5) + .12*Math.max(0,ny);
+      brightness = brightness*(1-material.metalness) + metalLight*material.metalness;
+    }
+    const c=material.color || {r:1,g:1,b:1}, e=material.emissive, ei=material.emissiveIntensity || 0;
+    const lut=this._colorLookup;
+    const r=lut[Math.min(4096,Math.max(0,Math.round((c.r*brightness+(e?e.r*ei:0))*4096)))];
+    const g=lut[Math.min(4096,Math.max(0,Math.round((c.g*brightness+(e?e.g*ei:0))*4096)))];
+    const b=lut[Math.min(4096,Math.max(0,Math.round((c.b*brightness+(e?e.b*ei:0))*4096)))];
+    return (r<<16)|(g<<8)|b;
+  }
+
+  _collectMesh(object, camera) {
+    const geometry=this._detail(object.geometry), entry=this._geometry(geometry);
+    if (!entry) return;
+    const materialArray=Array.isArray(object.material) ? object.material : null;
+    const defaultMaterial=materialArray ? materialArray[0] : object.material;
+    if (!defaultMaterial || defaultMaterial.isShadowMaterial) return;
+    const index=entry.index, count=index ? index.length : entry.count;
+    const range=geometry.drawRange || {start:0,count:Infinity};
+    const start=Math.max(0,range.start), end=Math.min(count,range.start+range.count);
+    const iterations=object.isInstancedMesh ? object.count : 1;
+    const p=entry.projected,n=entry.normals,uv=entry.uvs,positions=entry.positions;
+    const isTexturedPlane=geometry.type==='PlaneGeometry';
+    let order=object.renderOrder||0;
+    if(!order){let ancestor=object.parent;while(ancestor&&!order){order=ancestor.renderOrder||0;ancestor=ancestor.parent;}}
+    for (let inst=0; inst<iterations; inst++) {
+      if (object.isInstancedMesh) {
+        object.getMatrixAt(inst,this._instance);
+        this._world.multiplyMatrices(object.matrixWorld,this._instance);
+      } else this._world.copy(object.matrixWorld);
+      this._mvp.multiplyMatrices(this._pv,this._world);
+      this._normal.getNormalMatrix(this._world);
+      const nm=this._normal.elements;
+      this._project(entry,this._mvp);
+      let groupIndex=0;
+      for (let i=start;i+2<end;i+=3) {
+        let material=defaultMaterial;
+        if (materialArray) {
+          while (groupIndex<geometry.groups.length-1 && i>=geometry.groups[groupIndex].start+geometry.groups[groupIndex].count) groupIndex++;
+          material=materialArray[geometry.groups[groupIndex]?.materialIndex || 0];
+        }
+        if (!material || material.visible===false || material.isShadowMaterial || material.opacity<=0) continue;
+        const a=index?index[i]:i,b=index?index[i+1]:i+1,c=index?index[i+2]:i+2;
+        const ai=a*4,bi=b*4,ci=c*4;
+        if(p[ai+3]<=0 || p[bi+3]<=0 || p[ci+3]<=0) continue;
+        const x0=p[ai],y0=p[ai+1],x1=p[bi],y1=p[bi+1],x2=p[ci],y2=p[ci+1];
+        if((x0<0&&x1<0&&x2<0)||(x0>this._width&&x1>this._width&&x2>this._width)||(y0<0&&y1<0&&y2<0)||(y0>this._height&&y1>this._height&&y2>this._height))continue;
+        const z0=p[ai+2],z1=p[bi+2],z2=p[ci+2];
+        if((z0<-1&&z1<-1&&z2<-1)||(z0>1&&z1>1&&z2>1))continue;
+        const area=(x1-x0)*(y2-y0)-(y1-y0)*(x2-x0);
+        if(Math.abs(area)<.009)continue;
+        const back=area>0;
+        if(material.side!==this.THREE.DoubleSide && (material.side===this.THREE.BackSide ? !back : back))continue;
+        let nx,ny,nz;
+        if(n){nx=n[a*3]+n[b*3]+n[c*3];ny=n[a*3+1]+n[b*3+1]+n[c*3+1];nz=n[a*3+2]+n[b*3+2]+n[c*3+2];}
+        else {
+          const ux=positions[b*3]-positions[a*3],uy=positions[b*3+1]-positions[a*3+1],uz=positions[b*3+2]-positions[a*3+2];
+          const vx=positions[c*3]-positions[a*3],vy=positions[c*3+1]-positions[a*3+1],vz=positions[c*3+2]-positions[a*3+2];
+          nx=uy*vz-uz*vy;ny=uz*vx-ux*vz;nz=ux*vy-uy*vx;
+        }
+        const wx=nm[0]*nx+nm[3]*ny+nm[6]*nz,wy=nm[1]*nx+nm[4]*ny+nm[7]*nz,wz=nm[2]*nx+nm[5]*ny+nm[8]*nz;
+        const f=this._face();f.type=0;f.x0=x0;f.y0=y0;f.x1=x1;f.y1=y1;f.x2=x2;f.y2=y2;
+        f.z=(z0+z1+z2)/3; f.order=order; f.alpha=material.opacity ?? 1;f.edgeWidth=material.userData?.canvasSeamWidth??.45;
+        f.color=this._shade(material,wx,wy,wz,back);f.image=null;
+        if(isTexturedPlane&&uv&&material.map&&material.map.image){
+          f.image=material.map.image;
+          const iw=f.image.width||f.image.videoWidth,ih=f.image.height||f.image.videoHeight;
+          if(iw&&ih){
+            const flip=material.map.flipY!==false;
+            f.s0=uv[a*2]*iw;f.t0=(flip?1-uv[a*2+1]:uv[a*2+1])*ih;
+            f.s1=uv[b*2]*iw;f.t1=(flip?1-uv[b*2+1]:uv[b*2+1])*ih;
+            f.s2=uv[c*2]*iw;f.t2=(flip?1-uv[c*2+1]:uv[c*2+1])*ih;
+          } else f.image=null;
+        }
+      }
+    }
+  }
+
+  _collectPoints(object,camera) {
+    const entry=this._geometry(object.geometry),material=object.material;
+    if(!entry||!material||material.opacity<=0)return;
+    this._mvp.multiplyMatrices(this._pv,object.matrixWorld);this._project(entry,this._mvp);
+    const p=entry.projected;
+    const scale=this._height*camera.projectionMatrix.elements[5]/2;
+    for(let i=0;i<entry.count;i++){
+      const j=i*4;if(p[j+3]<=0||p[j+2]<-1||p[j+2]>1)continue;
+      const size=Math.max(.6,(material.size||1)*scale/(camera.isPerspectiveCamera?p[j+3]:1));
+      if(p[j]<-size||p[j]>this._width+size||p[j+1]<-size||p[j+1]>this._height+size)continue;
+      const f=this._face();f.type=1;f.x0=p[j];f.y0=p[j+1];f.z=p[j+2];f.order=object.renderOrder||0;f.size=size;
+      f.alpha=material.opacity??1;f.image=material.map?.image||null;f.color=this._shade(material,0,1,0,false);
+    }
+  }
+
+  _drawTexture(ctx,f) {
+    const ds1=f.s1-f.s0,dt1=f.t1-f.t0,ds2=f.s2-f.s0,dt2=f.t2-f.t0;
+    const determinant=ds1*dt2-ds2*dt1;if(Math.abs(determinant)<1e-9)return;
+    const dx1=f.x1-f.x0,dy1=f.y1-f.y0,dx2=f.x2-f.x0,dy2=f.y2-f.y0;
+    const a=(dx1*dt2-dx2*dt1)/determinant,b=(dy1*dt2-dy2*dt1)/determinant;
+    const c=(ds1*dx2-ds2*dx1)/determinant,d=(ds1*dy2-ds2*dy1)/determinant;
+    ctx.save();ctx.beginPath();ctx.moveTo(f.x0,f.y0);ctx.lineTo(f.x1,f.y1);ctx.lineTo(f.x2,f.y2);ctx.closePath();ctx.clip();
+    ctx.globalAlpha=f.alpha;ctx.transform(a,b,c,d,f.x0-a*f.s0-c*f.t0,f.y0-b*f.s0-d*f.t0);
+    ctx.drawImage(f.image,0,0);ctx.restore();
+  }
+
+  render(scene,camera) {
+    const now=performance.now();if(now-this._lastTime<50)return;
+    this._lastTime=now;
+    if(!this.context)return;
+    scene.updateMatrixWorld();camera.updateMatrixWorld();
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    this._pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    const ce=camera.matrixWorld.elements;const vl=Math.hypot(ce[8],ce[9],ce[10])||1;
+    this._view[0]=ce[8]/vl;this._view[1]=ce[9]/vl;this._view[2]=ce[10]/vl;
+    this._count=0;
+    scene.traverseVisible(object=>{if(object.isMesh)this._collectMesh(object,camera);else if(object.isPoints)this._collectPoints(object,camera);});
+    this._faces.length=this._count;
+    this._faces.sort((a,b)=>a.order-b.order||b.z-a.z);
+    const ctx=this.context;
+    ctx.setTransform(this._ratio,0,0,this._ratio,0,0);ctx.globalAlpha=1;
+    ctx.clearRect(0,0,this._width,this._height);
+    if(this._alpha>0){ctx.globalAlpha=this._alpha;ctx.fillStyle=this._clear;ctx.fillRect(0,0,this._width,this._height);ctx.globalAlpha=1;}
+    let color=-1,alpha=-1,edgeWidth=.45,batch=0,calls=0,triangles=0,points=0;
+    ctx.lineWidth=.45;ctx.lineJoin='round';
+    const flush=()=>{if(batch){ctx.fill();if(alpha>.98)ctx.stroke();batch=0;calls++;}};
+    for(const f of this._faces){
+      if(f.type===1){
+        flush();ctx.globalAlpha=f.alpha;
+        if(f.image)ctx.drawImage(f.image,f.x0-f.size/2,f.y0-f.size/2,f.size,f.size);
+        else{ctx.fillStyle='#'+f.color.toString(16).padStart(6,'0');ctx.beginPath();ctx.arc(f.x0,f.y0,f.size/2,0,Math.PI*2);ctx.fill();}
+        color=-1;alpha=-1;calls++;points++;continue;
+      }
+      triangles++;
+      if(f.image){flush();this._drawTexture(ctx,f);color=-1;alpha=-1;calls++;continue;}
+      if(f.color!==color||f.alpha!==alpha||f.edgeWidth!==edgeWidth||batch>500){
+        flush();color=f.color;alpha=f.alpha;edgeWidth=f.edgeWidth;ctx.lineWidth=edgeWidth;ctx.globalAlpha=alpha;ctx.fillStyle=ctx.strokeStyle='#'+color.toString(16).padStart(6,'0');ctx.beginPath();
+      } else if(!batch)ctx.beginPath();
+      ctx.moveTo(f.x0,f.y0);ctx.lineTo(f.x1,f.y1);ctx.lineTo(f.x2,f.y2);ctx.closePath();batch++;
+    }
+    flush();ctx.globalAlpha=1;
+    this.info.render.triangles=triangles;this.info.render.calls=calls;this.info.render.points=points;
+  }
+}
