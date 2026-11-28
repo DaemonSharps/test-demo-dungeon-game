@@ -24,9 +24,9 @@ export function createCafeLighting(T,renderer,scene,profile) {
       const geometry=new T.BoxGeometry(w,h,d);const mesh=new T.Mesh(geometry,material);
       mesh.position.set(x,y,z);room.add(mesh);materials.push(material);geometries.push(geometry);
     }
-    panel(24,20,24,0,0,0,0xb69a98,1,T.BackSide);
-    panel(23,.15,23,0,-6,0,0x866c55);
-    panel(23,.1,23,0,9,0,0xf6ede4);
+    panel(24,20,24,0,0,0,0xb9acaa,1,T.BackSide);
+    panel(23,.15,23,0,-6,0,0x8b7564);
+    panel(23,.1,23,0,9,0,0xeee7dc);
     panel(9,10,.06,-6,2,-11.5,0xe5f3ff,4.4);
     panel(.16,10,.08,-6,2,-11.4,0x7e5a59);
     panel(9,.18,.08,-6,2,-11.4,0x7e5a59);

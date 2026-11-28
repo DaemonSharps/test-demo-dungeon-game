@@ -6,6 +6,7 @@ export function createStreet(T, options = {}) {
   const geometry = value => { geometries.add(value); return value; };
   const material = (color, roughness = .8, metalness = 0, extra = {}) => {
     const value = new T.MeshStandardMaterial({color, roughness, metalness, ...extra});
+    value.userData.surface=metalness>.45?'steel':roughness>.85?'stone':'paint';
     materials.add(value); return value;
   };
   let seed = 73439;
@@ -88,6 +89,8 @@ export function createStreet(T, options = {}) {
   const benchWood = material('#967359',.77);
   const bark = material('#766859',.98);
   const leaves = [material('#617552',.92),material('#75865d',.92),material('#84936c',.93)];
+  for(const value of [benchWood,bark])value.userData.surface='wood';
+  for(const value of [grass,...leaves])value.userData.surface='leaf';
 
   const skyMap = texture(512,256,(c,w,h) => {
     const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#aabfc9');g.addColorStop(.52,'#d3dcd9');g.addColorStop(1,'#e9e3d4');c.fillStyle=g;c.fillRect(0,0,w,h);
@@ -117,6 +120,7 @@ export function createStreet(T, options = {}) {
   const facades=[[-49,19,29,-84],[-28,20,34,-85],[-5,23,25,-87],[21,24,32,-85],[47,23,28,-84]];
   const darkGlass=material('#70858b',.24,.23,{map:reflectionMap});
   const warmGlass=material('#a29b84',.35,.08,{map:reflectionMap});
+  darkGlass.userData.surface=warmGlass.userData.surface='glass';
   const frameMaterial=material('#ddd7ca',.72,.03);
   const roofMaterial=material('#6e7776',.8,.18);
   const windowEntries=[],warmEntries=[],trimEntries=[],roofEntries=[],shopEntries=[];
@@ -146,6 +150,7 @@ export function createStreet(T, options = {}) {
   instances('building-window-stonework',unitBox,frameMaterial,trimEntries,-4300);
   instances('building-roofs-and-chimneys',unitBox,roofMaterial,roofEntries,-4300);
   const awningMaterials=[material('#7b8d88',.96),material('#a87a72',.96),material('#8a8372',.96)];
+  for(const value of awningMaterials)value.userData.surface='fabric';
   for(let i=0;i<3;i++){
     const [x,width,,z]=facades[i+1];const canopy=addMesh(unitBox,awningMaterials[i],root,x,-1.1,z+5.9,width*.82,.17,1.65);canopy.rotation.x=.13;canopy.renderOrder=-4290;
     addMesh(unitBox,awningMaterials[i],root,x,-1.33,z+6.71,width*.82,.42,.06).renderOrder=-4290;
@@ -199,6 +204,7 @@ export function createStreet(T, options = {}) {
   const hubGeometry=geometry(new T.CylinderGeometry(.34,.34,.315,10));hubGeometry.rotateX(Math.PI/2);
   const spokeGeometry=geometry(new T.BoxGeometry(.50,.075,.035));
   const tyre=material('#303636',.94),hub=material('#b8bdb9',.34,.73),carGlass=material('#8caaae',.19,.36);
+  tyre.userData.surface='rubber';carGlass.userData.surface='glass';
   const headlight=material('#e7e7d9',.25,.05,{emissive:'#e8dfbf',emissiveIntensity:.15});
   const taillight=material('#b45e51',.31,.05,{emissive:'#802b20',emissiveIntensity:.08});
   const grille=material('#4d5353',.8,.2),plate=material('#d8d8cb',.75);

@@ -46,6 +46,10 @@ export class CanvasRenderer {
     this._instance = new THREE.Matrix4();
     this._mvp = new THREE.Matrix4();
     this._normal = new THREE.Matrix3();
+    // Two reusable homogeneous polygons: xyz, w and uv. Large room surfaces can
+    // cross the eye/near plane; dropping such a triangle would open the ceiling.
+    this._clipInput = new Float64Array(36);
+    this._clipOutput = new Float64Array(36);
     const light = new THREE.Vector3(-.4, .8, .5).normalize();
     this._light = [light.x, light.y, light.z];
     this._view = [0, 0, 1];
@@ -166,22 +170,25 @@ export class CanvasRenderer {
         if (uv) { uvs[i*2] = uv.getX(i); uvs[i*2+1] = uv.getY(i); }
       }
       entry = { positions, normals, uvs, count: pos.count, version: pos.version,
-        projected: new Float64Array(pos.count * 4), index: geometry.index ? geometry.index.array : null };
+        projected: new Float64Array(pos.count * 4), clip: new Float64Array(pos.count * 4), index: geometry.index ? geometry.index.array : null };
       this._geometryCache.set(geometry, entry);
     }
     return entry;
   }
 
   _project(entry, matrix) {
-    const e = matrix.elements, p = entry.positions, out = entry.projected;
+    const e = matrix.elements, p = entry.positions, out = entry.projected, clip = entry.clip;
     const hw = this._width / 2, hh = this._height / 2;
     for (let i = 0, j = 0; i < p.length; i += 3, j += 4) {
       const x=p[i], y=p[i+1], z=p[i+2];
       const w = e[3]*x + e[7]*y + e[11]*z + e[15];
       const inv = w ? 1/w : 0;
-      out[j] = ((e[0]*x + e[4]*y + e[8]*z + e[12]) * inv + 1) * hw;
-      out[j+1] = (1 - (e[1]*x + e[5]*y + e[9]*z + e[13]) * inv) * hh;
-      out[j+2] = (e[2]*x + e[6]*y + e[10]*z + e[14]) * inv;
+      clip[j]=e[0]*x + e[4]*y + e[8]*z + e[12];
+      clip[j+1]=e[1]*x + e[5]*y + e[9]*z + e[13];
+      clip[j+2]=e[2]*x + e[6]*y + e[10]*z + e[14];clip[j+3]=w;
+      out[j] = (clip[j] * inv + 1) * hw;
+      out[j+1] = (1 - clip[j+1] * inv) * hh;
+      out[j+2] = clip[j+2] * inv;
       out[j+3] = w;
     }
   }
@@ -214,6 +221,72 @@ export class CanvasRenderer {
     return (r<<16)|(g<<8)|b;
   }
 
+  _clipPolygon(source,destination,count,positiveW=false) {
+    let outputCount=0,previous=(count-1)*6;
+    let previousDistance=positiveW?source[previous+3]-1e-8:source[previous+2]+source[previous+3];
+    for(let i=0;i<count;i++){
+      const current=i*6,distance=positiveW?source[current+3]-1e-8:source[current+2]+source[current+3];
+      const inside=distance>=0,previousInside=previousDistance>=0;
+      if(inside!==previousInside){
+        const t=previousDistance/(previousDistance-distance),offset=outputCount++*6;
+        for(let j=0;j<6;j++)destination[offset+j]=source[previous+j]+t*(source[current+j]-source[previous+j]);
+      }
+      if(inside){const offset=outputCount++*6;for(let j=0;j<6;j++)destination[offset+j]=source[current+j];}
+      previous=current;previousDistance=distance;
+    }
+    return outputCount;
+  }
+
+  _collectClippedTriangle(entry,a,b,c,material,nm,order,textured) {
+    const clip=entry.clip,input=this._clipInput,output=this._clipOutput,uv=entry.uvs;
+    const da=clip[a*4+2]+clip[a*4+3],db=clip[b*4+2]+clip[b*4+3],dc=clip[c*4+2]+clip[c*4+3];
+    if(da<0&&db<0&&dc<0)return;
+    for(let i=0;i<3;i++){
+      const vertex=i===0?a:i===1?b:c,offset=i*6,source=vertex*4;
+      for(let j=0;j<4;j++)input[offset+j]=clip[source+j];
+      input[offset+4]=uv?uv[vertex*2]:0;input[offset+5]=uv?uv[vertex*2+1]:0;
+    }
+    // Clip before perspective division. UVs follow the same edge parameter.
+    let count=this._clipPolygon(input,output,3);
+    if(count<3)return;
+    count=this._clipPolygon(output,input,count,true);
+    if(count<3)return;
+    const n=entry.normals,positions=entry.positions;
+    let nx,ny,nz;
+    if(n){nx=n[a*3]+n[b*3]+n[c*3];ny=n[a*3+1]+n[b*3+1]+n[c*3+1];nz=n[a*3+2]+n[b*3+2]+n[c*3+2];}
+    else{
+      const ux=positions[b*3]-positions[a*3],uy=positions[b*3+1]-positions[a*3+1],uz=positions[b*3+2]-positions[a*3+2];
+      const vx=positions[c*3]-positions[a*3],vy=positions[c*3+1]-positions[a*3+1],vz=positions[c*3+2]-positions[a*3+2];
+      nx=uy*vz-uz*vy;ny=uz*vx-ux*vz;nz=ux*vy-uy*vx;
+    }
+    const wx=nm[0]*nx+nm[3]*ny+nm[6]*nz,wy=nm[1]*nx+nm[4]*ny+nm[7]*nz,wz=nm[2]*nx+nm[5]*ny+nm[8]*nz;
+    const image=textured&&uv&&material.map?.image,iw=image&&(image.width||image.videoWidth),ih=image&&(image.height||image.videoHeight);
+    const flip=material.map?.flipY!==false,hw=this._width/2,hh=this._height/2;
+    for(let i=0;i<count;i++){
+      const offset=i*6,w=input[offset+3];
+      input[offset]=(input[offset]/w+1)*hw;
+      input[offset+1]=(1-input[offset+1]/w)*hh;
+      input[offset+2]/=w;
+    }
+    // A near-clipped triangle is a triangle or quad. A fan keeps its winding.
+    for(let i=1;i<count-1;i++){
+      const j=i*6,k=(i+1)*6,x0=input[0],y0=input[1],x1=input[j],y1=input[j+1],x2=input[k],y2=input[k+1];
+      if((x0<0&&x1<0&&x2<0)||(x0>this._width&&x1>this._width&&x2>this._width)||(y0<0&&y1<0&&y2<0)||(y0>this._height&&y1>this._height&&y2>this._height))continue;
+      const z0=input[2],z1=input[j+2],z2=input[k+2];if(z0>1&&z1>1&&z2>1)continue;
+      const area=(x1-x0)*(y2-y0)-(y1-y0)*(x2-x0);if(Math.abs(area)<.009)continue;
+      const back=area>0;
+      if(material.side!==this.THREE.DoubleSide&&(material.side===this.THREE.BackSide?!back:back))continue;
+      const f=this._face();f.type=0;f.x0=x0;f.y0=y0;f.x1=x1;f.y1=y1;f.x2=x2;f.y2=y2;
+      f.z=(z0+z1+z2)/3;f.order=order;f.alpha=material.opacity??1;f.edgeWidth=material.userData?.canvasSeamWidth??.45;
+      f.color=this._shade(material,wx,wy,wz,back);f.image=iw&&ih?image:null;
+      if(f.image){
+        f.s0=input[4]*iw;f.t0=(flip?1-input[5]:input[5])*ih;
+        f.s1=input[j+4]*iw;f.t1=(flip?1-input[j+5]:input[j+5])*ih;
+        f.s2=input[k+4]*iw;f.t2=(flip?1-input[k+5]:input[k+5])*ih;
+      }
+    }
+  }
+
   _collectMesh(object, camera) {
     if(object.frustumCulled && !this._frustum.intersectsObject(object))return;
     const geometry=this._detail(object.geometry), entry=this._geometry(geometry);
@@ -225,7 +298,7 @@ export class CanvasRenderer {
     const range=geometry.drawRange || {start:0,count:Infinity};
     const start=Math.max(0,range.start), end=Math.min(count,range.start+range.count);
     const iterations=object.isInstancedMesh ? object.count : 1;
-    const p=entry.projected,n=entry.normals,uv=entry.uvs,positions=entry.positions;
+    const p=entry.projected,clip=entry.clip,n=entry.normals,uv=entry.uvs,positions=entry.positions;
     const isTexturedPlane=geometry.type==='PlaneGeometry';
     let order=object.renderOrder||0;
     if(!order){let ancestor=object.parent;while(ancestor&&!order){order=ancestor.renderOrder||0;ancestor=ancestor.parent;}}
@@ -248,7 +321,9 @@ export class CanvasRenderer {
         if (!material || material.visible===false || material.isShadowMaterial || material.opacity<=0) continue;
         const a=index?index[i]:i,b=index?index[i+1]:i+1,c=index?index[i+2]:i+2;
         const ai=a*4,bi=b*4,ci=c*4;
-        if(p[ai+3]<=0 || p[bi+3]<=0 || p[ci+3]<=0) continue;
+        if(clip[ai+2]+clip[ai+3]<0||clip[bi+2]+clip[bi+3]<0||clip[ci+2]+clip[ci+3]<0||p[ai+3]<=1e-8||p[bi+3]<=1e-8||p[ci+3]<=1e-8){
+          this._collectClippedTriangle(entry,a,b,c,material,nm,order,isTexturedPlane);continue;
+        }
         const x0=p[ai],y0=p[ai+1],x1=p[bi],y1=p[bi+1],x2=p[ci],y2=p[ci+1];
         if((x0<0&&x1<0&&x2<0)||(x0>this._width&&x1>this._width&&x2>this._width)||(y0<0&&y1<0&&y2<0)||(y0>this._height&&y1>this._height&&y2>this._height))continue;
         const z0=p[ai+2],z1=p[bi+2],z2=p[ci+2];
@@ -343,7 +418,15 @@ export class CanvasRenderer {
       if(f.color!==color||f.alpha!==alpha||f.edgeWidth!==edgeWidth||batch>500){
         flush();color=f.color;alpha=f.alpha;edgeWidth=f.edgeWidth;ctx.lineWidth=edgeWidth;ctx.globalAlpha=alpha;ctx.fillStyle=ctx.strokeStyle='#'+color.toString(16).padStart(6,'0');ctx.beginPath();
       } else if(!batch)ctx.beginPath();
-      ctx.moveTo(f.x0,f.y0);ctx.lineTo(f.x1,f.y1);ctx.lineTo(f.x2,f.y2);ctx.closePath();batch++;
+      // A DoubleSide solid can contribute front and back triangles to the same
+      // color batch. Opposite path windings cancel under Canvas's nonzero fill
+      // rule and open holes (notably in the ceiling). Normalize the fill path
+      // only; the original winding has already selected culling and shading.
+      ctx.moveTo(f.x0,f.y0);
+      if((f.x1-f.x0)*(f.y2-f.y0)-(f.y1-f.y0)*(f.x2-f.x0)>0){
+        ctx.lineTo(f.x2,f.y2);ctx.lineTo(f.x1,f.y1);
+      }else{ctx.lineTo(f.x1,f.y1);ctx.lineTo(f.x2,f.y2);}
+      ctx.closePath();batch++;
     }
     flush();ctx.globalAlpha=1;
     if(this._bufferActive){

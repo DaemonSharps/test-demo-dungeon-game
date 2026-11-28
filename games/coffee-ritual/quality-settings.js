@@ -22,7 +22,7 @@ export function createQualitySettings({level='medium',onChange=()=>{},documentRe
   function setLevel(next){
     current=valid(next)?next:'medium';
     value.textContent=LABELS[current];
-    toggle.setAttribute('aria-label',`Настройки графики. Качество: ${LABELS[current]}`);
+    toggle.setAttribute('aria-label','Настройки');
     for(const input of inputs)input.checked=input.value===current;
   }
   function setOpen(next,restoreFocus=false){

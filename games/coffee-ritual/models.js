@@ -1,6 +1,7 @@
 /* Procedural objects for Coffee Ritual. All geometry is original and generated locally. */
-import {createReferenceGrinder} from './models/reference-grinder.js';
-import {createReferencePitcher} from './models/reference-pitcher.js';
+import {createReferenceGrinder} from './models/reference-grinder.js?v=20261129-room-materials';
+import {createReferencePitcher} from './models/reference-pitcher.js?v=20261129-room-materials';
+import {createCoffeeGrounds} from './coffee-grounds.js?v=20261129-room-materials';
 export function createModels(T) {
   const root = new T.Group();
   root.name = 'coffee-corner';
@@ -19,6 +20,9 @@ export function createModels(T) {
   const beanMaterial = mat('#442b21', .47);
   const yellow = mat('#edbf23', .2, .02);
   const red = mat('#b64e43', .24);
+  for(const [material,surface] of [[ivory,'enamel'],[lightIvory,'enamel'],[taupe,'paint'],[darkTaupe,'paint'],
+    [chrome,'steel'],[satin,'steel'],[black,'rubber'],[rubber,'rubber'],[olive,'paint'],[oliveDark,'paint'],
+    [brown,'wood'],[beanMaterial,'coffee'],[yellow,'ceramic'],[red,'ceramic']])material.userData.surface=surface;
   let seed = 93125;
   const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
@@ -61,6 +65,7 @@ export function createModels(T) {
     for(let i=0;i<7000;i++){const v=35+Math.floor(rand()*65);c.fillStyle=`rgb(${v+20},${v},${Math.floor(v*.65)})`;c.fillRect(rand()*w,rand()*h,1+rand()*3,1+rand()*3);}
   },256,256);
   const coffeeMat=mat('#825b3d',.98,0,{map:coffeeTexture});
+  coffeeMat.userData.surface='coffee';
 
   // Machine: the cream body, large dial, lower badge and steam wand follow the supplied references.
   const machine=new T.Group(); machine.name='espresso-machine'; machine.position.set(.8,0,0);root.add(machine);
@@ -168,6 +173,7 @@ export function createModels(T) {
   // A compact porcelain water pot: carry it and tip the forward spout over a cup.
   const waterKettle=new T.Group();waterKettle.name='water-kettle';waterKettle.position.set(7.8,.04,1.65);waterKettle.userData.action='water';root.add(waterKettle);
   const waterPorcelain=mat('#fff0f4',.23,.03),waterRose=mat('#cc8fa5',.30,.04),waterTrim=mat('#c798a1',.31,.35);
+  waterPorcelain.userData.surface='ceramic';waterRose.userData.surface='ceramic';waterTrim.userData.surface='brass';
   const waterProfile=[new T.Vector2(0,.018),new T.Vector2(.21,.018),new T.Vector2(.28,.065),new T.Vector2(.32,.22),new T.Vector2(.315,.43),new T.Vector2(.285,.56),new T.Vector2(.245,.65),new T.Vector2(.235,.69),new T.Vector2(0,.69)];
   mesh(new T.LatheGeometry(waterProfile,56),waterPorcelain,waterKettle);
   const waterFoot=torus(waterKettle,.224,.014,waterTrim,0,.031,0);waterFoot.rotation.x=Math.PI/2;
@@ -200,8 +206,7 @@ export function createModels(T) {
   for(let i=0;i<48;i++){const row=i%12,a=Math.floor(i/12)*Math.PI/2;dummy.position.set(Math.sin(a)*.13,-.12+Math.cos(a)*.13,.62+row*.069);dummy.rotation.set(0,0,0);dummy.scale.set(1,.5,1);dummy.updateMatrix();handleDots.setMatrixAt(i,dummy.matrix);}portafilter.add(handleDots);
   // A symmetrical double spout gives two visible streams during extraction.
   tube(portafilter,[[-.16,-.30,.015],[-.13,-.235,.015],[.13,-.235,.015],[.16,-.30,.015]],.041,chrome,20);
-  const grounds=cylinder(portafilter,.329,.329,.074,coffeeMat,0,-.072,0,64);grounds.name='coffee-puck';grounds.visible=false;
-  grounds.userData.looseY=-.037;grounds.userData.tampedY=-.076;
+  const {grounds,updateGrounds}=createCoffeeGrounds(T,coffeeMat);portafilter.add(grounds);
 
   // Silicone preparation mat under the portafilter and tamper.
   const prepMat=box(root,1.65,.042,1.96,.12,rubber,3.08,.026,.82);
@@ -213,7 +218,8 @@ export function createModels(T) {
   cylinder(tamper,.305,.305,.018,satin,0,.008,0,48);
   cylinder(tamper,.117,.185,.13,chrome,0,.13,0,36);
   const tamperProfile=[new T.Vector2(0,.17),new T.Vector2(.115,.17),new T.Vector2(.13,.23),new T.Vector2(.18,.31),new T.Vector2(.20,.43),new T.Vector2(.17,.52),new T.Vector2(.11,.57),new T.Vector2(0,.59)];
-  mesh(new T.LatheGeometry(tamperProfile,40),mat('#76523a',.4),tamper);
+  const tamperWood=mat('#76523a',.4);tamperWood.userData.surface='wood';
+  mesh(new T.LatheGeometry(tamperProfile,40),tamperWood,tamper);
   cylinder(tamper,.13,.13,.024,chrome,0,.21,0,36);
 
   // Yellow ceramic mug with the red inner glaze visible in the photographs.
@@ -250,5 +256,5 @@ export function createModels(T) {
   const anchors={power:new T.Vector3(2.10,.75,.55),mode:new T.Vector3(.88,3.2,1.30),grind:grindLever.getWorldPosition(new T.Vector3()),dose:doseCup.position.clone().add(new T.Vector3(0,.32,0)),tamp:new T.Vector3(3.5,.67,.36),insert:new T.Vector3(.8,2.26,1.02),steam:steamTip.clone(),pitcher:new T.Vector3(3.5,.82,-.95),milk:new T.Vector3(5.1,.67,-.72),water:new T.Vector3(7.8,.48,1.975)};
   const groupTarget=new T.Vector3(.8,2.38,.79);
   const dockPositions={doseCup:doseCup.position.clone(),portafilter:portafilter.position.clone(),tamper:tamper.position.clone(),cup:cup.position.clone(),group:groupTarget.clone(),milkPitcher:milkPitcher.position.clone(),steam:steamDock.clone(),waterKettle:waterKettle.position.clone()};
-  return {root,machine,knob,powerSwitch,powerLed,readyLed,portafilter,grounds,tamper,cup,liquid,cupFoam,grinder,grinderRotor,grindLever,groupTarget,dockPositions,doseCup,doseGrounds,beans,anchors,steamWand,steamKnob,steamTip,steamDock,milkPitcher,pitcherMilk,pitcherFoam,milkBottle,waterKettle,modePlaque,setModeLabel,prepMat,materials:{ivory,chrome,coffeeMat,milkWhite,milkFoamMaterial}};
+  return {root,machine,knob,powerSwitch,powerLed,readyLed,portafilter,grounds,updateGrounds,tamper,cup,liquid,cupFoam,grinder,grinderRotor,grindLever,groupTarget,dockPositions,doseCup,doseGrounds,beans,anchors,steamWand,steamKnob,steamTip,steamDock,milkPitcher,pitcherMilk,pitcherFoam,milkBottle,waterKettle,modePlaque,setModeLabel,prepMat,materials:{ivory,chrome,coffeeMat,milkWhite,milkFoamMaterial}};
 }

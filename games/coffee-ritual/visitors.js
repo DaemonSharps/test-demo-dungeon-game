@@ -66,6 +66,7 @@ export function createVisitors(T, options = {}) {
     return materials.get(key);
   }
   const eyeMat = mat('#29332e'), shoeMat = mat('#514d43'), creamMat = mat('#e7deca');
+  shoeMat.userData.surface='rubber';
   function mesh(geometry, material, parent, x=0, y=0, z=0, sx=1, sy=1, sz=1) {
     const object = new T.Mesh(geometry, material);
     object.position.set(x,y,z); object.scale.set(sx,sy,sz);
@@ -120,6 +121,8 @@ export function createVisitors(T, options = {}) {
     const group=new T.Group();group.name=`guest-${p.name}-${index}`;group.userData.cafeAmbient=ambient;group.userData.cafeVisitorId=index;group.position.copy(entry);root.add(group);
     const body=new T.Group();group.add(body);
     const skin=mat(p.skin,.58),cloth=mat(p.top,.93),pants=mat(p.pants,.94),hair=mat(p.hair,.73);
+    cloth.userData.surface=pants.userData.surface='fabric';
+    mat(p.scarf).userData.surface='fabric';
     mesh(bodyGeometry,cloth,body,0,5.8,0,.98,1.1,.62);
     mesh(cylinder,skin,body,0,7.5,0,.28,.5,.28);
     const head=new T.Group();head.position.set(0,8.38,.04);head.scale.setScalar(.77);body.add(head);

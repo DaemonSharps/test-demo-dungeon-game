@@ -5,6 +5,7 @@ import test from 'node:test';
 import * as T from '../games/coffee-ritual/assets/three.module.min.js';
 import {createModels} from '../games/coffee-ritual/models.js';
 import {createCafeRoom} from '../games/coffee-ritual/cafe-room.js';
+import {createCafeCameraController} from '../games/coffee-ritual/cafe-camera.js';
 import {createVisitors} from '../games/coffee-ritual/visitors.js';
 import {CanvasRenderer} from '../games/coffee-ritual/canvas-renderer.js';
 import {createGameRenderer} from '../games/coffee-ritual/renderer-setup.js';
@@ -16,7 +17,8 @@ import {DRINKS} from '../games/coffee-ritual/recipes.js';
 
 import {createStreet} from '../games/coffee-ritual/street.js';
 import {createCafeAtmosphere} from '../games/coffee-ritual/atmosphere.js';
-import {createCafeLighting,refineToolMaterials} from '../games/coffee-ritual/lighting.js';
+import {createCafeLighting} from '../games/coffee-ritual/lighting.js';
+import {createCafeSurfaceMaterials} from '../games/coffee-ritual/surface-materials.js';
 import {qualityProfile,createRenderBudget,batchStaticMeshes} from '../games/coffee-ritual/render-quality.js';
 const noop=()=>{};
 function element(){
@@ -33,7 +35,7 @@ const context2d=()=>new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArr
 const document={...docEvents,hidden:false,getElementById(id){return id==='scene'?host:id==='status-text'?status:loading;},createElement(type){const e=element(),ctx=context2d();e.width=1;e.height=1;e.getContext=kind=>kind==='2d'?ctx:null;return e;}};
 globalThis.document=document;globalThis.window={};
 let now=0;
-const scope=vm.createContext({createSceneAntialiasing,readQuality,createQualitySettings,createGameRenderer,createCafeAtmosphere,createStreet,createCafeLighting,refineToolMaterials,qualityProfile,createRenderBudget,batchStaticMeshes,T,createModels,createCafeRoom,createVisitors,CanvasRenderer,CoffeeAudio,CafeState,DRINKS,document,window:{},matchMedia:()=>({matches:false}),devicePixelRatio:1,ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){this.fn();}},performance:{now:()=>now},requestAnimationFrame:noop,setTimeout:noop,console});
+const scope=vm.createContext({createCafeSurfaceMaterials,createCafeCameraController,createSceneAntialiasing,readQuality,createQualitySettings,createGameRenderer,createCafeAtmosphere,createStreet,createCafeLighting,qualityProfile,createRenderBudget,batchStaticMeshes,T,createModels,createCafeRoom,createVisitors,CanvasRenderer,CoffeeAudio,CafeState,DRINKS,document,window:{},matchMedia:()=>({matches:false}),devicePixelRatio:1,ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){this.fn();}},performance:{now:()=>now},requestAnimationFrame:noop,setTimeout:noop,console});
 const source=fs.readFileSync(new URL('../games/coffee-ritual/app.js',import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'');
 vm.runInContext(source,scope,{filename:'actual-app.js'});
 const run=code=>vm.runInContext(code,scope);
@@ -125,4 +127,93 @@ test('manual graphics changes preserve a live brew, cup, customer and pointer ma
   }
   step(.4);assert.ok(run('game.cupCoffee')>coffeeBefore);
   tapDial(0);assert.equal(run('game.brewing'),false);
+});
+
+test('pointer tamping keeps the metal base on the deforming coffee surface across graphics changes',()=>{
+  // Start with an empty basket on the preparation mat and fill it through the
+  // real grinder/transfer state. No test-side geometry or tamp state is injected.
+  run(`selectMachineMode('heat',false);game.discardCup();game.remove();game.knock();
+    setWorld(models.portafilter,homes.filter);models.portafilter.rotation.set(0,0,0);
+    setWorld(models.tamper,homes.tamper);models.tamper.rotation.set(0,0,0);
+    setWorld(models.doseCup,homes.dose);models.doseCup.rotation.set(0,0,0);
+    if(!game.grinding&&game.dose<.98)game.toggleGrinder(true);`);
+  step(4.2);
+  assert.equal(run('game.dose'),1);
+  assert.equal(run('game.transfer(1)'),1);
+  step(.08);
+
+  const grounds=run('models.grounds'),geometry=grounds.geometry;
+  const position=geometry.attributes.position,buffer=position.array;
+  const normal=geometry.attributes.normal,normals=normal.array;
+  const looseHeight=position.getY(0);
+  assert.ok(looseHeight>.028,'the loose mound rises above the metal basket lip');
+  assert.ok(grounds.userData.rimY<0,'its outer edge stays inside the basket');
+  assert.equal(run('game.tamped'),0);
+  assert.equal(grounds.visible,true);
+
+  const handle=point('models.tamper.localToWorld(new T.Vector3(0,.43,0))');
+  assert.equal(run(`pick(${handle.x},${handle.y})?.kind`),'tamper');
+  event('pointerdown',handle);
+  assert.equal(run('drag?.kind'),'tamper');
+  const target=point('world(models.portafilter).add(new T.Vector3(0,.23,0))');
+  event('pointermove',target);
+  assert.equal(run('drag?.tampAttached'),true);
+  assert.equal(run('drag?.target'),'tamp');
+
+  function contact(){
+    return run(`(()=>{
+      scene.updateMatrixWorld(true);
+      const center=world(models.portafilter);
+      const hit=new T.Raycaster(center.clone().add(new T.Vector3(0,1,0)),new T.Vector3(0,-1,0)).intersectObject(models.grounds)[0];
+      if(!hit)throw new Error('the visible coffee surface must remain raycastable');
+      const base=new T.Box3().setFromObject(models.tamper).min.y;
+      return {height:hit.point.y-center.y,base,gap:base-hit.point.y};
+    })()`);
+  }
+  function assertContact(sample){
+    assert.ok(sample.gap>=0&&sample.gap<.004,`metal base must touch the coffee without hovering or penetration (gap ${sample.gap})`);
+    assert.ok(Math.abs(sample.height-position.getY(0))<1e-7,'contact is measured against the actual mesh');
+    if(run('renderer.isCanvasRenderer')){
+      const projected=run('renderer._geometry(models.grounds.geometry)');
+      assert.ok(Math.abs(projected.positions[1]-sample.height)<1e-7,'Canvas draws the current compressed geometry');
+    }
+  }
+  let previous=contact();assertContact(previous);
+  assert.ok(Math.abs(previous.height-looseHeight)<1e-7,'placing the tamper does not flatten the mound');
+  const heldDrag=run('drag');
+  const pressStart=run('drag.pressStart'),pressX=run('drag.startX');
+  for(const [depth,quality] of [[.25,'low'],[.50,'high'],[.86+1e-10,'medium']]){
+    event('pointermove',{x:pressX,y:pressStart+depth*60});
+    const pressed=contact();assertContact(pressed);
+    assert.ok(pressed.height<previous.height,'each downward press lowers the coffee surface');
+    assert.ok(pressed.base<previous.base,'the tamper base follows the descending surface');
+    assert.ok(Math.abs(run('game.tamped')-depth)<1e-7);
+    const version=position.version;
+    run(`applyQuality('${quality}')`);
+    step(.04);
+    assert.equal(run('drag'),heldDrag,'graphics changes keep the active pointer gesture');
+    assert.equal(run('pointers.size'),1);
+    assert.equal(run('models.grounds'),grounds);
+    assert.equal(grounds.geometry,geometry);
+    assert.equal(geometry.attributes.position,position);
+    assert.equal(position.array,buffer);
+    assert.equal(geometry.attributes.normal,normal);
+    assert.equal(normal.array,normals);
+    assert.equal(position.version,version,'quality changes never rebuild or re-upload unchanged grounds');
+    assert.equal(grounds.visible,true);
+    assert.equal(grounds.parent,run('models.portafilter'));
+    assert.equal(run(`(()=>{let count=0;scene.traverse(o=>{if(o.name==='coffee-puck')count++;});return count;})()`),1,'no hidden duplicate replaces the dynamic surface');
+    const afterQuality=contact();assertContact(afterQuality);
+    assert.ok(Math.abs(afterQuality.height-pressed.height)<1e-7);
+    previous=pressed;
+  }
+  const top=Array.from({length:grounds.userData.topVertexCount},(_,i)=>position.getY(i));
+  assert.ok(Math.max(...top)-Math.min(...top)<1e-7,'at the ready threshold the entire top is flat');
+  assert.ok(top[0]<0,'the compressed puck sits below the lip');
+  assert.equal(grounds.userData.packing,1);
+  event('pointerup',{x:pressX,y:pressStart+60*.86});
+  assert.equal(run('drag'),null);
+  assert.equal(run('pointers.size'),0);
+  assert.equal(run('world(models.tamper).distanceTo(homes.tamper)<1e-9'),true);
+  assert.equal(run('game.install()'),true,'the completed gesture produces a usable espresso puck');
 });

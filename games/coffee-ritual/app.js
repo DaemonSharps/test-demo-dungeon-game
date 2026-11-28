@@ -1,17 +1,19 @@
 import * as T from './assets/three.module.min.js';
-import {createModels} from './models.js';
-import {createCafeRoom} from './cafe-room.js';
-import {createVisitors} from './visitors.js?v=20261128-manual-aa';
-import {CanvasRenderer} from './canvas-renderer.js?v=20261128-manual-aa';
+import {createModels} from './models.js?v=20261129-room-materials';
+import {createCafeRoom} from './cafe-room.js?v=20261129-room-materials';
+import {createCafeCameraController} from './cafe-camera.js?v=20261129-room-materials';
+import {createVisitors} from './visitors.js?v=20261129-room-materials';
+import {CanvasRenderer} from './canvas-renderer.js?v=20261129-room-materials';
 import {createGameRenderer} from './renderer-setup.js';
 import {createSceneAntialiasing} from './antialiasing.js?v=20261128-manual-aa';
-import {readQuality,createQualitySettings} from './quality-settings.js?v=20261128-manual-aa';
+import {readQuality,createQualitySettings} from './quality-settings.js?v=20261129-room-materials';
 import {CoffeeAudio} from './audio.js';
 import {CafeState} from './cafe-state.js';
 import {DRINKS} from './recipes.js';
-import {createStreet} from './street.js?v=20261128-manual-aa';
+import {createStreet} from './street.js?v=20261129-room-materials';
 import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';
-import {createCafeLighting,refineToolMaterials} from './lighting.js?v=20261128-manual-aa';
+import {createCafeLighting} from './lighting.js?v=20261129-room-materials';
+import {createCafeSurfaceMaterials} from './surface-materials.js?v=20261129-room-materials';
 import {qualityProfile,createRenderBudget,batchStaticMeshes} from './render-quality.js?v=20261128-manual-aa';
 
 const host=document.getElementById('scene'),statusText=document.getElementById('status-text');
@@ -28,13 +30,15 @@ const models=createModels(T);models.root.position.x=-2;scene.add(models.root);
 const worldProfile={compact:true,canvas:profile.canvas};
 const street=createStreet(T,worldProfile);scene.add(street.root);
 const cafe=createCafeRoom(T,{canvas:profile.canvas});scene.add(cafe.root);
+const cameraController=createCafeCameraController(T,camera,cafe.roomBounds);
 const boardHome={position:cafe.statusBoard.position.clone(),quaternion:cafe.statusBoard.quaternion.clone()};
 cafe.statusBoard.userData.action='board';let boardInspect=false;
 const visitors=createVisitors(T,worldProfile);visitors.root.renderOrder=-1500;scene.add(visitors.root);
 const lighting=createCafeLighting(T,renderer,scene,profile);
 const antialiasing=createSceneAntialiasing(T,renderer,profile);
 const atmosphere=createCafeAtmosphere(T,{...worldProfile,reduced});scene.add(atmosphere.root);
-refineToolMaterials(T,models.root,profile);
+const surfaces=createCafeSurfaceMaterials(T,{quality:profile.quality,canvas:profile.canvas});
+surfaces.apply(scene);
 let savedDraws=0;
 // Keep original tool geometry on phones too. Resolution and AA are user choices.
 if(!profile.canvas){
@@ -71,6 +75,7 @@ new ResizeObserver(resize).observe(host);resize();
 function applyQuality(level){
   profile=qualityProfile({quality:level,pixelRatio:devicePixelRatio,canvas:!!renderer.isCanvasRenderer});
   antialiasing.setQuality(profile.quality);renderBudget.setProfile(profile);lighting.setQuality(profile);
+  surfaces.setQuality(profile.quality);
   const anisotropy=Math.min(renderer.capabilities?.getMaxAnisotropy?.()??1,profile.quality==='high'?8:profile.quality==='medium'?4:1);
   const textures=new Set();
   scene.traverse(object=>{
@@ -84,12 +89,13 @@ function applyQuality(level){
   host.setAttribute('data-antialias-mode',antialiasing.mode);
   host.setAttribute('data-aa-samples',String(antialiasing.samples));
   host.setAttribute('data-shadow-size',profile.canvas?'0':String(profile.shadowSize));
+  host.setAttribute('data-surface-resolution',String(surfaces.stats.resolution));
   host.setAttribute('data-render-pixels',`${renderer.domElement.width}x${renderer.domElement.height}`);
   host.setAttribute('data-pixel-ratio',renderBudget.pixelRatio.toFixed(2));
 }
 applyQuality(profile.quality);
 createQualitySettings({level:profile.quality,onChange:applyQuality});
-function cameraUpdate(){orbit.yaw=T.MathUtils.lerp(orbit.yaw,orbit.targetYaw,.10);orbit.pitch=T.MathUtils.lerp(orbit.pitch,orbit.targetPitch,.10);orbit.zoom=T.MathUtils.lerp(orbit.zoom,orbit.targetZoom,.12);orbit.x=T.MathUtils.lerp(orbit.x,orbit.targetX,.10);const d=Math.max(16,13.3/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect))/orbit.zoom;const focus=new T.Vector3(orbit.x,.75,-.7);camera.position.set(focus.x+Math.sin(orbit.yaw)*Math.cos(orbit.pitch)*d,focus.y+Math.sin(orbit.pitch)*d,focus.z+Math.cos(orbit.yaw)*Math.cos(orbit.pitch)*d);camera.lookAt(focus);camera.updateMatrixWorld(true);}
+function cameraUpdate(){orbit.yaw=T.MathUtils.lerp(orbit.yaw,orbit.targetYaw,.10);orbit.pitch=T.MathUtils.lerp(orbit.pitch,orbit.targetPitch,.10);orbit.zoom=T.MathUtils.lerp(orbit.zoom,orbit.targetZoom,.12);orbit.x=T.MathUtils.lerp(orbit.x,orbit.targetX,.10);cameraController.update(orbit,width,height);}
 cameraUpdate();
 function cameraHome(){orbit.targetYaw=.10;orbit.targetPitch=.39;orbit.targetZoom=width<750?1.5:1;orbit.targetX=width<750?-.8:0;}
 const raycaster=new T.Raycaster(),pointer=new T.Vector2(),dragPlane=new T.Plane(),cameraDirection=v();
@@ -242,7 +248,8 @@ function moveGrab(d,x,y){
   if(d.kind==='tamper'&&d.tampAttached){
     const p=world(models.portafilter),depth=T.MathUtils.clamp((y-d.pressStart)/60,0,1);
     if(Math.abs(x-d.startX)>115){d.tampAttached=false;d.offset.set(0,0,0);return;}
-    const packedBefore=game.tamped>=.86;game.press(depth);setWorld(d.object,new T.Vector3(p.x,p.y+.58-depth*.64,p.z));
+    const packedBefore=game.tamped>=.86;game.press(depth);models.updateGrounds(game.basket,game.tamped,game.spent);
+    setWorld(d.object,new T.Vector3(p.x,p.y+models.grounds.userData.surfaceY+.002,p.z));
     if(!packedBefore&&game.tamped>=.86){audio.tamp();say('Ровно и плотно','Теперь вставь рожок в машинку',3);}
     d.target='tamp';return;
   }
@@ -256,7 +263,7 @@ function moveGrab(d,x,y){
     else if(d.target==='steamDock')setWorld(d.object,steamDock);
   }
   if(d.kind==='water'){d.object.rotation.set(0,0,0);if(d.target==='waterPour')positionWaterKettle();}
-  if(d.target==='tamp'){d.tampAttached=true;d.pressStart=y;d.startX=x;const f=world(models.portafilter);setWorld(d.object,new T.Vector3(f.x,f.y+.58,f.z));say('Прижми темпер','Потяни его вниз, не отпуская',5);}
+  if(d.target==='tamp'){d.tampAttached=true;d.pressStart=y;d.startX=x;models.updateGrounds(game.basket,game.tamped,game.spent);const f=world(models.portafilter);setWorld(d.object,new T.Vector3(f.x,f.y+models.grounds.userData.surfaceY+.002,f.z));say('Прижми темпер','Потяни его вниз, не отпуская',5);}
   if(d.target==='mount'){setWorld(models.portafilter,mount);models.portafilter.rotation.set(0,-.65,0);}
 }
 function endGrab(cancel=false){
@@ -269,7 +276,7 @@ function endGrab(cancel=false){
   if(cancel){setWorld(d.object,d.wasAutoPour?homes[d.kind]:d.startWorld);d.object.rotation.z=0;if(d.kind==='pitcher'||d.kind==='water')d.object.rotation.set(0,0,0);drag=null;return;}
   if(!d.moved&&d.wasAutoPour){setWorld(d.object,homes[d.kind]);d.object.rotation.set(0,0,0);say('Наливание остановлено',game.canServe?'Напиток готов к выдаче':`Поднеси ${d.kind==='water'?'чайник':'питчер'} к чашке ещё раз, чтобы продолжить`,3);drag=null;return;}
   if(!d.moved){say(d.kind==='tamper'?'Возьми темпер и потяни':'Предмет можно перенести',d.kind==='tamper'?'Поднеси к рожку, затем прижми вниз':'Удерживай мышь или палец и двигай');drag=null;return;}
-  if(d.kind==='tamper'&&d.tampAttached){if(game.tamped>=.86)setWorld(d.object,homes.tamper);else{const f=world(models.portafilter);setWorld(d.object,new T.Vector3(f.x,f.y+.58,f.z));}d.object.rotation.set(0,0,0);}
+  if(d.kind==='tamper'&&d.tampAttached){if(game.tamped>=.86)setWorld(d.object,homes.tamper);else{const f=world(models.portafilter);setWorld(d.object,new T.Vector3(f.x,f.y+models.grounds.userData.surfaceY+.002,f.z));}d.object.rotation.set(0,0,0);}
   else if(d.target==='mount'&&game.install()){setWorld(models.portafilter,mount);models.portafilter.rotation.set(0,-.65,0);say('Рожок на месте','Возьми ручку и поверни её вправо',4);}
   else if(d.target==='knock'&&game.knock()){audio.tamp();setWorld(d.object,homes.filter);d.object.rotation.set(0,0,0);say('Рожок снова чистый','Можно начинать следующую чашку',3);}
   else if(d.target==='discard'){game.discardCup();setWorld(d.object,homes.cup);d.object.rotation.set(0,0,0);lastRejection='';audio.click();say('Чашка снова пустая','Очисти рожок и приготовь новый эспрессо',4);}
@@ -385,7 +392,7 @@ function drawState(dt){
   models.doseGrounds.position.y=groundBase+groundHeight/2;models.doseGrounds.scale.y=groundHeight/.025;
   const grinderLid=models.doseCup.getObjectByName('grinder-lid');if(grinderLid)grinderLid.visible=doseDocked();
   models.beans.visible=doseDocked();models.beans.count=Math.max(0,Math.round(models.beans.instanceMatrix.count*(1-game.dose)));
-  models.grounds.visible=game.basket>.005;const thick=(.025+.075*game.basket)*(1-game.tamped*.5);models.grounds.scale.y=thick/.074;models.grounds.position.y=-.13+thick/2;
+  models.updateGrounds(game.basket,game.tamped,game.spent);
   if(liquid){liquid.visible=game.cupFill>.005;liquid.position.y=.16+game.cupFill*.58;const nextMap=game.cupMilk+game.cupWater>.001?null:cremaMap;if(liquid.material.map!==nextMap){liquid.material.map=nextMap;liquid.material.needsUpdate=true;}liquid.material.color.copy(coffeeColor).lerp(milkyColor,game.cupMilk/Math.max(.01,game.cupCoffee+game.cupMilk));if(game.cupWater>0)liquid.material.color.lerp(americanoColor,Math.min(1,game.cupWater/DRINKS.find(r=>r.id==='americano').water));}
   if(cupFoam){cupFoam.visible=game.cupFoam>.005;cupFoam.position.y=.174+game.cupFill*.58;cupFoam.scale.set(1,1+game.cupFoam,1);}
   streams.visible=game.brewing;for(let i=0;i<streams.children.length;i++){const s=streams.children[i],bottom=homes.cup.y+.16+game.cupFill*.58+.01,top=mount.y-.30;s.position.y=(top+bottom)/2;s.scale.set(1+Math.sin(elapsed*24+i)*.08,Math.max(.1,top-bottom),1);}

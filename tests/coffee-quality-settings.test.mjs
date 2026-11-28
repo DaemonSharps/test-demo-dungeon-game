@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {readQuality,createQualitySettings} from '../games/coffee-ritual/quality-settings.js';
 
 test('quality starts at Medium and only restores a supported explicit choice',()=>{
@@ -28,6 +29,7 @@ function fixture(storage){
 test('manual changes apply and persist immediately without consuming scene gestures',()=>{
   const writes=[],ui=fixture({setItem:(...args)=>writes.push(args)});
   assert.equal(ui.root.hidden,false);assert.equal(ui.inputs[1].checked,true);assert.equal(ui.value.textContent,'Среднее');
+  assert.equal(ui.toggle.attributes['aria-label'],'Настройки');
   ui.toggle.emit('click');assert.equal(ui.panel.hidden,false);assert.equal(ui.inputs[1].focused,true);
   ui.inputs[2].checked=true;ui.inputs[2].emit('change');
   assert.deepEqual(ui.changes,['high']);assert.deepEqual(writes,[['coffee-ritual:graphics-quality','high']]);
@@ -45,4 +47,15 @@ test('blocked persistence still allows session quality changes',()=>{
   ui.inputs[0].checked=true;ui.inputs[0].emit('change');
   assert.deepEqual(ui.changes,['low']);assert.equal(ui.value.textContent,'Низкое');
   ui.controller.dispose();
+});
+
+test('the settings trigger is icon-only and the selected quality lives inside the menu',()=>{
+  const html=fs.readFileSync(new URL('../games/coffee-ritual/index.html',import.meta.url),'utf8');
+  const button=html.match(/<button id="quality-toggle"[\s\S]*?<\/button>/)?.[0];
+  assert.ok(button);
+  assert.match(button,/aria-label="Настройки"/);
+  assert.match(button,/<svg\b/);
+  assert.equal(button.includes('quality-value'),false);
+  assert.equal(button.includes('Графика'),false);
+  assert.match(html,/<section id="quality-panel"[\s\S]*?<h2 id="quality-title">Настройки<\/h2>[\s\S]*?id="quality-value"/);
 });

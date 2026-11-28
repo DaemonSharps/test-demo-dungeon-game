@@ -6,7 +6,7 @@ export function createReferenceGrinder(T, h) {
   const edge = mat('#333638', .24, .22);
   const buttonMaterial = mat('#25282a', .26, .06);
   // A little opaque edge overlap avoids pale triangle seams in the Canvas fallback.
-  for (const material of [shell, base, edge, buttonMaterial]) material.userData.canvasSeamWidth = .9;
+  for (const material of [shell, base, edge, buttonMaterial]) {material.userData.canvasSeamWidth = .9;material.userData.surface='plastic';}
 
   // Curved PlaneGeometry keeps the printed markings legible in both renderers.
   function curvedDecal(parent, width, height, y, radius, draw, tw = 1024, th = 256) {
@@ -96,6 +96,7 @@ export function createReferenceGrinder(T, h) {
   const wall = mesh(new T.CylinderGeometry(.552, .517, .76, 48, 1, true), glass, doseCup, 0, .43, 0);
   wall.name = 'grinder-smoked-bowl'; wall.castShadow = false;
   const glassEdge = mat('#afb5b8', .19, .14, { transparent: true, opacity: .48, depthWrite: false });
+  glassEdge.userData.surface='glass';
   const lowerRim = torus(doseCup, .517, .013, glassEdge, 0, .058, 0); lowerRim.rotation.x = Math.PI / 2;
   const upperRim = torus(doseCup, .548, .012, glassEdge, 0, .802, 0); upperRim.rotation.x = Math.PI / 2;
 

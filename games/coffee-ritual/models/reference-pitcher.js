@@ -18,6 +18,7 @@ export function createReferencePitcher(T, h) {
   const steel = mat('#dce2e1', .17, .96);
   const innerSteel = mat('#c3cbca', .26, .93);
   const rimSteel = mat('#e4e8e6', .22, .94);
+  for(const material of [steel,innerSteel,rimSteel])material.userData.surface='steel';
   const segments = 40;
   const openingHalfAngle = .43;
 

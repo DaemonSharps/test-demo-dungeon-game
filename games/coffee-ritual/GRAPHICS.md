@@ -1,4 +1,4 @@
-# Café graphics: manual quality, antialiasing and bounded rendering
+# Café graphics: surfaces, room enclosure and bounded rendering
 
 The visual approach was reviewed against [Noniv/abyssal-garden](https://github.com/Noniv/abyssal-garden) at commit [`a596354eff400d458bc2aeb9bdf5e0a9734b2bcf`](https://github.com/Noniv/abyssal-garden/tree/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf). The café keeps its existing Three.js/WebGL rendering and Canvas compatibility path. The café lighting, atmosphere and scene code adapt the reference's rendering decisions; no Abyssal Garden engine or shader source was copied. The antialiasing and output shaders are separately vendored from Three.js r170 under its MIT license, as documented below.
 
@@ -6,7 +6,7 @@ The visual approach was reviewed against [Noniv/abyssal-garden](https://github.c
 
 | Reference approach and exact source | Café implementation | Deliberate limit |
 | --- | --- | --- |
-| Bake procedural height, slope and mottling once, then sample a mipmapped detail texture. [`shaders.js`, `W_DETAIL`, lines 98–130](https://github.com/Noniv/abyssal-garden/blob/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf/source/src/shaders.js#L98-L130); [`main.js`, lines 302–311](https://github.com/Noniv/abyssal-garden/blob/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf/source/src/main.js#L302-L311). | `cafe-room.js` generates small shared plaster, wood, stone and cloth maps once; `lighting.js` adds a small brushed-metal roughness map to tools. The maps vary color/roughness and small amounts of bump rather than adding dense geometry. | Most surface maps are 128–256 pixels across. The running app uses a 1024-pixel plank-floor map on all devices. No multi-octave procedural noise runs in every fragment of every frame. |
+| Bake procedural height, slope and mottling once, then sample a mipmapped detail texture. [`shaders.js`, `W_DETAIL`, lines 98–130](https://github.com/Noniv/abyssal-garden/blob/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf/source/src/shaders.js#L98-L130); [`main.js`, lines 302–311](https://github.com/Noniv/abyssal-garden/blob/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf/source/src/main.js#L302-L311). | `surface-materials.js` generates shared base-color, tangent-normal and roughness maps from ten periodic pattern families. Materials on the room, tools and botanical decor select a family through semantic tags. Existing authored color maps are retained. | New maps are 64, 128 or 256 pixels across according to the explicit quality choice. The 1024-pixel plank-floor color map remains at all levels. Generation runs at initialization or an explicit quality change, never in the animation loop. |
 | Compute light shafts at half width and half height, then apply a depth-aware blur and composite. [`shaders.js`, `W_RAYS` / `W_RBLUR` / `W_POST`, lines 686–780](https://github.com/Noniv/abyssal-garden/blob/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf/source/src/shaders.js#L686-L780); [`quality.js`, line 14](https://github.com/Noniv/abyssal-garden/blob/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf/source/src/quality.js#L14). | `atmosphere.js` uses feathered, transparent world-space planes aligned to the real window and sunlight direction. A shared 64 × 256 gradient softens their sides and ends. | The running app uses two planes at every quality level. This approximates scattering in air and is not volumetric ray tracing. The atmosphere adds no framebuffer, depth readback or raymarch pass. |
 | Animate a fixed particle buffer with slow drift, size variation and fading. [`world.js`, lines 375–377](https://github.com/Noniv/abyssal-garden/blob/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf/source/src/world.js#L375-L377); [`shaders.js`, `vsSnow` / `fsSnow`, lines 662–682](https://github.com/Noniv/abyssal-garden/blob/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf/source/src/shaders.js#L662-L682). | A deterministic dust pool drifts gently inside the window beams. WebGL uses one `Points` object with reused typed arrays. Canvas uses one instanced `PlaneGeometry` pool and a shared matrix helper. | The running app uses 24 particles at every quality level. Two shared atmosphere textures in total. No particle spawning, geometry creation or new buffers during animation. Reduced-motion preference freezes decorative movement. |
 | Use consistent distance scattering, exposure and filmic color response. [`shaders.js`, `fogIn`, lines 210–216](https://github.com/Noniv/abyssal-garden/blob/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf/source/src/shaders.js#L210-L216); [`shaders.js`, final composite, lines 766–780](https://github.com/Noniv/abyssal-garden/blob/a596354eff400d458bc2aeb9bdf5e0a9734b2bcf/source/src/shaders.js#L766-L780). | `lighting.js` shares a sky/haze color, adds restrained distance fog outside, and uses ACES tone mapping. Warm sunlight and pendant lights contrast with cooler skylight while retaining the pink room palette. | The reference's underwater absorption coefficients are not used for air. No depth of field, motion blur or fullscreen bloom is required for the café controls to remain readable. Canvas uses its own inexpensive shading approximation. |
@@ -15,7 +15,9 @@ The visual approach was reviewed against [Noniv/abyssal-garden](https://github.c
 
 ## Manual quality
 
-The top-right HUD in [quality-settings.js](quality-settings.js) offers Low, Medium and High. A new session without a valid stored choice starts at Medium. The choice persists under `coffee-ritual:graphics-quality` in Local Storage when storage is available; blocked storage still permits changes in the current session. [app.js](app.js) applies changes to the existing renderer, antialiasing targets, shadow map and texture filtering. It does not recreate the scene, replace held objects or restart orders.
+The only persistent HUD control is a 44 × 44 pixel gear button in the top-right corner. It opens a general **Settings** panel with a **Graphics quality** section; the current level appears inside the panel, not beside the gear. The controls in [index.html](index.html), [style.css](style.css) and [quality-settings.js](quality-settings.js) support pointer, touch and keyboard input. Clicking the gear again, clicking outside or pressing Escape closes the panel; settings input is kept separate from scene gestures.
+
+The section offers Low, Medium and High. A new session without a valid stored choice starts at Medium. The choice persists under `coffee-ritual:graphics-quality` in Local Storage when storage is available; blocked storage still permits changes in the current session. [app.js](app.js) applies changes to the existing renderer, antialiasing targets, shadow map, texture filtering and shared surface-map resolution. It does not recreate the scene, replace held objects or restart orders.
 
 [render-quality.js](render-quality.js) defines the budgets:
 
@@ -26,6 +28,7 @@ The top-right HUD in [quality-settings.js](quality-settings.js) offers Low, Medi
 | Sun-shadow size | 512² | 1024² | 2048² |
 | Shadow update interval | 0.25 s | 0.14 s | 0.05 s |
 | Requested texture anisotropy | 1 | 4 | 8 |
+| Shared procedural surface-map size | 64² | 128² | 256² |
 | WebGL frame target | 30 fps | 30 fps | 60 fps |
 | Canvas DPR ceiling | 1 | 1.5 | 2.5 |
 | Canvas backing pixels | 800,000 | 1,500,000 | 3,000,000 |
@@ -35,6 +38,45 @@ The actual pixel ratio is `min(nativeDPR, presetDPR, sqrt(pixelBudget / (CSSwidt
 For a 390 × 844 CSS viewport and native DPR 3, High WebGL renders at 1170 × 2532 = **2,962,440 pixels**, below its four-million-pixel cap. Medium renders at 780 × 1688 = **1,316,640 pixels**. These are calculated configuration examples, not hardware measurements.
 
 The simulation has one fixed compact pool: three cars, four street/visiting actors plus one resident, two light beams and 24 dust particles. The room has three pendants; their WebGL lights cast no shadows. These objects do not disappear or restart when quality changes. WebGL tool geometry is not reduced by the selected preset or phone detection; static batching retains all of its triangles and excludes interactive or animated objects.
+
+## Enclosed room, camera and botanical decor
+
+[cafe-room.js](cafe-room.js) closes the room with an opaque, double-sided ceiling whose underside is at `y = 9`, and a full wall behind the player with its inside face at `z = 10.54`. Cornices and shallow ceiling beams make the enclosure visible when looking up. The ceiling spans the wall edges; neither it nor the new wall fills the existing street-facing window or doorway. The room exposes `roomBounds`, `ceiling` and `backWall` so camera logic and geometry checks use the same enclosure.
+
+[cafe-camera.js](cafe-camera.js) clamps camera position inside those bounds with safety margins: the viewpoint stays at or below `y = 8.25` and at or in front of `z = 9.9`. Orbit, zoom, pan and narrow-screen framing all use this controller. When the room limits camera distance, the vertical field of view widens from 43° up to 80° instead of moving the viewpoint outside. The actual near plane is checked at extreme controls in the camera tests. Canvas also clips triangles crossing the near plane, so the large ceiling does not disappear when part of its geometry is behind the camera.
+
+The muted wall colors are `#d2c3c3`, `#b8a5aa` and `#9f8990`; wood, upholstery and rug colors are coordinated with them. [cafe-decor.js](cafe-decor.js) adds four framed botanical prints, a wall clock, seven potted or hanging plants and three table bouquets. The two pre-existing floor plants remain. New decor stays behind the worktop and clear of the visitor doorway. It carries no gameplay actions.
+
+The new decor uses seven instanced pools for leaves, stems, hanging cords and flower petals/centres. Its construction totals **35 mesh draw objects**, **13,826 triangles including instances**, **12 shared geometries**, **115 leaf instances** and **90 petal instances** before optional scene batching. These are geometry counts, not measured GPU draw calls or frame rates. Two print textures and one clock texture are generated once; no per-frame decorative geometry is created. Canvas assigns the frames and printed faces successive painter layers behind furniture, preventing the backing geometry from covering part of an image. Resource disposal releases shared assets once.
+
+## Shared procedural PBR surfaces
+
+[surface-materials.js](surface-materials.js) exports `createCafeSurfaceMaterials(THREE, options)`, with `apply(root)`, `setQuality(level)`, `stats` and `dispose()`. The app applies it to the constructed scene and changes its resolution along with the user's quality choice. Eligible `MeshStandardMaterial` instances declare `material.userData.surface`; untagged materials are left alone.
+
+| Pattern family | Surface tags |
+| --- | --- |
+| Plaster | `plaster` |
+| Wood | `wood` |
+| Stone | `stone` |
+| Glaze | `ceramic`, `enamel`, `paint`, `plastic` |
+| Fabric | `fabric` |
+| Leaf | `leaf` |
+| Metal | `steel`, `brass`, `darkMetal` |
+| Granular | `soil`, `coffee` |
+| Rubber | `rubber` |
+| Paper | `paper` |
+
+Each required family is generated lazily and shares three maps among its materials. A periodic height field supplies small base-color variation, wrapped finite-difference normals and roughness variation. The color map is a `CanvasTexture` in **sRGB**; tangent-space normal and roughness maps are RGBA8 `DataTexture` objects with **NoColorSpace** (linear data). Typed-array rows are reversed to align those maps with the Canvas color image's UV orientation. Texture repetition and mipmaps are enabled, and normal strength varies by semantic surface. Existing material tint is retained.
+
+Authored color maps such as floor planks and tool labels are preserved. Printed paper textures, transparent glass and dynamic liquid materials are excluded from replacement. The maps add surface detail to existing geometry; they do not provide geometric displacement, ray-traced reflections or a measured photorealistic rendering guarantee. Canvas does not evaluate the normal maps or WebGL's physical reflections.
+
+A quality change builds the new family maps, rebinds managed materials, then disposes the old maps. Reapplying the same level creates no replacement textures. No procedural texture generation runs per frame. For all ten families at High, the estimated RGBA8 storage including a complete mip chain is `10 families × 3 maps × 256² pixels × 4 bytes × 4/3 ≈ 10 MiB`. The equivalent estimates are 2.5 MiB at Medium and 0.625 MiB at Low. These are calculated texture estimates; actual use depends on the families present and excludes pre-existing maps, CPU copies, driver overhead and the temporary old/new overlap while switching levels. `stats` reports the actual family and texture counts.
+
+## Coffee mound and tamper contact
+
+[coffee-grounds.js](coffee-grounds.js) replaces the cylindrical coffee fill with one persistent, closed surface: 48 angular segments, seven radial rings, 386 vertices and 768 triangles. Filling spreads the dose over the basket and raises its centre into a mound. Tamping progressively lowers that mound, reaching a level puck at the recipe's `tamped >= 0.86` threshold. Used coffee remains flat until the basket is cleaned.
+
+The mesh exposes the current centre height through `grounds.userData.surfaceY`. [app.js](app.js) uses that same height plus a 0.002-unit contact offset for the tamper's base, so the tool follows the visible surface. Position and normal buffers are reused and updated only when fill or packing changes. The mesh is marked dynamic and excluded from static batching; Canvas projection observes the changed positions as well. This is a visual preparation model, without individual-grain physics or strict conservation of coffee volume.
 
 ## Explicit antialiasing and color
 
@@ -69,7 +111,7 @@ The source-pixel ceiling may reduce the supersampling factor. The source is neve
 
 ## Verification
 
-Automated repository tests cover fixed preset budgets, storage failure, UI changes, gameplay state across quality switches, target sizing and sample changes, resource disposal, Canvas supersampling/detail and the three coffee recipes. Run them with `node --test tests/coffee-*.test.mjs` from the repository root.
+Automated repository tests cover fixed preset budgets, storage failure, the gear-only settings trigger, gameplay state across quality switches, target sizing and sample changes, resource disposal, Canvas supersampling/detail and the three coffee recipes. New tests cover ceiling/back-wall ray coverage and open window/door paths, camera and near-plane containment, Canvas near-plane clipping, bounded decorative geometry, the mound-to-puck deformation, surface-map sharing and color spaces, normal/roughness alignment and replacement-map disposal. Run them with `node --test tests/coffee-*.test.mjs` from the repository root.
 
 Browser checks exercised all three HUD choices, the default Medium setting, immediate application and persistence across reloads. That browser used Canvas. Separate shader validation used the current vendored sources and bundled r170 shader chunks in an EGL surfaceless OpenGL ES 3.2 context, implemented by Mesa llvmpipe. FXAA and ACES/sRGB output compiled and linked. On a 128 × 128 two-tone diagonal (channel values 22 and 238), FXAA produced 256 intermediate-intensity edge pixels, changing 256 pixels while leaving flat regions unchanged. A constant linear HDR input `[2, 0.5, 0.125]` at exposure 1.05 produced byte color `[253, 207, 142, 255]` after ACES/sRGB; FXAA preserved it with a maximum channel difference of zero. This checks actual shader execution and color ordering on a software implementation, not browser integration or physical-phone performance.
 
@@ -98,6 +140,6 @@ The beam material is transparent, does not write depth and does test depth on We
 
 - These beams are a lightweight visual approximation. They do not compute full volumetric shadows from moving people or tools. Their low opacity and feathered bounds are intentional.
 - The dust pool is finite and deterministic. It oscillates inside the lit area without popping, spawning or following the camera.
-- The Canvas path has painter ordering rather than a depth buffer and does not reproduce WebGL material lighting. Its mapped atmosphere geometry uses `PlaneGeometry`, supported by the compatibility renderer.
+- The Canvas path has painter ordering rather than a depth buffer and does not reproduce WebGL material lighting, normal mapping or physical reflections. Its mapped atmosphere and printed-art geometry use `PlaneGeometry`, supported by the compatibility renderer.
 - The fixed scene uses two beams and 24 particles regardless of viewport orientation, rendering backend or selected quality.
 - Physical-device profiling is required before claiming a sustained phone frame rate. The user can choose Low if a higher level is too expensive; the app does not silently lower the selection.

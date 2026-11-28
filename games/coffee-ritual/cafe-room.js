@@ -1,14 +1,20 @@
 /* Original procedural café environment. Text lives on objects inside the room. */
 import { DRINKS } from './recipes.js';
+import { createCafeDecor } from './cafe-decor.js?v=20261129-room-materials';
 
 export function createCafeRoom(T, options={}) {
   const root = new T.Group(); root.name = 'single-room-cafe';
-  const mat = (color, roughness=.65, metalness=0, extra={}) => new T.MeshStandardMaterial({color,roughness,metalness,...extra});
-  const plaster=mat('#e8ced2',.96), sage=mat('#c594a3',.88), deepSage=mat('#a6788b',.77);
-  const oak=mat('#b58882',.63), lightOak=mat('#d8b3a6',.49), walnut=mat('#63434b',.58);
-  const stone=mat('#ece2db',.39), brass=mat('#b69c79',.29,.72), dark=mat('#3e343a',.65);
-  const cream=mat('#f2e6e3',.36), terracotta=mat('#b67c91',.58), leafMat=mat('#50654d',.83);
-  const upholstery=mat('#c997a9',.94);
+  const mat = (color, roughness=.65, metalness=0, extra={}) => {
+    const m=new T.MeshStandardMaterial({color,roughness,metalness,...extra});m.userData.surface=metalness>.5?'brass':'ceramic';return m;
+  };
+  const plaster=mat('#d2c3c3',.96), sage=mat('#b8a5aa',.88), deepSage=mat('#9f8990',.87);
+  const oak=mat('#b7a08e',.63), lightOak=mat('#d1bba6',.49), walnut=mat('#6d5a50',.58);
+  const stone=mat('#e0d9ce',.39), brass=mat('#b69c79',.29,.72), dark=mat('#3e3938',.65);
+  const cream=mat('#e9e2d9',.36), terracotta=mat('#ac9194',.68), leafMat=mat('#61735a',.83);
+  const upholstery=mat('#b49ba4',.94);
+  for(const [surface,list] of [['plaster',[plaster,sage,deepSage]],['wood',[oak,lightOak,walnut]],['stone',[stone]],['darkMetal',[dark]],['leaf',[leafMat]],['fabric',[upholstery]]]){
+    for(const m of list){m.name=`cafe-${surface}-${m.color.getHexString()}`;m.userData.surface=surface;}
+  }
   const mesh=(g,m,p=root,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o;};
   const box=(w,h,d,m,p=root,x=0,y=0,z=0)=>mesh(new T.BoxGeometry(w,h,d),m,p,x,y,z);
   const cyl=(rt,rb,h,m,p=root,x=0,y=0,z=0,n=24)=>mesh(new T.CylinderGeometry(rt,rb,h,n),m,p,x,y,z);
@@ -16,7 +22,7 @@ export function createCafeRoom(T, options={}) {
   function roundShape(w,h,r){const s=new T.Shape(),x=-w/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s;}
   function rounded(w,h,d,r,m,p=root,x=0,y=0,z=0){const g=new T.ExtrudeGeometry(roundShape(w,h,r),{depth:d-.02,bevelEnabled:true,bevelSize:.012,bevelThickness:.01,bevelSegments:1,curveSegments:3,steps:1});g.translate(0,0,-d/2+.01);return mesh(g,m,p,x,y,z);}
   function texture(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;return t;}
-  function paper(w,h,map,p=root,x=0,y=0,z=0,roughness=.9){const o=mesh(new T.PlaneGeometry(w,h),mat('#ffffff',roughness,0,{map,transparent:true}),p,x,y,z);o.castShadow=false;return o;}
+  function paper(w,h,map,p=root,x=0,y=0,z=0,roughness=.9){const o=mesh(new T.PlaneGeometry(w,h),mat('#ffffff',roughness,0,{map,transparent:true}),p,x,y,z);o.material.userData.surface='paper';o.castShadow=false;return o;}
   function flatLabel(w,h,map,x,y,z){const o=paper(w,h,map,root,x,y,z);o.rotation.x=-Math.PI/2;return o;}
   function wrap(ctx,text,maxWidth){const words=String(text).split(/\s+/),lines=[];let line='';for(const word of words){const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>maxWidth){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);return lines;}
 
@@ -61,13 +67,24 @@ export function createCafeRoom(T, options={}) {
     for(let row=0;row<16;row++){c.fillStyle=['#c1a89a','#cbb3a4','#bba092','#d2bbad'][row%4];c.fillRect(0,row*rowHeight,w,rowHeight-1);c.fillStyle='rgba(84,64,58,.36)';for(let col=-1;col<5;col++)c.fillRect(col*w/4+(row%2)*w/8,row*rowHeight,1,rowHeight);}
     c.globalAlpha=.16;c.strokeStyle='#765b50';c.lineWidth=.7;for(let i=0;i<270;i++){const y=surfaceRandom()*h;c.beginPath();c.moveTo(0,y);c.bezierCurveTo(w*.3,y+4,w*.7,y-3,w,y+1);c.stroke();}c.globalAlpha=1;
   });
-  const floor=paper(31,33,floorMap,root,0,-6.5,-5.0);floor.name='cafe-wood-floor';floor.rotation.x=-Math.PI/2;floor.renderOrder=-3000;floor.material.transparent=false;floor.material.roughness=.57;floor.material.roughnessMap=surfaceNoise;
+  const floor=paper(31,33,floorMap,root,0,-6.5,-5.0);floor.name='cafe-wood-floor';floor.rotation.x=-Math.PI/2;floor.renderOrder=-3000;floor.material.transparent=false;floor.material.roughness=.57;floor.material.roughnessMap=surfaceNoise;floor.material.userData.surface='wood';
   const rearWalls=new T.Group();rearWalls.name='rear-wall-segments';root.add(rearWalls);
   function wallSegment(x0,x1,y0,y1){const wall=box(x1-x0,y1-y0,.32,plaster,rearWalls,(x0+x1)/2,(y0+y1)/2,-20.2);wall.renderOrder=-2900;return wall;}
   wallSegment(-15.3,-12.5,-6.5,9);wallSegment(-2.9,8.2,-6.5,9);wallSegment(11.8,15.3,-6.5,9);
   wallSegment(-12.5,-2.9,-6.5,-3.7);wallSegment(-12.5,-2.9,5.9,9);wallSegment(8.2,11.8,3.9,9);
   const left=box(.32,15.5,31,plaster,root,-15.15,1.25,-4.8);left.renderOrder=-2900;
   const right=box(.32,15.5,31,sage,root,15.15,1.25,-4.8);right.renderOrder=-2900;
+  // A closed roof and the wall behind the player keep the camera inside a room.
+  // The façade retains its real window/door openings; this is not an outside sky lid.
+  const ceilingMaterial=mat('#ddd7ce',.94,0,{side:T.DoubleSide});ceilingMaterial.userData.surface='plaster';ceilingMaterial.name='cafe-ceiling-plaster';
+  const ceiling=box(30.7,.26,31.2,ceilingMaterial,root,0,9.13,-4.78);ceiling.name='cafe-solid-ceiling';ceiling.renderOrder=-2860;
+  const backWall=box(30.6,15.5,.32,plaster,root,0,1.25,10.7);backWall.name='cafe-wall-behind-player';backWall.renderOrder=-2900;
+  const corniceMaterial=mat('#c8beb2',.82);corniceMaterial.userData.surface='plaster';
+  const cornices=new T.Group();cornices.name='cafe-ceiling-cornices';cornices.renderOrder=-2850;root.add(cornices);
+  for(const z of [-19.91,10.41])box(30.0,.20,.20,corniceMaterial,cornices,0,8.88,z);
+  for(const x of [-14.88,14.88])box(.20,.20,30.35,corniceMaterial,cornices,x,8.88,-4.75);
+  for(const z of [-15.8,-5.5,5.0])box(29.8,.16,.12,corniceMaterial,cornices,0,8.9,z);
+  const roomBounds={minX:-14.99,maxX:14.99,minY:-6.5,maxY:9,minZ:-20.04,maxZ:10.54};
   for(const [x0,x1,top] of [[-15,-12.5,-3.35],[-12.5,-2.9,-3.84],[-2.9,8.12,-3.35],[11.88,15,-3.35]]){
     box(x1-x0,top+6.4,.08,deepSage,root,(x0+x1)/2,(top-6.4)/2,-19.98).renderOrder=-2890;
     box(x1-x0,.12,.18,walnut,root,(x0+x1)/2,top,-19.87).renderOrder=-2880;
@@ -78,6 +95,7 @@ export function createCafeRoom(T, options={}) {
 
   // A low-opacity pane preserves the real street view without a transmission pass.
   const glassMaterial=mat('#c2d8dc',.085,.12,{transparent:true,opacity:options.canvas?.045:.085,depthWrite:false,side:T.DoubleSide,envMapIntensity:.72});
+  glassMaterial.userData.surface='glass';
   const windowGroup=new T.Group();windowGroup.name='cafe-window';windowGroup.position.set(-7.7,1.1,-20.02);root.add(windowGroup);
   const windowGlass=mesh(new T.PlaneGeometry(9.48,9.48),glassMaterial,windowGroup,0,0,.04);windowGlass.name='cafe-window-glass';windowGlass.castShadow=false;windowGlass.receiveShadow=false;windowGlass.renderOrder=-2800;
   for(const x of [-4.8,0,4.8])box(.17,9.7,.31,walnut,windowGroup,x,0,.13).renderOrder=-2790;
@@ -145,16 +163,17 @@ export function createCafeRoom(T, options={}) {
   for(let i=0;i<4;i++){const x=-.2+i*.88;rounded(.55,.82,.24,.05,[sage,cream,terracotta,lightOak][i],root,x,-3.29,-19.1);}
 
   function chair(x,z,angle=0){const g=new T.Group();g.position.set(x,-6.5,z);g.rotation.y=angle;root.add(g);rounded(1.65,.25,1.6,.18,upholstery,g,0,2.15,0);rounded(1.65,1.65,.2,.2,upholstery,g,0,3.02,-.68);for(const sx of [-.59,.59])for(const sz of [-.55,.55]){const leg=box(.12,2.03,.12,walnut,g,sx,1.03,sz);leg.rotation.z=-sx*.06;}return g;}
-  function table(x,z){const g=new T.Group();g.position.set(x,-6.5,z);root.add(g);cyl(2.0,2.0,.22,lightOak,g,0,4.0,0,32);cyl(.15,.20,3.8,dark,g,0,1.95,0,16);cyl(.9,1.04,.14,dark,g,0,.1,0,24);cyl(.21,.17,.40,terracotta,g,0,4.32,0,14);for(let i=0;i<4;i++){const l=sphere(.18,leafMat,g,Math.sin(i*2)*.2,4.6+i*.10,Math.cos(i*2)*.18);l.scale.set(1,.5,1.5);}return g;}
+  function table(x,z){const g=new T.Group();g.position.set(x,-6.5,z);root.add(g);cyl(2.0,2.0,.22,lightOak,g,0,4.0,0,32);cyl(.15,.20,3.8,dark,g,0,1.95,0,16);cyl(.9,1.04,.14,dark,g,0,.1,0,24);return g;}
   table(-9,-10.8);chair(-11.7,-10.8,Math.PI/2);chair(-6.5,-10.9,-Math.PI/2);
   table(-3,-15.3);chair(-3,-12.6,Math.PI);chair(-5.65,-15.3,Math.PI/2);
   table(9,-11.2);chair(11.6,-11.1,-Math.PI/2);chair(6.35,-11.2,Math.PI/2);
   // A rug separates the seating area from the work counter without blocking the path.
-  const rugMap=texture(512,512,(c,w,h)=>{c.fillStyle='#b56f8d';c.fillRect(0,0,w,h);c.strokeStyle='#f0c9d8';c.lineWidth=18;c.strokeRect(25,25,w-50,h-50);c.lineWidth=3;c.strokeRect(51,51,w-102,h-102);for(let i=0;i<12;i++){c.beginPath();c.moveTo(70,78+i*32);c.lineTo(w-70,78+i*32);c.stroke();}});
-  const rug=flatLabel(10.6,7.8,rugMap,-7,-6.485,-12.6);rug.renderOrder=-2990;
+  const rugMap=texture(512,512,(c,w,h)=>{c.fillStyle='#a98e98';c.fillRect(0,0,w,h);c.strokeStyle='#d1bfc1';c.lineWidth=18;c.strokeRect(25,25,w-50,h-50);c.lineWidth=3;c.strokeRect(51,51,w-102,h-102);for(let i=0;i<12;i++){c.beginPath();c.moveTo(70,78+i*32);c.lineTo(w-70,78+i*32);c.stroke();}});
+  const rug=flatLabel(10.6,7.8,rugMap,-7,-6.485,-12.6);rug.renderOrder=-2990;rug.material.userData.surface='fabric';
 
   function plant(x,z,size=1){const g=new T.Group();g.position.set(x,-6.5,z);g.scale.setScalar(size);root.add(g);cyl(.78,.58,1.2,terracotta,g,0,.6,0,24);cyl(.72,.72,.05,mat('#524331',.95),g,0,1.2,0,20);for(let i=0;i<8;i++){const a=i*2.39996,h=2.3+(i%3)*.45;const stem=cyl(.025,.04,h-1.1,leafMat,g,Math.cos(a)*.13,(h+1.1)/2,Math.sin(a)*.13,8);stem.rotation.z=Math.cos(a)*.12;const leaf=sphere(.58,leafMat,g,Math.cos(a)*.48,h,Math.sin(a)*.48);leaf.scale.set(.54,1.35,.20);leaf.rotation.z=-Math.cos(a)*.8;leaf.rotation.y=-a;}return g;}
   plant(-13,-17,1.3);plant(13,-15.8,1.15);
+  const decor=createCafeDecor(T);root.add(decor.root);
 
   // Pendant pools are economical unshadowed spotlights; only the sun owns a shadow map.
   const poolMap=texture(128,128,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,226,175,.40)');g.addColorStop(.42,'rgba(255,226,175,.16)');g.addColorStop(1,'rgba(255,226,175,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
@@ -272,5 +291,5 @@ export function createCafeRoom(T, options={}) {
   const markerPaper=paper(.79,.39,markerMap,modePlaque,0,.028,0);markerPaper.rotation.x=-Math.PI/2;
 
   const anchors={service:serviceSpot.clone(),knock:new T.Vector3(2.75,.5,1.75),sound:new T.Vector3(-5.25,.3,-.3),help:new T.Vector3(3.65,.08,2.12),entry:new T.Vector3(10,-6.5,-18.2),queue:new T.Vector3(5,-6.5,-3.8),doorThreshold:new T.Vector3(10,-6.5,-20.2),windowCenter:new T.Vector3(-7.7,1.1,-20.02)};
-  return {root,serviceSpot,serviceTray,knockBox,radio,helpCard,menuCard,modePlaque,statusBoard,updateStatus,setMode,setOrder,setSound,anchors,door,windowGlass,lampFixtures,update};
+  return {root,serviceSpot,serviceTray,knockBox,radio,helpCard,menuCard,modePlaque,statusBoard,updateStatus,setMode,setOrder,setSound,anchors,door,windowGlass,lampFixtures,ceiling,backWall,roomBounds,decor,update};
 }
