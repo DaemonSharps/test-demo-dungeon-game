@@ -7,9 +7,10 @@
   <meta name="description" content="Твоя маленькая кофейня. Готовь кофе своими руками, встречай гостей и управляй четырёхминутной сменой.">
   <title>Пауза на кофе — маленькая кофейня</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23733f59'/%3E%3Cpath d='M25 35h43v30a17 17 0 0 1-17 17h-9a17 17 0 0 1-17-17zm43 5h6a12 12 0 0 1 0 24h-6M39 14v10m14-10v10' fill='none' stroke='%23fff0f4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=20261129-shifts">
+  <link rel="stylesheet" href="./style.css?v=20261129-viewport">
 </head>
 <body>
+  <div id="game-screen">
   <main id="scene" tabindex="0" aria-label="Интерактивная кофейня. Нажимай на выключатели и перетаскивай предметы. Подсказки написаны на табличке на стойке. Перетаскивай пустое место, чтобы осмотреться; два пальца или колесо изменяют масштаб."></main>
   <section id="career-overlay" class="career-overlay" aria-label="Меню кофейни" hidden>
     <div id="career-menu" class="career-shell" hidden>
@@ -71,6 +72,7 @@
   <p id="status-text" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
   <div id="loading" aria-live="polite"><span class="cup-mark">☕</span><p>Открываем твою кофейню…</p></div>
   <noscript>Для кофейни нужно включить JavaScript.</noscript>
-  <script type="module">import('./app.js?v=20261129-shifts').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.hidden=false;loading.innerHTML='<span class="cup-mark">☕</span><p>Кофейне нужна небольшая пауза.<br>Обнови страницу, чтобы зайти снова.</p>';});</script>
+  </div>
+  <script type="module">import('./app.js?v=20261129-viewport').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.hidden=false;loading.innerHTML='<span class="cup-mark">☕</span><p>Кофейне нужна небольшая пауза.<br>Обнови страницу, чтобы зайти снова.</p>';});</script>
 </body>
 </html>

@@ -88,6 +88,8 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},doc
       if(changed){
         if(phase!=='shift'){
           closeSettings();overlay.scrollTop=0;
+          // Each bounded panel owns its scroll; returning to it starts at the top.
+          (phase==='results'?results:menu).scrollTop=0;
           get(phase==='results'?'report-title':'career-title')?.focus({preventScroll:true});
         }
         previousPhase=phase;

@@ -10,7 +10,7 @@ import {readQuality,createQualitySettings} from './quality-settings.js?v=2026112
 import {CoffeeAudio} from './audio.js';
 import {CafeState} from './cafe-state.js?v=20261129-shifts';
 import {CafeCareer} from './cafe-shift.js?v=20261129-shifts';
-import {createShiftUI} from './shift-ui.js?v=20261129-shifts';
+import {createShiftUI} from './shift-ui.js?v=20261129-viewport';
 import {DRINKS} from './recipes.js?v=20261129-shifts';
 import {createStreet} from './street.js?v=20261129-room-materials';
 import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';
