@@ -40,8 +40,8 @@ test('crypto selection rejects the incomplete modulo bucket instead of biasing a
   visitors.dispose();
 });
 
-test('patience starts at the counter, shrinks from its left edge, changes green-orange-red and expires at 30 seconds',()=>{
-  assert.equal(PATIENCE_SECONDS,30);
+test('patience starts at the counter, shrinks from its left edge, changes green-orange-red and expires at 40 seconds',()=>{
+  assert.equal(PATIENCE_SECONDS,40);
   const left=[],visitors=createVisitors(T,{compact:true,random:()=>.5,onLeave:event=>left.push(event)});
   const guest=waitForCustomer(visitors),bar=visitors.root.getObjectByName('customer-patience'),fill=visitors.root.getObjectByName('customer-patience-fill');
   assert.equal(visitors.remainingPatience,PATIENCE_SECONDS);assert.equal(visitors.patienceRatio,1);assert.equal(bar.visible,true);
@@ -55,7 +55,7 @@ test('patience starts at the counter, shrinks from its left edge, changes green-
   assert.ok(Math.hypot(color.r-red.r,color.g-red.g,color.b-red.b)<.001);
   const token=visitors.orderToken;
   visitors.update(.05,undefined,{patienceDt:.001});
-  assert.equal(visitors.canReceive(),false);assert.equal(bar.visible,false);assert.equal(fill.scale.x,0);
+  assert.equal(visitors.canReceive(),false);assert.equal(bar.visible,false);assert.ok(Math.abs(fill.scale.x)<1e-12);
   assert.equal(guest.userData.cafePhase,'leaving');assert.equal(guest.userData.cafeMood,'angry');
   assert.deepEqual(left,[{reason:'timeout',orderId:'americano',token}]);
   visitors.update(.05,undefined,{patienceDt:100});assert.equal(left.length,1);

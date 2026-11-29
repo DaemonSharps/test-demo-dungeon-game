@@ -2,7 +2,7 @@
 import { DRINKS } from './recipes.js?v=20261129-shifts';
 import { createCustomerLibrary } from './customer-model.js?v=20261129-characters';
 
-export const PATIENCE_SECONDS = 30;
+export const PATIENCE_SECONDS = 40;
 
 export function createVisitors(T, options = {}) {
   const root = new T.Group();
