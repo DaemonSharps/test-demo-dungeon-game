@@ -50,16 +50,17 @@ test('waiting customers do not stop the street and the actor/texture pool stays 
   let timedOut=0;
   const before=canvasCount,visitors=createVisitors(T,{mobile:false,canvas:false,random:()=>.5,onLeave:event=>{if(event.reason==='timeout')timedOut++;}});
   const initial=actors(visitors),ids=initial.map(x=>x.uuid).sort(),baseline=counts(visitors.root);
-  const walker=initial.find(x=>x.userData.cafeVisitorId===1),start=walker.position.clone();
-  let resets=0;const previous=walker.position.clone();
+  let resets=0,movingPassers=0;const previous=new Map(initial.map(actor=>[actor,actor.position.clone()]));
   step(visitors,180,()=>{
-    if(walker.position.distanceTo(previous)>1){
-      assert.ok(Math.abs(previous.x)>33&&Math.abs(walker.position.x)>33,'recycling only beyond frontage');resets++;
+    for(const actor of initial){
+      const p=previous.get(actor),distance=actor.position.distanceTo(p);
+      if(distance>1){assert.ok(Math.abs(p.x)>33&&Math.abs(actor.position.x)>33,'recycling only beyond frontage');resets++;}
+      if(actor.userData.cafeRole==='passerby'&&distance>.01)movingPassers++;
+      p.copy(actor.position);
     }
-    previous.copy(walker.position);
     assert.ok(visitors.visitorCount<=2);assert.equal(visitors.actorCount,7);
   });
-  assert.ok(walker.position.distanceTo(start)>1);assert.ok(resets>1);
+  assert.ok(movingPassers>100);assert.ok(resets>1);
   assert.ok(timedOut>=2,'unserved customers leave while the street keeps moving');
   assert.ok(visitors.waitingCount<=1);assert.ok(visitors.pedestrianCount>=4);
   assert.deepEqual(actors(visitors).map(x=>x.uuid).sort(),ids);
@@ -67,32 +68,27 @@ test('waiting customers do not stop the street and the actor/texture pool stays 
   visitors.dispose();
 });
 
-test('real static batching preserves every animated limb and the walking pose keeps updating', () => {
+test('real static batching preserves each connected body and its live skeleton', () => {
   const visitors=createVisitors(T,{mobile:false,canvas:false});
-  visitors.update(.05,.05);
-  const first=actors(visitors).find(x=>x.userData.cafeVisitorId===0),limbs=[];
-  first.traverse(mesh=>{if(mesh.userData.cafeLimb)limbs.push(mesh);});
-  assert.equal(limbs.length,12,'two upper arms, forearms, hands, thighs, shins, and shoes');
-  const before=new Map(limbs.map(mesh=>[mesh,{
-    parent:mesh.parent,position:mesh.position.clone(),quaternion:mesh.quaternion.clone(),scale:mesh.scale.clone()
-  }]));
-  let protectedCount=0;
-  visitors.root.traverse(mesh=>{if(mesh.userData.cafeLimb){assert.equal(mesh.userData.noBatch,true);protectedCount++;}});
-  assert.equal(protectedCount,visitors.actorCount*12);
-  const result=batchStaticMeshes(T,visitors.root,new Set());
-  assert.ok(result.savedDraws>0,'static face meshes are still batched');
-  const sceneMeshes=new Set();visitors.root.traverse(mesh=>sceneMeshes.add(mesh));
-  for(const mesh of limbs){
-    assert.equal(mesh.parent,before.get(mesh).parent,'animated mesh keeps its live parent');
-    assert.ok(sceneMeshes.has(mesh),'animated mesh stays attached to the scene');
-  }
-  step(visitors,.4);
-  for(const part of ['arm','leg']){
-    const meshes=limbs.filter(mesh=>mesh.userData.cafeLimb===part);
-    assert.ok(meshes.every(mesh=>{
-      const previous=before.get(mesh);
-      return mesh.position.distanceTo(previous.position)>1e-5||mesh.quaternion.angleTo(previous.quaternion)>1e-5||mesh.scale.distanceTo(previous.scale)>1e-5;
-    }),`all ${part} meshes retain live gait animation after batching`);
+  visitors.update(.05,.05);visitors.root.updateMatrixWorld(true);
+  const first=actors(visitors).find(x=>x.userData.cafeVisitorId===0),bodies=[];
+  first.traverse(object=>{if(object.userData.customerBody)bodies.push(object);});
+  assert.equal(bodies.length,1,'torso, head, arms and legs share one skinned body');
+  const body=bodies[0],geometry=body.geometry,weights=geometry.attributes.skinWeight;
+  assert.equal(body.isSkinnedMesh,true);assert.equal(body.userData.noBatch,true);
+  assert.ok(weights&&geometry.attributes.skinIndex);
+  const bones=body.skeleton.bones,initialBones=bones.map(bone=>({bone,parent:bone.parent,position:bone.position.clone(),quaternion:bone.quaternion.clone()}));
+  assert.ok(bones.length>=15&&bones.length<=24);
+  const before=new T.Vector3();body.getVertexPosition(Math.floor(geometry.attributes.position.count/2),before);
+  batchStaticMeshes(T,visitors.root,new Set());
+  assert.equal(first.getObjectById(body.id),body);
+  assert.equal(body.geometry,geometry);assert.equal(body.geometry.attributes.skinWeight,weights);
+  for(const saved of initialBones)assert.equal(saved.bone.parent,saved.parent,'skeleton hierarchy remains live');
+  step(visitors,.4);visitors.root.updateMatrixWorld(true);
+  for(const prefix of ['upperArm','forearm','thigh','shin']){
+    const selected=initialBones.filter(saved=>saved.bone.name.startsWith(prefix));
+    assert.equal(selected.length,2);
+    assert.ok(selected.every(saved=>saved.bone.position.distanceTo(saved.position)>1e-5||saved.bone.quaternion.angleTo(saved.quaternion)>1e-5),`${prefix} joints keep moving after static batching`);
   }
   visitors.dispose();
 });
@@ -139,4 +135,37 @@ test('repeated orders preserve cup ownership, exit through the door, and recycle
   assert.equal(offered,6);assert.equal(taken,6);assert.equal(done,6);assert.equal(exits,6);
   assert.deepEqual(actors(visitors).map(x=>x.uuid).sort(),initialIds);assert.equal(canvasCount-before,1);
   visitors.dispose();assert.equal(visitors.actorCount,0);assert.equal(visitors.doorOpen,false);
+});
+
+
+test('all four appearances can enter within a shift, and a child keeps the cup in its hand', () => {
+  const visitors=createVisitors(T,{compact:true,canvas:true,random:()=>0}),scene=new T.Scene();scene.add(visitors.root);
+  const initial=actors(visitors).filter(actor=>!actor.userData.cafeAmbient),seen=new Set(),cups=[];
+  assert.equal(new Set(initial.map(actor=>actor.userData.customerProfile)).size,4);
+  const child=initial.find(actor=>actor.userData.customerAgeGroup==='child');
+  assert.ok(child);assert.ok(child.userData.customerHeight<Math.min(...initial.filter(actor=>actor!==child).map(actor=>actor.userData.customerHeight)));
+  let childHeld=false,childTook=false;
+  for(let time=.05;time<=240;time+=.05){
+    visitors.update(.05,time);
+    if(visitors.canReceive()){
+      const guest=initial.find(actor=>actor.userData.cafePhase==='waiting');
+      seen.add(guest.userData.customerProfile);
+      const bar=visitors.root.getObjectByName('customer-patience');
+      assert.equal(bar.parent,guest);assert.ok(bar.position.y>guest.userData.customerHeight);
+      const cup=new T.Group();cup.position.set(5,.12,.3);cup.userData={drinkReady:true,drinkId:visitors.order.id};scene.add(cup);
+      assert.equal(visitors.offer(cup,()=>{if(guest===child)childTook=true;}),true);cups.push({guest,cup});
+    }
+    for(const {guest,cup} of cups){
+      if(guest!==child||!cup.parent||!['toSeat','seated','standing','leaving'].includes(guest.userData.cafePhase))continue;
+      scene.updateMatrixWorld(true);
+      const hand=guest.getObjectByName('handL');assert.ok(hand);
+      const hp=hand.getWorldPosition(new T.Vector3()),cp=cup.getWorldPosition(new T.Vector3());
+      assert.ok(hp.distanceTo(cp)<.45,'held cup follows the scaled skeleton hand');
+      assert.ok(Number.isFinite(cp.x+cp.y+cp.z));childHeld=true;
+    }
+    if(seen.size===4&&childHeld&&childTook)break;
+  }
+  assert.equal(seen.size,4,'women, man and child can all become customers');
+  assert.equal(childHeld,true);assert.equal(childTook,true);
+  visitors.dispose();
 });

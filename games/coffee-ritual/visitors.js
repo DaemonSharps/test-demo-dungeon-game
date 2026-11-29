@@ -1,5 +1,6 @@
 /* Café guests keep their scene nodes between visits and shifts. */
 import { DRINKS } from './recipes.js?v=20261129-shifts';
+import { createCustomerLibrary } from './customer-model.js?v=20261129-characters';
 
 export const PATIENCE_SECONDS = 30;
 
@@ -35,49 +36,21 @@ export function createVisitors(T, options = {}) {
   const orderRequest = guest => `${guest.order.label}, пожалуйста`;
   const geometries = new Set(), materials = new Map();
   const g = geometry => (geometries.add(geometry), geometry);
-  const sphere = g(new T.SphereGeometry(1, economical ? 16 : 20, economical ? 10 : 12));
+  const characters = createCustomerLibrary(T,{canvas:!!options.canvas});
   const cylinder = g(new T.CylinderGeometry(1, 1, 1, 12));
-  const bodyGeometry = g(new T.CapsuleGeometry(1, 1.2, 4, 12));
-  const hairGeometry = g(new T.SphereGeometry(1, economical ? 16 : 20, 10, 0, Math.PI * 2, 0, 1.34));
   const plane = g(new T.PlaneGeometry(1, 1));
-  const box = g(new T.BoxGeometry(1, 1, 1));
-  const collarGeometry = g(new T.TorusGeometry(.35, .09, 6, 20));
-  const glassesGeometry = g(new T.TorusGeometry(.21,.025,5,18));
   const cupRing = g(new T.TorusGeometry(.34, .035, 6, 20));
   const cupHandle = g(new T.TorusGeometry(.22, .055, 6, 14));
-  const mouthGeometry = g(new T.TubeGeometry(new T.CatmullRomCurve3([
-    new T.Vector3(-.16, -.015, 0), new T.Vector3(0, -.065, .025), new T.Vector3(.16, -.015, 0)
-  ]), 8, .022, 5, false));
-  const palette = [
-    { name: 'Мира', skin: '#dcae87', top: '#9e6f55', pants: '#4c5549', hair: '#493329', scarf: '#d9b968' },
-    { name: 'Лев', skin: '#c99972', top: '#697f71', pants: '#4f4e46', hair: '#4b382b', scarf: '#ded5bc' },
-    { name: 'Ася', skin: '#e7bea1', top: '#ba8d73', pants: '#6c675c', hair: '#6c4936', scarf: '#79886a' },
-    { name: 'Даня', skin: '#a87550', top: '#c7b18b', pants: '#5a655c', hair: '#2d2b27', scarf: '#9c7765' },
-    { name: 'Соня', skin: '#bd8c66', top: '#8a9574', pants: '#5d5149', hair: '#382c27', scarf: '#e2c393' },
-    { name: 'Никита', skin: '#e3b69b', top: '#9b8978', pants: '#535f60', hair: '#80634a', scarf: '#b0b9a2' }
-  ];
   function mat(color, roughness = .85) {
     const key = `${color}:${roughness}`;
     if (!materials.has(key)) materials.set(key, new T.MeshStandardMaterial({ color, roughness }));
     return materials.get(key);
   }
-  const eyeMat = mat('#29332e'), shoeMat = mat('#514d43'), creamMat = mat('#e7deca');
-  shoeMat.userData.surface='rubber';
   function mesh(geometry, material, parent, x=0, y=0, z=0, sx=1, sy=1, sz=1) {
     const object = new T.Mesh(geometry, material);
     object.position.set(x,y,z); object.scale.set(sx,sy,sz);
     object.castShadow = true; object.receiveShadow = true;
     parent.add(object); return object;
-  }
-  function limb(parent, material, radius) {
-    return mesh(cylinder, material, parent, 0,0,0, radius,1,radius);
-  }
-  const up = new T.Vector3(0,1,0), delta = new T.Vector3(), mid = new T.Vector3();
-  function segment(object, from, to, thickness) {
-    delta.subVectors(to,from); mid.addVectors(from,to).multiplyScalar(.5);
-    const length = Math.max(.001, delta.length());
-    object.position.copy(mid); object.quaternion.setFromUnitVectors(up,delta.multiplyScalar(1 / length));
-    object.scale.set(thickness, length, thickness);
   }
   function label() {
     const canvas = document.createElement('canvas'); canvas.width=768;canvas.height=224;
@@ -114,57 +87,26 @@ export function createVisitors(T, options = {}) {
     patienceFillMaterial.color.copy(ratio>=.5?patientGreen:patientOrange).lerp(ratio>=.5?patientOrange:patientRed,ratio>=.5?(1-ratio)*2:1-ratio*2);
     guest.group.userData.patienceRemaining=Math.max(0,PATIENCE_SECONDS-guest.waited);
   }
-  function movingPart(object, part) {
-    // Poses update these meshes individually; static batching must preserve their identities.
-    object.userData.noBatch = true;
-    object.userData.cafeLimb = part;
-    return object;
+  function makeArm(side) {
+    return {side,elbow:new T.Vector3(),wrist:new T.Vector3()};
   }
-  function makeArm(parent, skin, cloth, side) {
-    return {side,upper:movingPart(limb(parent,cloth,.34),'arm'),lower:movingPart(limb(parent,cloth,.29),'arm'),hand:movingPart(mesh(sphere,skin,parent,0,0,0,.32,.37,.31),'arm'),
-      shoulder:new T.Vector3(side*1.12,6.95,0), elbow:new T.Vector3(), wrist:new T.Vector3()};
-  }
-  function makeLeg(parent, cloth, side) {
-    return {side,upper:movingPart(limb(parent,cloth,.43),'leg'),lower:movingPart(limb(parent,cloth,.35),'leg'),shoe:movingPart(mesh(sphere,shoeMat,parent,0,0,0,.43,.24,.68),'leg'),
-      hip:new T.Vector3(),knee:new T.Vector3(),ankle:new T.Vector3()};
+  function makeLeg(side) {
+    return {side,hip:new T.Vector3(),knee:new T.Vector3(),ankle:new T.Vector3()};
   }
   function createGuest(index, ambient=false) {
-    const p=palette[index%palette.length];
-    const group=new T.Group();group.name=`guest-${p.name}-${index}`;group.userData.cafeAmbient=ambient;group.userData.cafeVisitorId=index;group.position.copy(entry);root.add(group);
-    const body=new T.Group();group.add(body);
-    const skin=mat(p.skin,.58),cloth=mat(p.top,.93),pants=mat(p.pants,.94),hair=mat(p.hair,.73);
-    cloth.userData.surface=pants.userData.surface='fabric';
-    mat(p.scarf).userData.surface='fabric';
-    mesh(bodyGeometry,cloth,body,0,5.8,0,.98,1.1,.62);
-    mesh(cylinder,skin,body,0,7.5,0,.28,.5,.28);
-    const head=new T.Group();head.position.set(0,8.38,.04);head.scale.setScalar(.77);body.add(head);
-    mesh(sphere,skin,head,0,0,0,.83,.99,.76);
-    mesh(sphere,skin,head,-.81,-.05,0,.16,.25,.17);mesh(sphere,skin,head,.81,-.05,0,.16,.25,.17);
-    mesh(hairGeometry,hair,head,0,.05,-.01,.89,1.01,.83);
-    mesh(sphere,hair,head,-.73,.18,-.20,.24,.49,.47);mesh(sphere,hair,head,.73,.17,-.2,.22,.47,.45);
-    if(index%3===0)mesh(sphere,hair,head,0,.3,-.66,.65,.62,.38);
-    mesh(sphere,eyeMat,head,-.28,.06,.715,.047,.065,.033);mesh(sphere,eyeMat,head,.28,.06,.715,.047,.065,.033);
-    mesh(sphere,skin,head,0,-.09,.79,.135,.17,.15);
-    const mouth=mesh(mouthGeometry,mat('#855b4d'),head,0,-.34,.69);
-    mouth.userData.noBatch=true;mouth.userData.cafeExpression='mouth';
-    const brows=[mesh(box,hair,head,-.28,.245,.728,.19,.026,.025),mesh(box,hair,head,.28,.245,.728,.19,.026,.025)];
-    for(const brow of brows){brow.userData.noBatch=true;brow.userData.cafeExpression='brow';}
-    const collar=mesh(collarGeometry,creamMat,body,0,7.33,0);collar.rotation.x=Math.PI/2;
-    if(index%2===0){
-      const scarf=mesh(box,mat(p.scarf),body,.28,6.82,.68,.35,1.22,.13);scarf.rotation.z=-.10;
-      const wrap=mesh(collarGeometry,mat(p.scarf),body,0,7.35,.03,1.2,1.2,1.2);wrap.rotation.x=Math.PI/2;
-    }
-    if(index%3===1){
-      for(const x of [-.285,.285]){const rim=mesh(glassesGeometry,eyeMat,head,x,.08,.752);rim.scale.set(1,1.1,1);}
-      mesh(box,eyeMat,head,0,.08,.77,.16,.023,.023);
-    }
-    const left=makeArm(body,skin,cloth,-1),right=makeArm(body,skin,cloth,1);
-    const legs=new T.Group();group.add(legs);
-    const legL=makeLeg(legs,pants,-1),legR=makeLeg(legs,pants,1);
-    const bubble=sharedBubble;
-    const actor={group,body,head,left,right,legs,legL,legR,bubble,mouth,brows,name:p.name,index,order:null,phase:ambient?'ambient':'passing',age:0,walk:0,sit:ambient?1:0,waited:0,angry:false,leftReported:false,
-      path:[],armParts:[left,right],legParts:[legL,legR],cup:null,cupStart:new T.Vector3(),onTaken:null,onDone:null,taken:false,ambient,direction:index%2===0?1:-1,seatIndex:-1,visitSerial:-1,passes:0};
-    if(actor.order)group.userData.orderId=actor.order.id;
+    const rig=characters.create(index),profile=rig.profile;
+    const group=new T.Group();group.name=`guest-${profile.name}-${index}`;
+    group.userData.cafeAmbient=ambient;group.userData.cafeVisitorId=index;
+    group.userData.customerProfile=profile.id;group.userData.customerAgeGroup=profile.ageGroup;
+    group.userData.customerHeight=profile.height;
+    group.position.copy(entry);group.add(rig.root);root.add(group);
+    const left=makeArm(-1),right=makeArm(1),legL=makeLeg(-1),legR=makeLeg(1);
+    const armParts=[left,right],legParts=[legL,legR];
+    const pose={bodyY:0,headTilt:0,headYaw:0,angry:false,arms:armParts,legs:legParts};
+    const actor={group,rig,profile,pose,left,right,legL,legR,bubble:sharedBubble,name:profile.name,index,
+      order:null,phase:ambient?'ambient':'passing',age:0,walk:0,sit:ambient?1:0,waited:0,angry:false,leftReported:false,
+      path:[],armParts,legParts,cup:null,cupStart:new T.Vector3(),onTaken:null,onDone:null,taken:false,
+      ambient,direction:index%2===0?1:-1,seatIndex:-1,visitSerial:-1,visits:0,passes:0};
     if(ambient){group.position.set(-6.5,floorY,-10.9);group.rotation.y=-Math.PI/2;actor.cup=makeAmbientCup();root.add(actor.cup);}
     group.userData.cafeRole=ambient?'resident':'passerby';group.userData.cafePhase=actor.phase;
     guests.push(actor);return actor;
@@ -198,11 +140,11 @@ export function createVisitors(T, options = {}) {
   }
   function promote(guest) {
     // The same figure, clothing, skeleton and scene node continue from pavement to counter.
-    guest.order=nextOrder();guest.phase='arriving';guest.age=0;guest.visitSerial=serial++;guest.waited=0;guest.angry=false;guest.leftReported=false;
+    guest.order=nextOrder();guest.phase='arriving';guest.age=0;guest.visitSerial=serial++;guest.visits++;guest.waited=0;guest.angry=false;guest.leftReported=false;
     guest.group.userData.orderId=guest.order.id;guest.group.userData.orderToken=`order-${guest.visitSerial}`;guest.group.userData.cafeRole='customer';
     guest.seatIndex=guests.some(other=>other!==guest&&!other.ambient&&other.seatIndex===0)?1:0;
-    guest.group.add(sharedBubble.object);sharedBubble.object.visible=false;
-    guest.group.add(patienceBar);patienceBar.visible=false;
+    guest.group.add(sharedBubble.object);sharedBubble.object.position.y=guest.profile.height+1.02;sharedBubble.object.visible=false;
+    guest.group.add(patienceBar);patienceBar.position.y=guest.profile.height+.24;patienceBar.visible=false;
     makePath(guest,[[doorX,guest.group.position.z],[doorX,sidewalkNear],[doorX,-21.7],[entry.x,entry.z],[3.3,-15.5],[3.3,-8],[queue.x,queue.z]]);
     active=guest;
   }
@@ -217,14 +159,17 @@ export function createVisitors(T, options = {}) {
     return true;
   }
   function choosePasser() {
-    let candidate=null,distance=Infinity;
+    let candidate=null,score=Infinity;
     for(const guest of guests) {
-      if(guest.ambient||guest.phase!=='passing'||guest.direction<0)continue;
-      // Customers turn in before passing the door; opposite-lane walkers keep walking.
-      const dx=doorX-guest.group.position.x;
+      if(guest.ambient||guest.phase!=='passing')continue;
+      // Either pavement lane can supply a customer. Restrict the turn-in to
+      // people still approaching the door, preserving their continuous path.
+      const dx=(doorX-guest.group.position.x)*guest.direction;
       if(dx<-.2||dx>22)continue;
-      const next=serial===0&&guest.index===0?-1:dx;
-      if(next<distance){candidate=guest;distance=next;}
+      // Prefer a less-frequent visitor among eligible passers, so all four
+      // persistent appearances have a chance to enter during a shift.
+      const next=serial===0&&guest.index===0?-1:guest.visits*streetEdge*2+dx;
+      if(next<score){candidate=guest;score=next;}
     }
     return candidate;
   }
@@ -250,47 +195,51 @@ export function createVisitors(T, options = {}) {
       guest.group.position.x=nx;guest.group.position.z=nz;remaining-=stride;moved+=stride;
       if(distance<=stride+1e-6)guest.path.shift();
     }
-    guest.walk+=moved*2.1;return guest.path.length===0;
+    guest.walk+=moved*2.1/guest.profile.heightScale;return guest.path.length===0;
   }
   const reachWrist=new T.Vector3(),reachElbow=new T.Vector3();
   function arms(guest, elapsed){
     const walking=guest.phase==='passing'||guest.phase==='arriving'||guest.phase==='toSeat'||guest.phase==='leaving';
+    const scale=guest.profile.heightScale,sit=guest.sit,pose=guest.pose;
     const swing=walking?Math.sin(guest.walk)*.46:Math.sin(elapsed*1.3+guest.index)*.025;
+    // Everyone sits on the same chair height; shorter legs may dangle instead
+    // of shrinking the entire seated pose below the cushion.
+    const sitDrop=Math.max(0,4.05-2.55/scale);
+    pose.bodyY=-sitDrop*sit+(walking?Math.abs(Math.sin(guest.walk))*.055:Math.sin(elapsed*1.4+guest.index)*.024);
     for(const arm of guest.armParts){
       arm.elbow.set(arm.side*1.30,4.95,.12+arm.side*swing*.5);
       arm.wrist.set(arm.side*1.18,3.62,.25+arm.side*swing);
     }
     if(guest.phase==='collect'){
       const reach=Math.min(1,guest.age/.8),lift=Math.max(0,Math.min(1,(guest.age-.8)/.9));
-      guest.left.wrist.lerp(reachWrist.set(0,6.70+lift*.45,3.4-lift*2.1),reach);
-      guest.left.elbow.lerp(reachElbow.set(-.96,5.8+lift*.2,1.75-lift*.7),reach);
+      // Counter coordinates are physical café units, not character units.
+      // A child raises the arm to the same cup instead of reaching below it.
+      guest.left.wrist.lerp(reachWrist.set(0,(6.70+lift*.45)/scale-pose.bodyY,(3.4-lift*2.1)/scale),reach);
+      guest.left.elbow.lerp(reachElbow.set(-.96/scale,(5.8+lift*.2)/scale-pose.bodyY,(1.75-lift*.7)/scale),reach);
     }else if(guest.cup){
       const sipping=(guest.phase==='seated'||guest.ambient)?Math.max(0,Math.sin(elapsed*.72+guest.index)*1.35-.35):0;
       guest.left.wrist.set(-.35*(1-sipping),5.9+sipping*1.58,1.24-sipping*.34);
       guest.left.elbow.set(-1.02,4.9+sipping*.68,.70);
+      if(guest.phase==='toSeat'&&guest.age<.7){
+        const t=Math.min(1,guest.age/.7),settle=t*t*(3-2*t);
+        guest.left.wrist.lerp(reachWrist.set(0,7.15/scale-pose.bodyY,1.3/scale),1-settle);
+        guest.left.elbow.lerp(reachElbow.set(-.96/scale,6/scale-pose.bodyY,1.05/scale),1-settle);
+      }
       guest.right.wrist.set(.35,5.2,1.0);guest.right.elbow.set(1.15,4.85,.42);
     }
-    for(const arm of guest.armParts){
-      segment(arm.upper,arm.shoulder,arm.elbow,.34);segment(arm.lower,arm.elbow,arm.wrist,.29);arm.hand.position.copy(arm.wrist);
-    }
-    const sit=guest.sit;
-    guest.body.position.y=-1.5*sit+(walking?Math.abs(Math.sin(guest.walk))*.055:Math.sin(elapsed*1.4+guest.index)*.024);
-    guest.head.rotation.z=walking?0:Math.sin(elapsed*.65+guest.index)*.018;
-    guest.head.rotation.y=guest.phase==='waiting'?Math.sin(elapsed*.35)*.035:0;
-    guest.mouth.rotation.z=guest.angry?Math.PI:0;
-    guest.brows[0].rotation.z=guest.angry?-.36:.06;guest.brows[1].rotation.z=guest.angry?.36:-.06;
+    pose.headTilt=walking?0:Math.sin(elapsed*.65+guest.index)*.018;
+    pose.headYaw=guest.phase==='waiting'?Math.sin(elapsed*.35)*.035:0;
+    pose.angry=guest.angry;
     guest.group.userData.cafeMood=guest.angry?'angry':'calm';
-    // The counter hides the lower body in the normal renderer. Hide it explicitly on the
-    // compatibility path too, so a painter renderer does not draw knees through the bar.
-    guest.legs.visible=!options.canvas||guest.group.position.z<-5.4;
     for(const leg of guest.legParts){
-      const walk=walking?Math.sin(guest.walk+leg.side*Math.PI*.5)*.76:0;
-      leg.hip.set(leg.side*.49,4.05-1.5*sit,0);
-      leg.knee.set(leg.side*.51,2.15+sit*.30,.08+sit*1.35+walk*.45);
-      leg.ankle.set(leg.side*.51,.30, .17+sit*1.35+walk);
-      segment(leg.upper,leg.hip,leg.knee,.41);segment(leg.lower,leg.knee,leg.ankle,.33);
-      leg.shoe.position.copy(leg.ankle);leg.shoe.position.z+=.16;
+      const stride=guest.walk+leg.side*Math.PI*.5;
+      const walk=walking?Math.sin(stride)*.76:0;
+      const lift=walking?Math.max(0,Math.cos(stride))*.26:0;
+      leg.hip.set(leg.side*.49,4.05+pose.bodyY,0);
+      leg.knee.set(leg.side*.51,2.15+(2.45/scale-2.15)*sit+lift*.5,.08+sit*1.35+walk*.45);
+      leg.ankle.set(leg.side*.51,.30+Math.max(0,1-scale)*1.7*sit+lift,.17+sit*1.35+walk);
     }
+    guest.rig.setPose(pose);
   }
   const worldPoint = new T.Vector3(), cupTarget = new T.Vector3();
   const liftedCupOffset=new T.Vector3(.1,.05,.15),carriedCupOffset=new T.Vector3(.1,-.20,.10);
@@ -300,11 +249,11 @@ export function createVisitors(T, options = {}) {
     if(guest.phase==='collect'){
       if(guest.age<.8)return;
       const t=Math.min(1,(guest.age-.8)/.9),smooth=t*t*(3-2*t);
-      worldPoint.copy(guest.left.wrist).add(liftedCupOffset);guest.body.localToWorld(worldPoint);root.worldToLocal(worldPoint);
+      guest.rig.getHandPoint(-1,worldPoint).add(liftedCupOffset);guest.group.localToWorld(worldPoint);root.worldToLocal(worldPoint);
       guest.cup.position.lerpVectors(guest.cupStart,worldPoint,smooth);guest.cup.position.y+=Math.sin(t*Math.PI)*.20;
       if(!guest.taken&&t>.32){guest.taken=true;const cb=guest.onTaken;guest.onTaken=null;if(typeof cb==='function')cb();}
     }else{
-      cupTarget.copy(guest.left.wrist).add(carriedCupOffset);guest.body.localToWorld(cupTarget);root.worldToLocal(cupTarget);
+      guest.rig.getHandPoint(-1,cupTarget).add(carriedCupOffset);guest.group.localToWorld(cupTarget);root.worldToLocal(cupTarget);
       guest.cup.position.copy(cupTarget);
     }
     guest.cup.rotation.set(0,guest.group.rotation.y+.1,0);
@@ -344,8 +293,9 @@ export function createVisitors(T, options = {}) {
         if(guest.phase==='passing'){
           if(pathMove(guest,dt,2.25+(guest.index%3)*.13)){
             guest.passes++;
-            // Reset only beyond the café frontage and window, never at the entrance.
-            startPassing(guest,-guest.direction*streetEdge,guest.direction);
+            // Switch pavement lanes only beyond the café frontage. Both directions
+            // eventually approach the entrance, so no appearance is trapped outside.
+            startPassing(guest,guest.direction*streetEdge,-guest.direction);
           }
         }else if(guest.phase==='arriving'){
           if(pathMove(guest,dt)){
@@ -418,7 +368,7 @@ export function createVisitors(T, options = {}) {
       root.add(sharedBubble.object,patienceBar);
       for(const guest of guests){
         if(guest.ambient)continue;
-        finishCup(guest);guest.taken=false;guest.walk=0;
+        finishCup(guest);guest.taken=false;guest.walk=0;guest.visits=0;
         const i=guest.index;
         startPassing(guest,i===0?-7.6:i%2===0?-30+(i-2)*10:24-(i-1)*11,i%2===0?1:-1);
         arms(guest,0);updateOrderLayer(guest);
@@ -441,6 +391,7 @@ export function createVisitors(T, options = {}) {
       for(const guest of guests){finishCup(guest);guest.group.removeFromParent();}
       guests.length=0;active=null;doorOpen=false;sharedBubble.object.removeFromParent();sharedBubble.dispose();
       patienceBar.removeFromParent();patienceTrackMaterial.dispose();patienceFillMaterial.dispose();
+      characters.dispose();
       for(const geometry of geometries)geometry.dispose();for(const material of materials.values())material.dispose();
       root.removeFromParent();
     }

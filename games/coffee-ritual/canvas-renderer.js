@@ -35,6 +35,9 @@ export class CanvasRenderer {
     this._clear = '#f3f0e8';
     this._lastTime = -Infinity;
     this._geometryCache = new WeakMap();
+    // A shared bind-pose geometry can be worn by several independently posed
+    // people. Their deformed projection buffers therefore belong to each mesh.
+    this._skinCache = new WeakMap();
     this._detailCache = new WeakMap();
     this._generatedGeometries = new Set();
     this._faces = [];
@@ -46,6 +49,9 @@ export class CanvasRenderer {
     this._instance = new THREE.Matrix4();
     this._mvp = new THREE.Matrix4();
     this._normal = new THREE.Matrix3();
+    this._boneMatrix = new THREE.Matrix4();
+    this._skinMatrix = new THREE.Matrix4();
+    this._skinSphere = new THREE.Sphere();
     // Two reusable homogeneous polygons: xyz, w and uv. Large room surfaces can
     // cross the eye/near plane; dropping such a triangle would open the ceiling.
     this._clipInput = new Float64Array(36);
@@ -110,6 +116,7 @@ export class CanvasRenderer {
   dispose() {
     this._faces.length = 0; this._pool.length = 0;
     this._clearGeometryCaches();
+    this._skinCache = new WeakMap();
     if (this._sampleCanvas) { this._sampleCanvas.width = 1; this._sampleCanvas.height = 1; }
     this._sampleCanvas = null; this._sampleContext = null;
     this._bufferActive = false; this._supersamplingRatio = 1;
@@ -158,21 +165,81 @@ export class CanvasRenderer {
   _geometry(geometry) {
     const pos = geometry.attributes.position;
     if (!pos) return null;
+    const normal = geometry.attributes.normal, uv = geometry.attributes.uv, color = geometry.attributes.color;
     let entry = this._geometryCache.get(geometry);
-    if (!entry || entry.version !== pos.version || entry.count !== pos.count) {
-      const normal = geometry.attributes.normal, uv = geometry.attributes.uv;
+    if (!entry || entry.positionAttribute !== pos || entry.version !== pos.version || entry.count !== pos.count ||
+      entry.normalAttribute !== normal || entry.normalVersion !== normal?.version ||
+      entry.uvAttribute !== uv || entry.uvVersion !== uv?.version ||
+      entry.colorAttribute !== color || entry.colorVersion !== color?.version || entry.indexAttribute !== geometry.index) {
       const positions = new Float32Array(pos.count * 3);
       const normals = normal ? new Float32Array(pos.count * 3) : null;
       const uvs = uv ? new Float32Array(pos.count * 2) : null;
+      const colors = color ? new Float32Array(pos.count * 3) : null;
       for (let i = 0; i < pos.count; i++) {
         positions[i*3] = pos.getX(i); positions[i*3+1] = pos.getY(i); positions[i*3+2] = pos.getZ(i);
         if (normal) { normals[i*3] = normal.getX(i); normals[i*3+1] = normal.getY(i); normals[i*3+2] = normal.getZ(i); }
         if (uv) { uvs[i*2] = uv.getX(i); uvs[i*2+1] = uv.getY(i); }
+        if (color) { colors[i*3] = color.getX(i); colors[i*3+1] = color.getY(i); colors[i*3+2] = color.getZ(i); }
       }
-      entry = { positions, normals, uvs, count: pos.count, version: pos.version,
+      entry = { positions, normals, uvs, colors, count: pos.count, version: pos.version,
+        positionAttribute:pos,normalAttribute:normal,normalVersion:normal?.version,
+        uvAttribute:uv,uvVersion:uv?.version,colorAttribute:color,colorVersion:color?.version,indexAttribute:geometry.index,
         projected: new Float64Array(pos.count * 4), clip: new Float64Array(pos.count * 4), index: geometry.index ? geometry.index.array : null };
       this._geometryCache.set(geometry, entry);
     }
+    return entry;
+  }
+
+  _skinnedGeometry(object) {
+    const geometry=object.geometry,source=this._geometry(geometry);
+    const indices=geometry.attributes.skinIndex,weights=geometry.attributes.skinWeight,skeleton=object.skeleton;
+    if(!source||!indices||!weights||!skeleton)return source;
+    let entry=this._skinCache.get(object);
+    if(!entry||entry.count!==source.count||!!entry.normals!==!!source.normals){
+      entry={count:source.count,positions:new Float32Array(source.count*3),
+        normals:source.normals?new Float32Array(source.count*3):null,
+        projected:new Float64Array(source.count*4),clip:new Float64Array(source.count*4),
+        sphere:new this.THREE.Sphere(),matrices:null};
+      this._skinCache.set(object,entry);
+    }
+    entry.index=source.index;entry.uvs=source.uvs;entry.colors=source.colors;
+    // Matrix worlds have already been refreshed by render(). Use precisely the
+    // bind-inverse × bone-world × bone-inverse × bind transform used by Three's
+    // skinning shader, including moved/scaled parents and nonidentity binds.
+    skeleton.update();
+    const length=skeleton.bones.length*16;
+    if(!entry.matrices||entry.matrices.length!==length)entry.matrices=new Float32Array(length);
+    const matrices=entry.matrices;
+    for(let i=0;i<length;i+=16){
+      this._boneMatrix.fromArray(skeleton.boneMatrices,i);
+      this._skinMatrix.multiplyMatrices(object.bindMatrixInverse,this._boneMatrix).multiply(object.bindMatrix).toArray(matrices,i);
+    }
+    const p=source.positions,n=source.normals,out=entry.positions,normals=entry.normals;
+    let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+    for(let i=0,j=0;i<source.count;i++,j+=3){
+      const x=p[j],y=p[j+1],z=p[j+2],nx=n?n[j]:0,ny=n?n[j+1]:0,nz=n?n[j+2]:0;
+      let px=0,py=0,pz=0,dx=0,dy=0,dz=0;
+      for(let k=0;k<4;k++){
+        const weight=weights.getComponent(i,k);if(weight===0)continue;
+        const offset=indices.getComponent(i,k)*16;
+        px+=weight*(matrices[offset]*x+matrices[offset+4]*y+matrices[offset+8]*z+matrices[offset+12]);
+        py+=weight*(matrices[offset+1]*x+matrices[offset+5]*y+matrices[offset+9]*z+matrices[offset+13]);
+        pz+=weight*(matrices[offset+2]*x+matrices[offset+6]*y+matrices[offset+10]*z+matrices[offset+14]);
+        if(n){
+          dx+=weight*(matrices[offset]*nx+matrices[offset+4]*ny+matrices[offset+8]*nz);
+          dy+=weight*(matrices[offset+1]*nx+matrices[offset+5]*ny+matrices[offset+9]*nz);
+          dz+=weight*(matrices[offset+2]*nx+matrices[offset+6]*ny+matrices[offset+10]*nz);
+        }
+      }
+      out[j]=px;out[j+1]=py;out[j+2]=pz;
+      if(n){const inverse=1/(Math.hypot(dx,dy,dz)||1);normals[j]=dx*inverse;normals[j+1]=dy*inverse;normals[j+2]=dz*inverse;}
+      if(px<minX)minX=px;if(py<minY)minY=py;if(pz<minZ)minZ=pz;
+      if(px>maxX)maxX=px;if(py>maxY)maxY=py;if(pz>maxZ)maxZ=pz;
+    }
+    // The AABB's enclosing sphere is conservative for every current pose. A
+    // bind-pose bound could otherwise cull an arm reaching into the frame.
+    entry.sphere.center.set((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2);
+    entry.sphere.radius=Math.hypot(maxX-minX,maxY-minY,maxZ-minZ)/2;
     return entry;
   }
 
@@ -200,7 +267,7 @@ export class CanvasRenderer {
     return face;
   }
 
-  _shade(material, nx, ny, nz, back) {
+  _shade(material, nx, ny, nz, back, cr=1, cg=1, cb=1) {
     if (back) { nx=-nx; ny=-ny; nz=-nz; }
     const il = 1 / (Math.hypot(nx, ny, nz) || 1); nx*=il;ny*=il;nz*=il;
     const light = this._light;
@@ -215,10 +282,19 @@ export class CanvasRenderer {
     }
     const c=material.color || {r:1,g:1,b:1}, e=material.emissive, ei=material.emissiveIntensity || 0;
     const lut=this._colorLookup;
-    const r=lut[Math.min(4096,Math.max(0,Math.round((c.r*brightness+(e?e.r*ei:0))*4096)))];
-    const g=lut[Math.min(4096,Math.max(0,Math.round((c.g*brightness+(e?e.g*ei:0))*4096)))];
-    const b=lut[Math.min(4096,Math.max(0,Math.round((c.b*brightness+(e?e.b*ei:0))*4096)))];
+    const r=lut[Math.min(4096,Math.max(0,Math.round((c.r*cr*brightness+(e?e.r*ei:0))*4096)))];
+    const g=lut[Math.min(4096,Math.max(0,Math.round((c.g*cg*brightness+(e?e.g*ei:0))*4096)))];
+    const b=lut[Math.min(4096,Math.max(0,Math.round((c.b*cb*brightness+(e?e.b*ei:0))*4096)))];
     return (r<<16)|(g<<8)|b;
+  }
+
+  _faceShade(entry,a,b,c,material,nx,ny,nz,back){
+    const colors=material.vertexColors&&entry.colors;
+    if(!colors)return this._shade(material,nx,ny,nz,back);
+    return this._shade(material,nx,ny,nz,back,
+      (colors[a*3]+colors[b*3]+colors[c*3])/3,
+      (colors[a*3+1]+colors[b*3+1]+colors[c*3+1])/3,
+      (colors[a*3+2]+colors[b*3+2]+colors[c*3+2])/3);
   }
 
   _clipPolygon(source,destination,count,positiveW=false) {
@@ -278,7 +354,7 @@ export class CanvasRenderer {
       if(material.side!==this.THREE.DoubleSide&&(material.side===this.THREE.BackSide?!back:back))continue;
       const f=this._face();f.type=0;f.x0=x0;f.y0=y0;f.x1=x1;f.y1=y1;f.x2=x2;f.y2=y2;
       f.z=(z0+z1+z2)/3;f.order=order;f.alpha=material.opacity??1;f.edgeWidth=material.userData?.canvasSeamWidth??.45;
-      f.color=this._shade(material,wx,wy,wz,back);f.image=iw&&ih?image:null;
+      f.color=this._faceShade(entry,a,b,c,material,wx,wy,wz,back);f.image=iw&&ih?image:null;
       if(f.image){
         f.s0=input[4]*iw;f.t0=(flip?1-input[5]:input[5])*ih;
         f.s1=input[j+4]*iw;f.t1=(flip?1-input[j+5]:input[j+5])*ih;
@@ -288,9 +364,16 @@ export class CanvasRenderer {
   }
 
   _collectMesh(object, camera) {
-    if(object.frustumCulled && !this._frustum.intersectsObject(object))return;
-    const geometry=this._detail(object.geometry), entry=this._geometry(geometry);
+    // Skin indices refer to the original vertices, so skinned surfaces must not
+    // be replaced by a reduced primitive before their joints are projected.
+    if(!object.isSkinnedMesh&&object.frustumCulled&&!this._frustum.intersectsObject(object))return;
+    const geometry=object.isSkinnedMesh?object.geometry:this._detail(object.geometry);
+    const entry=object.isSkinnedMesh?this._skinnedGeometry(object):this._geometry(geometry);
     if (!entry) return;
+    if(object.isSkinnedMesh&&object.frustumCulled&&entry.sphere){
+      this._skinSphere.copy(entry.sphere).applyMatrix4(object.matrixWorld);
+      if(!this._frustum.intersectsSphere(this._skinSphere))return;
+    }
     const materialArray=Array.isArray(object.material) ? object.material : null;
     const defaultMaterial=materialArray ? materialArray[0] : object.material;
     if (!defaultMaterial || defaultMaterial.isShadowMaterial) return;
@@ -342,7 +425,7 @@ export class CanvasRenderer {
         const wx=nm[0]*nx+nm[3]*ny+nm[6]*nz,wy=nm[1]*nx+nm[4]*ny+nm[7]*nz,wz=nm[2]*nx+nm[5]*ny+nm[8]*nz;
         const f=this._face();f.type=0;f.x0=x0;f.y0=y0;f.x1=x1;f.y1=y1;f.x2=x2;f.y2=y2;
         f.z=(z0+z1+z2)/3; f.order=order; f.alpha=material.opacity ?? 1;f.edgeWidth=material.userData?.canvasSeamWidth??.45;
-        f.color=this._shade(material,wx,wy,wz,back);f.image=null;
+        f.color=this._faceShade(entry,a,b,c,material,wx,wy,wz,back);f.image=null;
         if(isTexturedPlane&&uv&&material.map&&material.map.image){
           f.image=material.map.image;
           const iw=f.image.width||f.image.videoWidth,ih=f.image.height||f.image.videoHeight;
