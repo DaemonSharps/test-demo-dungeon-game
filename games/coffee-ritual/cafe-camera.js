@@ -14,7 +14,7 @@ export function createCafeCameraController(T,camera,roomBounds=ROOM_BOUNDS) {
     bounds:interior,
     update(orbit,width,height){
       const aspect=Math.max(.05,finite(width,1)/Math.max(1,finite(height,1)));
-      const x=clamp(finite(orbit.x,0),-4,4),y=.75,z=-.7;
+      const x=clamp(finite(orbit.x,0),-4,4),y=clamp(finite(orbit.focusY,.75),.75,1.23),z=-.7;
       const yaw=clamp(finite(orbit.yaw,.1),-.65,.65);
       const pitch=clamp(finite(orbit.pitch,.39),.20,.72);
       const zoom=clamp(finite(orbit.zoom,1),.7,2.5);
@@ -35,4 +35,31 @@ export function createCafeCameraController(T,camera,roomBounds=ROOM_BOUNDS) {
       camera.lookAt(x,y,z);camera.updateMatrixWorld(true);
     }
   };
+}
+// Extend each real opening from the eye into the street. A box is hidden
+// only if every opening rejects it, so cars and guests can cross a pane edge.
+export function createFacadeVisibility(T,wallZ,openings){
+  const eye=new T.Vector3(Infinity,Infinity,Infinity);
+  const views=openings.map(([left,right,bottom,top])=>({
+    corners:[[left,bottom],[right,bottom],[right,top],[left,top]].map(([x,y])=>new T.Vector3(x,y,wallZ)),
+    middle:new T.Vector3((left+right)/2,(bottom+top)/2,wallZ),
+    planes:Array.from({length:4},()=>new T.Plane())
+  }));
+  function setEye(position){
+    if(eye.equals(position))return;
+    eye.copy(position);
+    for(const {corners,middle,planes} of views)for(let i=0;i<4;i++){
+      const plane=planes[i].setFromCoplanarPoints(eye,corners[i],corners[(i+1)%4]);
+      if(plane.distanceToPoint(middle)<0)plane.negate();
+    }
+  }
+  function intersects(center,halfSize){
+    if(center.z+halfSize.z>=wallZ||eye.z<=wallZ+.05||!Number.isFinite(eye.z))return true;
+    return views.some(({planes})=>planes.every(plane=>{
+      const n=plane.normal;
+      const extent=Math.abs(n.x)*halfSize.x+Math.abs(n.y)*halfSize.y+Math.abs(n.z)*halfSize.z;
+      return plane.distanceToPoint(center)+extent>=0;
+    }));
+  }
+  return {setEye,intersects};
 }

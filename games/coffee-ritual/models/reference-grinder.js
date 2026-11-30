@@ -91,8 +91,11 @@ export function createReferenceGrinder(T, h) {
   doseCup.userData.innerRadius = .478;
 
   cylinder(doseCup, .501, .491, .055, satin, 0, .034, 0, 48);
-  const glass = new T.MeshPhysicalMaterial({ color: '#92979b', roughness: .17, metalness: .02,
-    transmission: .08, transparent: true, opacity: .23, depthWrite: false, side: T.DoubleSide });
+  // A thin smoked shell shows the beans and picks up the room reflections.
+  // Three.js volume transmission would redraw all opaque objects for this cup.
+  const glass = new T.MeshStandardMaterial({ color: '#92979b', roughness: .17, metalness: .02,
+    transparent: true, opacity: .23, depthWrite: false, side: T.DoubleSide });
+  Object.assign(glass.userData,{surface:'glass',screenReflection:true});
   const wall = mesh(new T.CylinderGeometry(.552, .517, .76, 48, 1, true), glass, doseCup, 0, .43, 0);
   wall.name = 'grinder-smoked-bowl'; wall.castShadow = false;
   const glassEdge = mat('#afb5b8', .19, .14, { transparent: true, opacity: .48, depthWrite: false });

@@ -29,47 +29,57 @@ function environment({contexts=[{}],constructorErrors=[]}={}) {
   return {T,CanvasRenderer,documentRef,canvases,contextRequests,constructed,get fallbackCount(){return fallbackCount;}};
 }
 
-test('WebGL starts with antialiasing, uses the obtained context, and avoids an unnecessary fallback',()=>{
-  const context={id:'antialiased'},e=environment({contexts:[context]});
+test('HDR WebGL uses a plain context because the scene supplies antialiasing',()=>{
+  const context={getExtension:name=>name==='EXT_color_buffer_float'?{}:null};
+  const e=environment({contexts:[context]});
   const renderer=createGameRenderer(e.T,e.CanvasRenderer,e.documentRef);
-  assert.equal(renderer.isWebGLRenderer,true);assert.equal(e.fallbackCount,0);
-  assert.equal(e.canvases.length,1);assert.equal(e.contextRequests.length,1);
-  assert.equal(e.contextRequests[0].type,'webgl2');assert.equal(e.contextRequests[0].options.antialias,true);
-  assert.equal(e.contextRequests[0].options.alpha,false);
-  assert.equal(renderer.options.antialias,true);assert.equal(renderer.options.context,context);
+  assert.equal(renderer.isWebGLRenderer,true);
+  assert.equal(e.fallbackCount,0);
+  assert.equal(e.canvases.length,1);
+  assert.equal(e.contextRequests[0].type,'webgl2');
+  assert.deepEqual(e.contextRequests[0].options,{antialias:false,alpha:false,powerPreference:'high-performance'});
+  assert.equal(renderer.options.context,context);
   assert.equal(renderer.options.canvas,e.canvases[0]);
 });
 
-test('an unavailable antialiased context retries plain WebGL on a fresh canvas before Canvas',()=>{
-  const context={id:'plain'},e=environment({contexts:[null,context]});
+test('without HDR, direct rendering prefers antialiasing and releases the unused context',()=>{
+  let releases=0;
+  const plain={getExtension:name=>name==='WEBGL_lose_context'?{loseContext(){releases++;}}:null};
+  const smooth={id:'smooth'},e=environment({contexts:[plain,smooth]});
   const renderer=createGameRenderer(e.T,e.CanvasRenderer,e.documentRef);
-  assert.equal(renderer.isWebGLRenderer,true);assert.equal(e.fallbackCount,0);
-  assert.equal(e.canvases.length,2);assert.notEqual(e.canvases[0],e.canvases[1]);
-  assert.deepEqual(e.contextRequests.map(r=>r.options.antialias),[true,false]);
-  assert.equal(renderer.options.antialias,false);assert.equal(renderer.options.context,context);
-  assert.equal(renderer.options.canvas,e.canvases[1]);
+  assert.equal(renderer.isWebGLRenderer,true);
+  assert.deepEqual(e.contextRequests.map(request=>request.options.antialias),[false,true]);
+  assert.notEqual(e.canvases[0],e.canvases[1]);
+  assert.equal(renderer.options.context,smooth);
+  assert.equal(renderer.options.antialias,true);
+  assert.equal(releases,1);
 });
 
-test('context acquisition and WebGL constructor exceptions do not prevent the next viable renderer',()=>{
+test('context and renderer failures do not prevent the other viable WebGL configuration',()=>{
   for(const settings of [
-    {contexts:[new Error('context rejected'),{id:'plain'}]},
-    {contexts:[{id:'aa'},{id:'plain'}],constructorErrors:[new Error('renderer init failed')]}
+    {contexts:[new Error('plain rejected'),{id:'smooth'}],index:1},
+    {contexts:[{id:'plain'},new Error('smooth rejected')],index:0},
+    {contexts:[{id:'plain'},{id:'smooth'}],constructorErrors:[new Error('renderer init failed')],index:0},
+    {contexts:[{getExtension:()=>({})},{id:'smooth'}],constructorErrors:[new Error('HDR renderer failed')],index:1}
   ]){
     const e=environment(settings),renderer=createGameRenderer(e.T,e.CanvasRenderer,e.documentRef);
-    assert.equal(renderer.isWebGLRenderer,true);assert.equal(renderer.domElement,e.canvases[1]);
-    assert.equal(renderer.options.antialias,false);assert.equal(e.fallbackCount,0);
+    assert.equal(renderer.isWebGLRenderer,true);
+    assert.equal(renderer.domElement,e.canvases[settings.index]);
+    assert.equal(renderer.options.antialias,settings.index===1);
+    assert.equal(e.fallbackCount,0);
   }
 });
 
-test('Canvas is used once after both WebGL attempts fail, including constructor failures',()=>{
+test('Canvas is used once only after neither WebGL configuration works',()=>{
   for(const settings of [
     {contexts:[null,null]},
-    {contexts:[new Error('first rejected'),new Error('second rejected')]},
-    {contexts:[{id:'aa'},{id:'plain'}],constructorErrors:[new Error('aa failed'),new Error('plain failed')]}
+    {contexts:[new Error('plain rejected'),new Error('smooth rejected')]},
+    {contexts:[{id:'plain'},{id:'smooth'}],constructorErrors:[new Error('failed'),new Error('failed')]}
   ]){
     const e=environment(settings),renderer=createGameRenderer(e.T,e.CanvasRenderer,e.documentRef);
-    assert.equal(renderer.isCanvasRenderer,true);assert.equal(e.fallbackCount,1);
-    assert.equal(e.canvases.length,2);assert.equal(e.contextRequests.length,2);
-    assert.deepEqual(e.contextRequests.map(r=>r.options.antialias),[true,false]);
+    assert.equal(renderer.isCanvasRenderer,true);
+    assert.equal(e.fallbackCount,1);
+    assert.equal(e.canvases.length,2);
+    assert.deepEqual(e.contextRequests.map(request=>request.options.antialias),[false,true]);
   }
 });

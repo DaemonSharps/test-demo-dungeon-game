@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import {readQuality,createQualitySettings} from '../games/coffee-ritual/quality-settings.js';
 
 test('quality starts at Medium and only restores a supported explicit choice',()=>{
-  for(const value of [null,'','automatic','ultra'])assert.equal(readQuality({getItem:()=>value}),'medium');
-  for(const value of ['low','medium','high'])assert.equal(readQuality({getItem:()=>value}),value);
+  for(const value of [null,'','automatic','unsupported'])assert.equal(readQuality({getItem:()=>value}),'medium');
+  for(const value of ['low','medium','high','ultra'])assert.equal(readQuality({getItem:()=>value}),value);
   assert.equal(readQuality({getItem(){throw new Error('Storage is blocked');}}),'medium');
 });
 
@@ -19,12 +19,27 @@ function element(properties={}){
   };
 }
 function fixture(storage){
-  const toggle=element(),panel=element({hidden:true}),value=element(),inputs=['low','medium','high'].map(value=>element({value}));
-  const root=element({hidden:true,querySelector(selector){return {'#quality-toggle':toggle,'#quality-panel':panel,'#quality-value':value}[selector];},querySelectorAll(){return inputs;},contains(target){return [root,toggle,panel,value,...inputs].includes(target);}});
-  const documentRef=element({getElementById(){return root;}}),changes=[];
-  const controller=createQualitySettings({level:'medium',documentRef,storage,onChange:level=>changes.push(level)});
-  return {toggle,panel,value,inputs,root,documentRef,changes,controller};
+  const toggle=element(),panel=element({hidden:true}),value=element(),fps=element(),inputs=['low','medium','high','ultra'].map(value=>element({value}));
+  const root=element({hidden:true,querySelector(selector){return {'#quality-toggle':toggle,'#quality-panel':panel,'#quality-value':value,'#show-fps':fps}[selector];},querySelectorAll(){return inputs;},contains(target){return [root,toggle,panel,value,fps,...inputs].includes(target);}});
+  const documentRef=element({getElementById(){return root;}}),changes=[],fpsChanges=[];
+  const controller=createQualitySettings({level:'medium',documentRef,storage,onChange:level=>changes.push(level),onFpsChange:enabled=>fpsChanges.push(enabled)});
+  return {toggle,panel,value,fps,inputs,root,documentRef,changes,fpsChanges,controller};
 }
+
+test('the FPS overlay defaults to hidden and restores its independent saved choice',()=>{
+  const stored=new Map(),storage={getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)};
+  const first=fixture(storage);
+  assert.deepEqual(first.fpsChanges,[false]);
+  first.fps.checked=true;first.fps.emit('change');
+  assert.deepEqual(first.fpsChanges,[false,true]);
+  assert.deepEqual(first.changes,[]);
+  first.controller.dispose();
+  const second=fixture(storage);
+  assert.equal(second.fps.checked,true);
+  assert.deepEqual(second.fpsChanges,[true]);
+  second.fps.checked=false;second.fps.emit('change');
+  assert.deepEqual(fixture(storage).fpsChanges,[false]);
+});
 
 test('manual changes apply and persist immediately without consuming scene gestures',()=>{
   const writes=[],ui=fixture({setItem:(...args)=>writes.push(args)});

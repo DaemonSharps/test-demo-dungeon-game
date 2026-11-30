@@ -1,110 +1,111 @@
 import * as T from './assets/three.module.min.js';
-import {createModels} from './models.js?v=20261129-room-materials';
-import {createCafeRoom} from './cafe-room.js?v=20261129-shifts';
-import {createCafeCameraController} from './cafe-camera.js?v=20261129-room-materials';
-import {createVisitors} from './visitors.js?v=20261129-patience40';
-import {CanvasRenderer} from './canvas-renderer.js?v=20261129-characters';
-import {createGameRenderer} from './renderer-setup.js';
-import {createSceneAntialiasing} from './antialiasing.js?v=20261128-manual-aa';
-import {readQuality,createQualitySettings} from './quality-settings.js?v=20261129-room-materials';
+import {CanvasRenderer} from './canvas-renderer.js?v=20261130-ultra';
+import {createGameRenderer} from './renderer-setup.js?v=20261130-perf';
+import {createSceneAntialiasing} from './antialiasing.js?v=20261130-warmup';
+import {readQuality} from './quality-settings.js?v=20261130-session';
 import {CoffeeAudio} from './audio.js';
 import {CafeState} from './cafe-state.js?v=20261129-shifts';
-import {CafeCareer} from './cafe-shift.js?v=20261129-shop';
-import {createShiftUI} from './shift-ui.js?v=20261129-patience40';
-import {createShopExperience} from './shop-experience.js?v=20261129-shop';
 import {DRINKS} from './recipes.js?v=20261129-shifts';
-import {createStreet} from './street.js?v=20261129-room-materials';
-import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';
-import {createCafeLighting} from './lighting.js?v=20261129-room-materials';
-import {createCafeSurfaceMaterials} from './surface-materials.js?v=20261129-room-materials';
-import {qualityProfile,createRenderBudget,batchStaticMeshes} from './render-quality.js?v=20261128-manual-aa';
+import {createCafeSurfaceMaterials} from './surface-materials.js?v=20261130-warmup';
+import {qualityProfile,createRenderBudget,batchStaticMeshes,sortOpaqueInteriorFirst} from './render-quality.js?v=20261130-warmup';
+
 
 const host=document.getElementById('scene'),statusText=document.getElementById('status-text');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const career=new CafeCareer();
+let career,onCareerChange=()=>{},onFpsChange=()=>{};
+export function connectMenu({career:currentCareer,onCareerChange:render=()=>{},onFpsChange:fps=()=>{}}){
+  career=currentCareer;onCareerChange=render;onFpsChange=fps;
+}
+export function setSettingsOpen(open){shop?.setSettingsOpen(open);}
 const game=new CafeState({consume:(resource,amount)=>career.consume(resource,amount)}),audio=new CoffeeAudio();
 const renderer=createGameRenderer(T,CanvasRenderer);
-let profile=qualityProfile({quality:readQuality(),pixelRatio:devicePixelRatio,canvas:!!renderer.isCanvasRenderer});
+renderer.setOpaqueSort?.(sortOpaqueInteriorFirst);
+const canvas=!!renderer.isCanvasRenderer;
+renderer.shadowMap.enabled=!canvas;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const hdr=!canvas&&(renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float'));
+let profile=qualityProfile({quality:readQuality(),pixelRatio:devicePixelRatio,canvas});
 const renderBudget=createRenderBudget(renderer,profile);
-// The store is built on its first visit and shares the existing renderer. A
-// location change never creates another WebGL context or resets the career.
-let shop=null;
-host.appendChild(renderer.domElement);
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,180);
-const models=createModels(T);models.root.position.x=-2;scene.add(models.root);
-// The simulation has one fixed pool, independent of graphics quality or device.
-// Changing quality must never restart a guest, replace a cup, or cancel a gesture.
-const worldProfile={compact:true,canvas:profile.canvas};
-const street=createStreet(T,worldProfile);scene.add(street.root);
-const cafe=createCafeRoom(T,{canvas:profile.canvas});scene.add(cafe.root);
-const cameraController=createCafeCameraController(T,camera,cafe.roomBounds);
-const boardHome={position:cafe.statusBoard.position.clone(),quaternion:cafe.statusBoard.quaternion.clone()};
-cafe.statusBoard.userData.action='board';let boardInspect=false;
-const visitors=createVisitors(T,{...worldProfile,open:false,onLeave:visitorLeft});visitors.root.renderOrder=-1500;scene.add(visitors.root);
-const lighting=createCafeLighting(T,renderer,scene,profile);
 const antialiasing=createSceneAntialiasing(T,renderer,profile);
-const atmosphere=createCafeAtmosphere(T,{...worldProfile,reduced});scene.add(atmosphere.root);
-const surfaces=createCafeSurfaceMaterials(T,{quality:profile.quality,canvas:profile.canvas});
-surfaces.apply(scene);
-let savedDraws=0;
-// Keep original tool geometry on phones too. Resolution and AA are user choices.
-if(!profile.canvas){
-  const preserve=new Set(Object.values(models).filter(o=>o?.isObject3D));
-  preserve.add(models.powerSwitch.userData.rocker);preserve.add(models.steamKnob.userData.dial);
-  for(const root of [models.root,cafe.root,visitors.root])savedDraws+=batchStaticMeshes(T,root,preserve).savedDraws;
-}
-host.setAttribute('data-renderer',profile.canvas?'canvas':'webgl2');
-host.setAttribute('data-quality',profile.quality);
-host.setAttribute('data-antialias',String(!!renderer.getContextAttributes?.()?.antialias));
-host.setAttribute('data-antialias-mode',antialiasing.mode);
-host.setAttribute('data-shadow-size',profile.canvas?'0':String(profile.shadowSize));
-host.setAttribute('data-batched-draws',String(savedDraws));
-scene.updateMatrixWorld(true);
+const loadingManager=new T.LoadingManager();
+let texturesReady=Promise.resolve(),finishTextures;
+loadingManager.onStart=()=>{texturesReady=new Promise(resolve=>{finishTextures=resolve;});};
+loadingManager.onLoad=()=>finishTextures();
+const surfaces=createCafeSurfaceMaterials(T,{quality:profile.quality,canvas,loadingManager});
+
+let shop=null,scene=null,camera,models,cafe,cameraController,facadeView,boardHome,visitors,street,lighting,atmosphere,savedDraws;
+let homes,mount,mountTarget,freshCupSpot,steamDock,steamTip,activeCup,liquid,cupFoam,cupTemplate,cremaMap,movable;
+let grainPositions,grainGeometry,grains,streams,steamPositions,steamGeometry,steam;
+let frotherPositions,frotherGeometry,frotherSteam,milkStream,waterStream,targetRing;
+let boardInspect=false,milkPouring=false,waterPouring=false,menuPage=0,lastRejection='';
 const v=()=>new T.Vector3(),world=o=>o.getWorldPosition(v());
 function setWorld(o,p){o.position.copy(o.parent?o.parent.worldToLocal(p.clone()):p);}
-const homes={dose:world(models.doseCup),filter:world(models.portafilter),tamper:world(models.tamper),cup:world(models.cup),pitcher:world(models.milkPitcher),water:world(models.waterKettle)};
-const mount=models.groupTarget.clone().add(models.root.position),freshCupSpot=new T.Vector3(2.60,.04,.15);
-const steamDock=models.steamDock.clone().add(models.root.position),steamTip=models.steamTip.clone().add(models.root.position);
-let activeCup=models.cup,liquid=models.liquid,cupFoam=models.cupFoam,milkPouring=false,waterPouring=false,menuPage=0,lastRejection='';
-const cupTemplate=models.cup.clone(true);cupTemplate.userData={};
-const cremaMap=liquid.material.map;liquid.material=liquid.material.clone();
-models.portafilter.userData.action='filter';models.tamper.userData.action='tamper';models.doseCup.userData.action='dose';activeCup.userData.action='cup';
-const movable={dose:models.doseCup,filter:models.portafilter,tamper:models.tamper,pitcher:models.milkPitcher,water:models.waterKettle};
-const mountTarget=new T.Mesh(new T.CylinderGeometry(.47,.47,.19,20),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));mountTarget.position.copy(mount);mountTarget.userData.action='group';scene.add(mountTarget);
-// Small transparent hit volumes enlarge physical switches without adding screen controls.
-for(const [object,radius] of [[models.powerSwitch,.22],[models.grindLever,.24],[models.steamKnob,.23]]){const hit=new T.Mesh(new T.SphereGeometry(radius,8,6),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));object.add(hit);}
+
+function prepareCafe(createCafeLocation){
+  if(scene)return;
+  ({scene,camera,models,cafe,cameraController,facadeView,boardHome,visitors,street,lighting,atmosphere,savedDraws,
+    homes,mount,mountTarget,freshCupSpot,steamDock,steamTip,activeCup,liquid,cupFoam,cupTemplate,cremaMap,movable,
+    grainPositions,grainGeometry,grains,streams,steamPositions,steamGeometry,steam,
+    frotherPositions,frotherGeometry,frotherSteam,milkStream,waterStream}=createCafeLocation(T,{
+      renderer,profile,onLeave:visitorLeft,reduced,loadingManager
+    }));
+  targetRing=new T.Mesh(new T.TorusGeometry(.48,.022,8,40),new T.MeshBasicMaterial({color:0xf4d68b,transparent:true,opacity:.72,depthTest:false}));
+  targetRing.rotation.x=-Math.PI/2;targetRing.visible=false;targetRing.renderOrder=200;scene.add(targetRing);
+  cameraUpdate();
+}
 
 let width=1,height=1,elapsed=0,previousTime=performance.now(),hintUntil=0,helpPage=0,drag=null,hover=null,ready=true;
 const initialNarrow=host.clientWidth<750;
 const orbit={yaw:.10,pitch:.39,zoom:initialNarrow?1.5:1,x:initialNarrow?-.8:0,targetYaw:.10,targetPitch:.39,targetZoom:initialNarrow?1.5:1,targetX:initialNarrow?-.8:0};
-function resize(){const rect=host.getBoundingClientRect();width=Math.max(1,rect.width);height=Math.max(1,rect.height);renderBudget.resize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();shop?.resize(width,height);}
+function resize(){
+  const rect=host.getBoundingClientRect();width=Math.max(1,rect.width);height=Math.max(1,rect.height);
+  if(career?.active||shop?.active)renderBudget.resize(width,height);
+  if(camera){camera.aspect=width/height;camera.updateProjectionMatrix();}
+  shop?.resize(width,height);
+}
 new ResizeObserver(resize).observe(host);resize();
-function applyQuality(level){
-  profile=qualityProfile({quality:level,pixelRatio:devicePixelRatio,canvas:!!renderer.isCanvasRenderer});
-  antialiasing.setQuality(profile.quality);renderBudget.setProfile(profile);lighting.setQuality(profile);
+
+export function applyQuality(level,location=shop?.active?'shop':'cafe'){
+  profile=qualityProfile({quality:level,pixelRatio:devicePixelRatio,canvas});
+  antialiasing.setQuality(profile.quality);renderBudget.setProfile(profile);
+  const inShop=location==='shop';
+  const worldScene=inShop?shop.scene:scene;
   surfaces.setQuality(profile.quality);
-  const anisotropy=Math.min(renderer.capabilities?.getMaxAnisotropy?.()??1,profile.quality==='high'?8:profile.quality==='medium'?4:1);
+  if(inShop){
+    shop.setQuality(profile.quality,renderer,hdr);
+    renderer.toneMappingExposure=1.05;
+  }else{
+    street.setQuality(profile.quality);cafe.setQuality(profile.quality);visitors.setQuality(profile.quality);
+    lighting.setQuality(profile);
+  }
+  surfaces.apply(worldScene);
+  const anisotropy=Math.min(renderer.capabilities?.getMaxAnisotropy?.()??1,(profile.quality==='ultra'||profile.quality==='high')?8:profile.quality==='medium'?4:1);
   const textures=new Set();
-  for(const location of shop?[scene,shop.scene]:[scene])location.traverse(object=>{
+  worldScene.traverse(object=>{
     for(const material of Array.isArray(object.material)?object.material:[object.material]){
-      for(const map of [material?.map,material?.roughnessMap,material?.normalMap]){
-        if(map&&!textures.has(map)){textures.add(map);if(map.anisotropy!==anisotropy){map.anisotropy=anisotropy;map.needsUpdate=true;}}
+      for(const map of [material?.map,material?.roughnessMap,material?.normalMap,material?.bumpMap]){
+        if(map?.image&&!textures.has(map)){textures.add(map);if(map.anisotropy!==anisotropy){map.anisotropy=anisotropy;map.needsUpdate=true;}}
       }
     }
   });
+  host.setAttribute('data-renderer',canvas?'canvas':'webgl2');
   host.setAttribute('data-quality',profile.quality);
+  host.setAttribute('data-antialias',String(!!renderer.getContextAttributes?.()?.antialias));
   host.setAttribute('data-antialias-mode',antialiasing.mode);
+  host.setAttribute('data-reflections',antialiasing.reflections?'screen-space':canvas?'canvas':'environment');
   host.setAttribute('data-aa-samples',String(antialiasing.samples));
-  host.setAttribute('data-shadow-size',profile.canvas?'0':String(profile.shadowSize));
+  host.setAttribute('data-shadow-size',canvas?'0':String(inShop?(profile.quality==='ultra'?1024:0):profile.shadowSize));
+  host.setAttribute('data-batched-draws',String(inShop?shop.savedDraws??0:savedDraws));
   host.setAttribute('data-surface-resolution',String(surfaces.stats.resolution));
   host.setAttribute('data-render-pixels',`${renderer.domElement.width}x${renderer.domElement.height}`);
   host.setAttribute('data-pixel-ratio',renderBudget.pixelRatio.toFixed(2));
+  const description=document.getElementById('ultra-description');
+  if(canvas&&description)description.textContent='Детальные поверхности · отражения требуют WebGL';
 }
-applyQuality(profile.quality);
-createQualitySettings({level:profile.quality,onChange:applyQuality});
 function cameraUpdate(){orbit.yaw=T.MathUtils.lerp(orbit.yaw,orbit.targetYaw,.10);orbit.pitch=T.MathUtils.lerp(orbit.pitch,orbit.targetPitch,.10);orbit.zoom=T.MathUtils.lerp(orbit.zoom,orbit.targetZoom,.12);orbit.x=T.MathUtils.lerp(orbit.x,orbit.targetX,.10);cameraController.update(orbit,width,height);}
-cameraUpdate();
-function cameraHome(){orbit.targetYaw=.10;orbit.targetPitch=.39;orbit.targetZoom=width<750?1.5:1;orbit.targetX=width<750?-.8:0;}
+function cameraHome(){const wideUltra=profile.quality==='ultra'&&width/height>1.55;
+  orbit.focusY=wideUltra?1.16:.75;
+  orbit.targetYaw=wideUltra?.035:.10;orbit.targetPitch=wideUltra?.34:.39;orbit.targetZoom=width<750?1.5:wideUltra?1.22:1;orbit.targetX=width<750?-.8:0;}
 const raycaster=new T.Raycaster(),pointer=new T.Vector2(),dragPlane=new T.Plane(),cameraDirection=v();
 function ray(x,y){pointer.set(x/width*2-1,-y/height*2+1);raycaster.setFromCamera(pointer,camera);return raycaster.ray;}
 function screen(p){const a=p.clone().project(camera);return {x:(a.x*.5+.5)*width,y:(-.5*a.y+.5)*height,z:a.z};}
@@ -340,29 +341,20 @@ renderer.domElement.addEventListener('pointermove',e=>{
 });
 function release(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!pointers.size){endGrab(e.type==='pointercancel');pinchDistance=0;}}
 renderer.domElement.addEventListener('pointerup',release);renderer.domElement.addEventListener('pointercancel',release);
-renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();if(career.active)orbit.targetZoom=T.MathUtils.clamp(orbit.targetZoom-e.deltaY*.001,.7,2.5);},{passive:false});
+renderer.domElement.addEventListener('wheel',e=>{if(!career.active)return;e.preventDefault();orbit.targetZoom=T.MathUtils.clamp(orbit.targetZoom-e.deltaY*.001,.7,2.5);},{passive:false});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function pauseMachinery(){endGrab(true);game.grinding=false;selectMachineMode('heat',false);audio.stopAll();}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseMachinery();career.save();}previousTime=performance.now();renderBudget.reset();});
-window.addEventListener?.('pagehide',()=>{pauseMachinery();career.save();});
 host.addEventListener('keydown',e=>{if(!career.active)return;if(e.key==='Escape'){pauseMachinery();boardInspect=false;}else if(e.key.toLowerCase()==='h')clickAction('help');else if(e.key.toLowerCase()==='m')clickAction('menu');else if(e.key==='Home')cameraHome();else if(e.key==='+'||e.key==='=')orbit.targetZoom=Math.min(2.5,orbit.targetZoom+.1);else if(e.key==='-')orbit.targetZoom=Math.max(.7,orbit.targetZoom-.1);});
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;audio.stopAll();const l=document.getElementById('loading');l.hidden=false;l.classList.remove('leaving');l.innerHTML='<span class="cup-mark">☕</span><p>Обнови страницу, чтобы вернуться в кофейню.</p>';});
+renderer.domElement.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();ready=false;
+  suspendScene();
+  const loading=document.getElementById('loading');
+  loading.querySelector('p').textContent='Обновите страницу, чтобы вернуться в игру.';
+  loading.hidden=false;
+});
 
-// Coffee grains, two espresso streams, and steam belong to the scene too.
-const grainPositions=new Float32Array(120*3),grainGeometry=new T.BufferGeometry();grainGeometry.setAttribute('position',new T.BufferAttribute(grainPositions,3));
-const grains=new T.Points(grainGeometry,new T.PointsMaterial({color:0x5b371f,size:.026}));grains.frustumCulled=false;grains.visible=false;scene.add(grains);
-const streams=new T.Group();scene.add(streams);streams.visible=false;
-for(const dx of [-.16,.16]){const m=new T.Mesh(new T.CylinderGeometry(.016,.022,1,8),new T.MeshStandardMaterial({color:0x794923,roughness:.27}));m.position.x=mount.x+dx;m.position.z=mount.z+.015;streams.add(m);}
-const steamCanvas=document.createElement('canvas');steamCanvas.width=64;steamCanvas.height=64;const st=steamCanvas.getContext('2d'),sg=st.createRadialGradient(32,32,0,32,32,32);sg.addColorStop(0,'rgba(255,248,226,.5)');sg.addColorStop(1,'rgba(255,248,226,0)');st.fillStyle=sg;st.fillRect(0,0,64,64);
-const steamPositions=new Float32Array(22*3),steamGeometry=new T.BufferGeometry();steamGeometry.setAttribute('position',new T.BufferAttribute(steamPositions,3));
-const steam=new T.Points(steamGeometry,new T.PointsMaterial({map:new T.CanvasTexture(steamCanvas),size:.23,transparent:true,opacity:.25,depthWrite:false}));steam.frustumCulled=false;steam.visible=false;scene.add(steam);
-const frotherPositions=new Float32Array(28*3),frotherGeometry=new T.BufferGeometry();frotherGeometry.setAttribute('position',new T.BufferAttribute(frotherPositions,3));
-const frotherSteam=new T.Points(frotherGeometry,new T.PointsMaterial({map:new T.CanvasTexture(steamCanvas),size:.31,transparent:true,opacity:.63,depthWrite:false}));frotherSteam.frustumCulled=false;frotherSteam.visible=false;scene.add(frotherSteam);
-const milkStream=new T.Mesh(new T.CylinderGeometry(.024,.018,1,10),new T.MeshStandardMaterial({color:0xfff7ed,roughness:.5}));milkStream.visible=false;scene.add(milkStream);
-const waterStream=new T.Mesh(new T.CylinderGeometry(.019,.014,1,10),new T.MeshStandardMaterial({color:0xb9dde8,roughness:.16,transparent:true,opacity:.78}));waterStream.visible=false;scene.add(waterStream);
 const milkStreamUp=new T.Vector3(0,1,0);
 const coffeeColor=new T.Color('#d0a36a'),milkyColor=new T.Color('#ecd3bb'),americanoColor=new T.Color('#8f5c3b');
-const targetRing=new T.Mesh(new T.TorusGeometry(.48,.022,8,40),new T.MeshBasicMaterial({color:0xf4d68b,transparent:true,opacity:.72,depthTest:false}));targetRing.rotation.x=-Math.PI/2;targetRing.visible=false;targetRing.renderOrder=200;scene.add(targetRing);
 const tweens=[];
 function tween(duration,update,done){tweens.push({start:elapsed,duration,update,done});}
 function positionDoseBowl(){
@@ -383,13 +375,14 @@ function finishMilkPour(){milkPouring=false;setWorld(models.milkPitcher,homes.pi
 function positionWaterKettle(){if(!activeCup)return;const p=world(activeCup);setWorld(models.waterKettle,new T.Vector3(p.x,p.y+.88,p.z-.90));models.waterKettle.rotation.set(.95,0,0);}
 function finishWaterPour(){waterPouring=false;setWorld(models.waterKettle,homes.water);models.waterKettle.rotation.set(0,0,0);say(game.canServe?'Американо готов':'Долей воду к эспрессо',game.canServe?'Перенеси чашку на поднос выдачи':'Поднеси чайник к чашке ещё раз',3);}
 function newCup(){const next=cupTemplate.clone(true);next.userData={action:'cup'};models.root.add(next);setWorld(next,freshCupSpot.clone().add(new T.Vector3(0,.12,0)));const nextLiquid=next.getObjectByName('espresso-surface');nextLiquid.material=nextLiquid.material.clone();nextLiquid.visible=false;nextLiquid.position.y=.16;activeCup=next;liquid=nextLiquid;cupFoam=next.getObjectByName('milk-foam');cupFoam.visible=false;game.newCup();lastRejection='';tween(.45,t=>setWorld(next,new T.Vector3(freshCupSpot.x,freshCupSpot.y+.12*(1-t),freshCupSpot.z)));say('Ещё один маленький ритуал',game.spent?'Сними рожок и освободи его в нок-бокс':'Чистая чашка ждёт на стойке',4);}
-let shiftUI=null,activeShiftNumber=null,lastCareerView='';
+let activeShiftNumber=null,lastCareerView='';
 function renderCareer(force=false){
   const key=`${career.phase}|${Math.ceil(career.remaining||0)}`;
   if(!force&&key===lastCareerView)return;
   lastCareerView=key;
-  const snapshot=career.snapshot();shiftUI?.render(snapshot);
-  cafe.setShift(snapshot.phase==='shift'?snapshot.shift:null);
+  const snapshot=career.snapshot();
+  onCareerChange(snapshot);
+  cafe?.setShift(snapshot.phase==='shift'?snapshot.shift:null);
   host.setAttribute('data-shift-phase',snapshot.phase);
   host.setAttribute('data-shift-remaining',String(Math.ceil(snapshot.shift?.remaining||0)));
   host.setAttribute('data-shift-sold',String(snapshot.shift?.sold||0));
@@ -414,52 +407,100 @@ function resetWorktop(){
   targetRing.visible=false;lastGrind=lastBrew=lastSteam=false;
   scene.updateMatrixWorld(true);drawState(0);
 }
-function startShift(){
-  if(!career.startShift()){renderCareer(true);return false;}
-  resetWorktop();activeShiftNumber=career.snapshot().shift.number;
-  visitors.setOpen(true);cameraHome();previousTime=performance.now();renderBudget.reset();
-  renderCareer(true);guide();host.focus({preventScroll:true});return true;
+const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+async function finishGpuWork(){
+  const gl=renderer.getContext(),fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!fence)throw new Error('Could not wait for the scene to render');
+  try{
+    gl.flush();
+    let status;
+    do{
+      await nextFrame();
+      status=gl.clientWaitSync(fence,0,0);
+    }while(ready&&status===gl.TIMEOUT_EXPIRED);
+    if(status!==gl.ALREADY_SIGNALED&&status!==gl.CONDITION_SATISFIED)throw new Error('Scene rendering was interrupted');
+  }finally{
+    gl.deleteSync(fence);
+  }
 }
-function finishShift(reason='manual'){
+async function warmUltra(location,onProgress){
+  onProgress('Загружаем текстуры…');
+  await texturesReady;
+  if(!ready)return false;
+  const inCafe=location==='cafe';
+  const worldScene=inCafe?scene:shop.scene,view=inCafe?camera:shop.camera;
+  if(!canvas){
+    onProgress('Компилируем шейдеры…');
+    await nextFrame();
+  }
+  resize();renderBudget.resize(width,height);
+  if(inCafe){
+    cameraHome();
+    orbit.yaw=orbit.targetYaw;orbit.pitch=orbit.targetPitch;orbit.zoom=orbit.targetZoom;orbit.x=orbit.targetX;
+    cameraUpdate();
+  }else shop.resetView();
+  await antialiasing.compile?.(worldScene,view);
+  if(!ready)return false;
+  onProgress('Готовим первый кадр…');
+  await nextFrame();
+  antialiasing.render(worldScene,view);
+  if(antialiasing.reflections){
+    // The second frame samples the history created by the first.
+    await nextFrame();
+    antialiasing.render(worldScene,view);
+  }
+  if(!canvas)await finishGpuWork();
+  return ready;
+}
+export async function openLocation(location,factory,level=profile.quality,onProgress=()=>{}){
+  const inCafe=location==='cafe';
+  if(!ready||(inCafe?!career.canStart:career.phase!=='menu'))return false;
+  if(inCafe)prepareCafe(factory);else prepareShop(factory);
+  if(inCafe)resetWorktop();
+  applyQuality(level,location);
+  if(profile.quality==='ultra'&&!(await warmUltra(location,onProgress)))return false;
+  return inCafe?startShift():enterShop();
+}
+function startShift(){
+  if(!career.startShift())return false;
+  activeShiftNumber=career.snapshot().shift.number;
+  visitors.setOpen(true);cameraHome();
+  renderCareer(true);guide();showScene('cafe','Интерактивная сцена кофейни');
+  return true;
+}
+export function finishShift(reason='manual'){
   if(activeShiftNumber===null)return career.report;
   pauseMachinery();pointers.clear();pinchDistance=0;tweens.length=0;
   const report=career.endShift(reason);activeShiftNumber=null;
   visitors.reset({open:false});
-  // A cup already accepted by a guest was paid at the ownership transfer. Reset
-  // must dispose it without firing another pickup callback or creating a sale.
+  // A cup accepted by a guest was paid at ownership transfer.
   if(activeCup?.userData.cafeVisitorOwned){activeCup=null;liquid=null;cupFoam=null;}
   game.power=false;game.heat=0;boardInspect=false;targetRing.visible=false;
-  drawState(0);syncSounds();renderCareer(true);
-  say('Смена завершена','Итоги и расходы — в отчёте смены',4);return report;
+  drawState(0);syncSounds();hideScene();renderCareer(true);
+  statusText.textContent='Смена завершена. Итоги и расходы — в отчёте смены.';
+  return report;
 }
-function returnToMenu(){career.returnToMenu();renderCareer(true);}
-function enterShop(){
-  if(career.phase!=='menu')return false;
-  if(!shop){
-    shop=createShopExperience(T,{host,career,canvas:profile.canvas,onExit:leaveShop,onStatus:message=>{statusText.textContent=message;}});
-    shop.scene.environment=scene.environment;
-    shop.scene.environmentIntensity=.55;
-    surfaces.apply(shop.scene);
-    if(!profile.canvas){
-      const preserve=new Set();
-      for(const root of [...shop.world.interactiveRoots,shop.world.basket,shop.world.checkoutPanel,shop.world.exitPanel])root?.traverse(object=>preserve.add(object));
-      batchStaticMeshes(T,shop.world.root,preserve);
-    }
-    shop.resize(width,height);applyQuality(profile.quality);
+function prepareShop(createShopExperience){
+  if(shop)return;
+  shop=createShopExperience(T,{host,career,canvas,loadingManager,onExit:leaveShop,onStatus:message=>{statusText.textContent=message;}});
+  if(!canvas){
+    const preserve=new Set();
+    for(const root of [...shop.world.interactiveRoots,shop.world.basket,shop.world.checkoutPanel,shop.world.exitPanel])root?.traverse(object=>preserve.add(object));
+    shop.savedDraws=batchStaticMeshes(T,shop.world.root,preserve).savedDraws;
   }
+}
+function enterShop(){
   if(!career.enterShop())return false;
-  pauseMachinery();pointers.clear();pinchDistance=0;
-  shop.enter();previousTime=performance.now();renderBudget.reset();
-  renderCareer(true);host.setAttribute('data-location','shop');host.focus({preventScroll:true});
-  renderer.domElement.setAttribute('aria-label','Продуктовый магазин: интерактивная сцена с корзиной, полками и кассой самообслуживания');
+  renderCareer(true);
+  shop.enter();
+  showScene('shop','Продуктовый магазин: интерактивная сцена с корзиной, полками и кассой самообслуживания');
+  shop.resumeMouseLook();
   return true;
 }
 function leaveShop(){
   if(career.phase!=='shop')return false;
   shop?.leave();career.leaveShop();
-  previousTime=performance.now();renderBudget.reset();renderCareer(true);
-  host.setAttribute('data-location','cafe');
-  renderer.domElement.setAttribute('aria-label','Интерактивная сцена кофейни');
+  hideScene();renderCareer(true);
   statusText.textContent='Вы вернулись в кофейню. Оплаченные продукты уже на складе.';
   return true;
 }
@@ -514,23 +555,73 @@ function animateBoard(dt){
   board.getObjectByName('status-board-backing').renderOrder=raised?300:-820;
   board.getObjectByName('status-board-text').renderOrder=raised?301:-819;
 }
-let lastRenderReport=-1;
+let animationFrame=null,lastRenderReport=0,reportFrames=0,reportCalls=0,reportTriangles=0;
+function resetFrameClock(){
+  previousTime=performance.now();lastRenderReport=previousTime;
+  reportFrames=0;reportCalls=0;reportTriangles=0;
+  onFpsChange(null);
+  renderBudget.reset();
+}
+function scheduleFrame(){
+  if(animationFrame==null&&ready&&!document.hidden&&(career?.active||shop?.active)){
+    animationFrame=requestAnimationFrame(frame);
+  }
+}
+function stopFrames(){
+  if(animationFrame!=null)cancelAnimationFrame(animationFrame);
+  animationFrame=null;onFpsChange(null);
+}
+function showScene(location,label){
+  host.setAttribute('data-location',location);
+  renderer.domElement.setAttribute('aria-label',label);
+  host.appendChild(renderer.domElement);
+  resize();resetFrameClock();scheduleFrame();
+  host.focus({preventScroll:true});
+}
+function hideScene(){
+  stopFrames();
+  renderer.domElement.remove?.();
+  host.setAttribute('data-location','menu');
+}
+function suspendScene(){
+  if(career?.active)pauseMachinery();
+  if(shop?.active)shop.suspendInput();
+  stopFrames();
+  career?.save();
+}
+function resumeScene(){resetFrameClock();scheduleFrame();}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendScene();else resumeScene();});
+window.addEventListener?.('pagehide',suspendScene);
+window.addEventListener?.('pageshow',resumeScene);
+function reportRendering(time){
+  reportFrames++;
+  reportCalls+=renderer.info.render.calls;
+  reportTriangles+=renderer.info.render.triangles;
+  const interval=time-lastRenderReport;
+  if(interval<1000)return;
+  host.setAttribute('data-render-pixels',`${renderer.domElement.width}x${renderer.domElement.height}`);
+  host.setAttribute('data-pixel-ratio',renderBudget.pixelRatio.toFixed(2));
+  host.setAttribute('data-antialias-mode',antialiasing.mode);
+  host.setAttribute('data-draw-calls',String(Math.round(reportCalls/reportFrames)));
+  host.setAttribute('data-triangles',String(Math.round(reportTriangles/reportFrames)));
+  if(!shop?.active){
+    host.setAttribute('data-door-open',String(visitors.doorOpen));
+    host.setAttribute('data-visitor-phase',visitors.phase);
+  }
+  const fps=1000*reportFrames/interval;
+  host.setAttribute('data-render-fps',fps.toFixed(1));
+  onFpsChange(fps);
+  lastRenderReport=time;reportFrames=0;reportCalls=0;reportTriangles=0;
+}
 function frame(time){
-  requestAnimationFrame(frame);
-  if(document.hidden||!ready){previousTime=time;renderBudget.reset();return;}
+  animationFrame=null;
+  if(document.hidden||!ready||(!career.active&&!shop?.active))return;
+  scheduleFrame();
   if(!renderBudget.shouldRender(time))return;
-  const frameInterval=time-previousTime;
-  const activeSeconds=Math.max(0,frameInterval/1000);
+  const activeSeconds=Math.max(0,(time-previousTime)/1000);
   const dt=Math.min(.1,activeSeconds);previousTime=time;elapsed+=dt;
   if(shop?.active){
-    shop.update(dt,elapsed);antialiasing.render(shop.scene,shop.camera);
-    if(elapsed-lastRenderReport>1){
-      lastRenderReport=elapsed;
-      host.setAttribute('data-render-pixels',`${renderer.domElement.width}x${renderer.domElement.height}`);
-      host.setAttribute('data-pixel-ratio',renderBudget.pixelRatio.toFixed(2));
-      host.setAttribute('data-draw-calls',String(renderer.info.render.calls));
-      host.setAttribute('data-triangles',String(renderer.info.render.triangles));
-    }
+    shop.update(dt,elapsed);antialiasing.render(shop.scene,shop.camera);reportRendering(time);
     return;
   }
   const patienceDt=career.active?Math.min(activeSeconds,career.remaining):0;
@@ -539,7 +630,7 @@ function frame(time){
     // A guest whose deadline falls inside the final interval must leave before
     // the report settles. Payment remains below tick(), so closing wins ties.
     if(!career.exhaustedResource){visitors.update(Math.min(dt,patienceDt),elapsed,{patienceDt});visitorsAdvanced=true;}
-    career.tick(activeSeconds);if(!career.active)finishShift(career.report?.reason||'time');
+    career.tick(activeSeconds);if(!career.active){finishShift(career.report?.reason||'time');return;}
   }
   let edgePan=false;
   if(drag?.type==='grab'&&drag.moved&&!drag.target&&!drag.tampAttached&&width<750){const edge=Math.min(42,width*.11);const direction=drag.lastX<edge?-1:drag.lastX>width-edge?1:0;if(direction){orbit.targetX=T.MathUtils.clamp(orbit.targetX+direction*dt*3,-4,4);edgePan=true;}}
@@ -551,27 +642,22 @@ function frame(time){
     if(drag?.kind==='water'&&drag.target==='waterPour')game.pourWater(dt*.34);
     if(milkPouring){positionMilkPitcher();const added=game.pourMilk(dt*.30);if(!game.needsMilk||!game.foamReady||added===0)finishMilkPour();}
     if(waterPouring){positionWaterKettle();const added=game.pourWater(dt*.34);if(!game.needsWater||added===0)finishWaterPour();}
-    if(career.exhaustedResource)finishShift('resources');
+    if(career.exhaustedResource){finishShift('resources');return;}
   }
   for(let i=tweens.length-1;i>=0;i--){const t=tweens[i],p=Math.min(1,(elapsed-t.start)/t.duration);t.update(p*p*(3-2*p));if(p===1){tweens.splice(i,1);t.done?.();}}
-  if(!visitorsAdvanced)visitors.update(dt,elapsed,{patienceDt:0});street.update(dt,elapsed);
-  cafe.update(dt,elapsed,{doorOpen:visitors.doorOpen});lighting.update(elapsed);atmosphere.update(dt,elapsed);
+  if(!visitorsAdvanced)visitors.update(dt,elapsed,{patienceDt:0});
+  facadeView?.setEye(camera.position);
+  if(facadeView)visitors.cullPassers(facadeView.intersects);
+  street.update(dt,facadeView?.intersects);
+  const doorBefore=cafe.door.hinge.rotation.y;
+  cafe.update(dt,elapsed,{doorOpen:visitors.doorOpen});
+  const movingShadow=!!drag||tweens.length>0||visitors.hasMovingShadow||
+    Math.abs(cafe.door.hinge.rotation.y-doorBefore)>.0001;
+  lighting.update(elapsed,movingShadow);
+  atmosphere.update(dt,elapsed);
   offerCup();drawState(dt);syncSounds();
   const mode=machineModes[game.mode].label;if(mode!==lastMode){cafe.setMode(mode);models.setModeLabel(mode);lastMode=mode;}
   const order=!career.active?'Кофейня закрыта':visitors.phase==='collect'?'Спасибо!':visitors.order?.label||'Гость скоро придёт',orderSub=!career.active?'Начни новую смену в меню':visitors.phase==='collect'?'Заказ оплачен':visitors.order?`${recipeNote(visitors.order)} · ${visitors.order.price} ₽`:'Меню — в книжке на стойке';if(order+'|'+orderSub!==lastOrder){cafe.setOrder(order,orderSub);lastOrder=order+'|'+orderSub;}
   guide();renderCareer();antialiasing.render(scene,camera);
-  if(elapsed-lastRenderReport>1){
-    lastRenderReport=elapsed;
-    host.setAttribute('data-render-pixels',`${renderer.domElement.width}x${renderer.domElement.height}`);
-    host.setAttribute('data-pixel-ratio',renderBudget.pixelRatio.toFixed(2));
-    host.setAttribute('data-antialias-mode',antialiasing.mode);
-    host.setAttribute('data-draw-calls',String(renderer.info.render.calls));
-    host.setAttribute('data-triangles',String(renderer.info.render.triangles));
-    host.setAttribute('data-door-open',String(visitors.doorOpen));
-    host.setAttribute('data-visitor-phase',visitors.phase);
-  }
+  reportRendering(time);
 }
-shiftUI=createShiftUI({onStart:startShift,onContinue:returnToMenu,onEnd:()=>finishShift('manual'),onShop:enterShop});
-host.setAttribute('data-location','cafe');
-cafe.setSound(false);say('Кофейня ждёт открытия','Начни четырёхминутную смену в меню');renderCareer(true);requestAnimationFrame(frame);
-document.getElementById('loading').classList.add('leaving');setTimeout(()=>document.getElementById('loading').hidden=true,500);

@@ -173,3 +173,48 @@ test('Canvas delegates its selected quality and rendering without constructing W
   pipeline.render(scene,camera);assert.deepEqual(calls.at(-1),['render',scene,camera]);
   assert.equal(pipeline.samples,0);pipeline.dispose();
 });
+
+test('Ultra renders the world once and reprojects only marked materials from the previous framebuffer',()=>{
+  const renderer=fakeRenderer(),pipeline=createSceneAntialiasing(T,renderer,{quality:'ultra'});
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera();
+  const polished=new T.MeshStandardMaterial(),plaster=new T.MeshStandardMaterial();
+  polished.userData.screenReflection=true;
+  const geometry=new T.BoxGeometry(),wall=new T.Mesh(geometry,plaster);
+  wall.receiveShadow=true;
+  scene.add(new T.Mesh(geometry,polished),wall);
+  const original=polished.onBeforeCompile;
+  pipeline.render(scene,camera);
+  const front=renderer.calls[0].target;
+  const makeShader=()=>({uniforms:{},fragmentShader:`#include <shadowmap_pars_fragment>
+void main() {
+#include <lights_fragment_end>
+}`});
+  const metalShader=makeShader(),wallShader=makeShader();
+  polished.onBeforeCompile(metalShader,renderer);plaster.onBeforeCompile(wallShader,renderer);
+  assert.equal(pipeline.reflections,true);assert.equal(pipeline.samples,0);
+  assert.equal(renderer.calls.length,3);
+  assert.equal(front.depthTexture.isDepthTexture,true);
+  assert.equal(metalShader.uniforms.cafeTraceEnabled.value,false);
+  assert.equal(wallShader.uniforms.cafeTraceEnabled,undefined);
+  assert.match(wallShader.fragmentShader,/cafeSoftShadow/);
+
+  camera.position.x=.1;
+  pipeline.render(scene,camera);
+  const back=renderer.calls[3].target;
+  assert.notEqual(back,front);
+  assert.equal(metalShader.uniforms.cafeTraceEnabled.value,true);
+  assert.equal(metalShader.uniforms.cafeDepth.value,front.depthTexture);
+  assert.equal(metalShader.uniforms.cafeRadiance.value,front.texture);
+  assert.equal(metalShader.uniforms.cafeHistoryView.value.elements[12],.1);
+  renderer.width=901;renderer.height=601;pipeline.render(scene,camera);
+  assert.equal(metalShader.uniforms.cafeTraceEnabled.value,false);
+  for(const target of [front,back])assert.deepEqual([target.width,target.height],[901,601]);
+  pipeline.render(new T.Scene(),camera);
+  assert.equal(metalShader.uniforms.cafeTraceEnabled.value,false);
+
+  let released=0;
+  for(const target of [front,back])target.addEventListener('dispose',()=>released++);
+  pipeline.setQuality('high');assert.equal(pipeline.reflections,false);assert.equal(released,2);
+  assert.equal(polished.onBeforeCompile,original);
+  pipeline.dispose();polished.dispose();plaster.dispose();geometry.dispose();
+});

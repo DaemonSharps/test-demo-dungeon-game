@@ -3,35 +3,129 @@
 const QUALITY_PRESETS={
   low:{pixelRatio:1,maxPixels:900000,shadowSize:512,targetFps:30,canvasPixelRatio:1,canvasPixels:800000},
   medium:{pixelRatio:2,maxPixels:2400000,shadowSize:1024,targetFps:30,canvasPixelRatio:1.5,canvasPixels:1500000},
-  high:{pixelRatio:3,maxPixels:4000000,shadowSize:2048,targetFps:60,canvasPixelRatio:2.5,canvasPixels:3000000}
+  high:{pixelRatio:3,maxPixels:4000000,shadowSize:2048,targetFps:60,canvasPixelRatio:2.5,canvasPixels:3000000},
+  ultra:{pixelRatio:1.5,maxPixels:2400000,shadowSize:2048,targetFps:60,canvasPixelRatio:2.5,canvasPixels:3000000}
 };
 
 export function qualityProfile({quality='medium',pixelRatio=1,canvas=false}={}) {
   const level=Object.hasOwn(QUALITY_PRESETS,quality)?quality:'medium',preset=QUALITY_PRESETS[level];
   const nativeRatio=Number.isFinite(pixelRatio)&&pixelRatio>0?pixelRatio:1;
-  return {quality:level,detail:level,compact:level!=='high',canvas:!!canvas,
-    antialias:level==='high'?'msaa-fxaa':'fxaa',maxSamples:level==='high'?4:0,
+  const multisample=level==='high';
+  return {quality:level,detail:level,compact:level!=='high'&&level!=='ultra',canvas:!!canvas,
+    antialias:multisample?'msaa-fxaa':'fxaa',maxSamples:multisample?4:0,
     targetFps:canvas?20:preset.targetFps,
     maxPixelRatio:Math.min(nativeRatio,canvas?preset.canvasPixelRatio:preset.pixelRatio),
     maxPixels:canvas?preset.canvasPixels:preset.maxPixels,shadowSize:preset.shadowSize};
 }
 
 export function createRenderBudget(renderer,profile) {
-  let interval=1000/profile.targetFps,width=1,height=1,scale=profile.maxPixelRatio,lastFrame=-Infinity;
+  let interval=1000/profile.targetFps,width=1,height=1,scale=profile.maxPixelRatio,nextFrame=null,lastIdle=false;
+  let bufferWidth,bufferHeight,bufferScale;
   function apply(){
     // The chosen preset's fixed pixel ceiling also bounds large desktop screens.
     // This is sizing, not a performance-based change of the selected quality.
     scale=Math.min(profile.maxPixelRatio,Math.sqrt(profile.maxPixels/(width*height)));
-    renderer.setPixelRatio(scale);renderer.setSize(width,height,false);
+    if(width===bufferWidth&&height===bufferHeight&&scale===bufferScale)return;
+    if(scale!==bufferScale)renderer.setPixelRatio(scale);
+    renderer.setSize(width,height,false);
+    bufferWidth=width;bufferHeight=height;bufferScale=scale;
   }
   return {
     get profile(){return profile;},
     resize(w,h){width=Number.isFinite(w)?Math.max(1,w):1;height=Number.isFinite(h)?Math.max(1,h):1;apply();},
-    setProfile(next){profile=next;interval=1000/profile.targetFps;lastFrame=-Infinity;apply();},
-    shouldRender(time){if(time-lastFrame<interval-.8)return false;lastFrame=time;return true;},
-    reset(){lastFrame=-Infinity;},
+    setProfile(next){profile=next;interval=1000/profile.targetFps;nextFrame=null;apply();},
+    shouldRender(time,idle=false){
+      const frameInterval=idle?Math.max(interval,1000/15):interval;
+      // Carry the fractional display refresh forward and drop missed slots
+      // after a long interruption instead of trying to draw them all.
+      if(nextFrame===null||idle!==lastIdle||time>=nextFrame+frameInterval){
+        nextFrame=time+frameInterval;lastIdle=idle;
+        return true;
+      }
+      if(time+.8<nextFrame)return false;
+      nextFrame=Math.max(nextFrame+frameInterval,time+frameInterval*.6);
+      return true;
+    },
+    reset(){nextFrame=null;},
     get pixelRatio(){return scale;}
   };
+}
+
+// Let the room's opaque faces fill depth before the street is shaded behind
+// them. Keep the renderer's ordinary material and depth sort within each set.
+export function sortOpaqueInteriorFirst(a,b){
+  return Number(!!a.object.userData.outdoorOpaque)-Number(!!b.object.userData.outdoorOpaque)||
+    a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.material.id-b.material.id||a.z-b.z||a.id-b.id;
+}
+
+export function freezeStaticTransforms(root,moving=new Set()){
+  root.updateWorldMatrix(true,true);
+  function freeze(object){
+    if(object!==root&&(moving.has(object)||object.userData.dynamic||object.userData.action))return;
+    object.matrixAutoUpdate=false;
+    object.matrixWorldAutoUpdate=false;
+    for(const child of object.children)freeze(child);
+  }
+  freeze(root);
+}
+
+// Opaque stationary casters share one depth draw per face orientation. Color
+// rendering still uses the original meshes and their individual materials.
+export function batchStaticShadowCasters(T,root){
+  const groups=new Map(),inverse=new T.Matrix4().copy(root.matrixWorld).invert();
+  const relative=new T.Matrix4(),point=new T.Vector3();
+  root.traverseVisible(mesh=>{
+    const m=mesh.material,g=mesh.geometry;
+    if(!mesh.isMesh||mesh.isInstancedMesh||mesh.isSkinnedMesh||mesh.matrixWorldAutoUpdate||
+       !mesh.castShadow||!m?.visible||m.transparent||m.alphaTest||m.alphaHash||
+       m.displacementMap||mesh.customDepthMaterial||!g?.attributes.position||
+       g.morphAttributes?.position||g.drawRange.start||g.drawRange.count!==Infinity)return;
+    if(relative.multiplyMatrices(inverse,mesh.matrixWorld).determinant()<=0)return;
+    const key=[m.side,m.shadowSide,mesh.layers.mask].join(':');
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(mesh);
+  });
+  let savedDraws=0;
+  for(const meshes of groups.values()){
+    if(meshes.length<3)continue;
+    let vertices=0,indices=0;
+    for(const mesh of meshes){
+      const g=mesh.geometry;
+      vertices+=g.attributes.position.count;
+      indices+=g.index?.count??g.attributes.position.count;
+    }
+    const positions=new Float32Array(vertices*3);
+    const elements=vertices>65536?new Uint32Array(indices):new Uint16Array(indices);
+    let base=0,indexOffset=0;
+    for(const mesh of meshes){
+      const g=mesh.geometry,source=g.attributes.position;
+      relative.multiplyMatrices(inverse,mesh.matrixWorld);
+      for(let i=0;i<source.count;i++)point.fromBufferAttribute(source,i).applyMatrix4(relative).toArray(positions,(base+i)*3);
+      const count=g.index?.count??source.count;
+      for(let i=0;i<count;i++)elements[indexOffset++]=base+(g.index?g.index.getX(i):i);
+      base+=source.count;
+      mesh.castShadow=false;
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+    geometry.setIndex(new T.BufferAttribute(elements,1));
+    geometry.computeBoundingSphere();
+    const source=meshes[0];
+    const material=new T.ShaderMaterial({
+      side:source.material.side,colorWrite:false,depthWrite:false,
+      vertexShader:'void main(){ gl_Position=vec4(0.0,0.0,2.0,1.0); }',
+      fragmentShader:'void main(){ gl_FragColor=vec4(0.0); }'
+    });
+    material.shadowSide=source.material.shadowSide;
+    const caster=new T.Mesh(geometry,material);
+    caster.name='static-shadow-casters';caster.castShadow=true;caster.layers.mask=source.layers.mask;
+    caster.raycast=()=>{};
+    root.add(caster);
+    caster.updateWorldMatrix(true,false);
+    caster.matrixAutoUpdate=false;caster.matrixWorldAutoUpdate=false;
+    savedDraws+=meshes.length-1;
+  }
+  return savedDraws;
 }
 
 /* Rebuild parametric tool surfaces once for phones; never decimate triangles or
@@ -103,43 +197,88 @@ export function simplifyMobileGeometry(T,root) {
   return {geometries,trianglesBefore,trianglesAfter,savedTriangles:trianglesBefore-trianglesAfter};
 }
 
-/* Merge only static siblings that share a material and draw state. Interactive
-   groups, named/animated meshes and all object identities used by app.js survive. */
-export function batchStaticMeshes(T,root,preserve=new Set()) {
-  const parents=[];root.traverse(o=>{if(o.children.length)parents.push(o);});
-  let sourceMeshes=0,batches=0;
-  for(const parent of parents){
-    const groups=new Map();
-    for(const mesh of [...parent.children]){
-      const m=mesh.material,g=mesh.geometry;
-      if(!mesh.isMesh||mesh.isInstancedMesh||mesh.isSkinnedMesh||!mesh.visible||mesh.children.length||
-        preserve.has(mesh)||mesh.name||mesh.userData.action||mesh.userData.dynamic||mesh.userData.noBatch||
-        !m||Array.isArray(m)||m.transparent||m.opacity<1||m.vertexColors||!g?.attributes.position||g.morphAttributes?.position||g.drawRange.start||g.drawRange.count!==Infinity)continue;
-      mesh.updateMatrix();if(mesh.matrix.determinant()<0)continue;
-      const key=[m.uuid,mesh.castShadow,mesh.receiveShadow,mesh.renderOrder,mesh.layers.mask].join(':');
-      if(!groups.has(key))groups.set(key,[]);groups.get(key).push(mesh);
+/* Merge static meshes that share material and draw state. Nested batches stay
+   within an interactive or moving branch, in that branch's local space. */
+export function batchStaticMeshes(T,root,preserve=new Set(),{nested=false}={}) {
+  const owners=new Map();
+  const minimum=nested?2:3;
+  function eligible(mesh){
+    const material=mesh.material,geometry=mesh.geometry;
+    return mesh.isMesh&&!mesh.isInstancedMesh&&!mesh.isSkinnedMesh&&mesh.visible&&!mesh.children.length&&
+      !preserve.has(mesh)&&!mesh.name&&!mesh.userData.action&&!mesh.userData.dynamic&&!mesh.userData.noBatch&&
+      material&&!Array.isArray(material)&&!material.transparent&&material.opacity>=1&&!material.vertexColors&&
+      geometry?.attributes.position&&!geometry.morphAttributes?.position&&!geometry.drawRange.start&&
+      geometry.drawRange.count===Infinity&&!mesh.customDepthMaterial&&!mesh.customDistanceMaterial;
+  }
+  function isBoundary(child){
+    return child.isMesh||child.isBone||child.userData.action||child.userData.shopAction||
+      child.userData.dynamic||child.userData.noBatch||preserve.has(child)||!child.visible;
+  }
+  function collect(parent,anchor,inheritedOrder){
+    const groupOrder=parent.isGroup?parent.renderOrder:inheritedOrder;
+    for(const child of parent.children){
+      if(eligible(child)){
+        const owner=nested?anchor:parent;
+        if(!owners.has(owner))owners.set(owner,new Map());
+        const groups=owners.get(owner);
+        const key=[child.material.uuid,child.castShadow,child.receiveShadow,child.renderOrder,child.layers.mask,groupOrder].join(':');
+        if(!groups.has(key))groups.set(key,{meshes:[],groupOrder});
+        groups.get(key).meshes.push(child);
+      }
+      if(child.children.length)collect(child,nested&&!isBoundary(child)?anchor:child,groupOrder);
     }
-    for(const meshes of groups.values()){
-      if(meshes.length<3)continue;
-      const transformed=[];let vertices=0;
+  }
+  let rootGroup=root;while(rootGroup&&!rootGroup.isGroup)rootGroup=rootGroup.parent;
+  collect(root,root,rootGroup?.renderOrder??0);
+  root.updateWorldMatrix(true,true);
+  const toLocal=new T.Matrix4(),transform=new T.Matrix4();
+  let sourceMeshes=0,batches=0;
+  for(const [owner,groups] of owners){
+    toLocal.copy(owner.matrixWorld).invert();
+    let parentGroup=owner;while(parentGroup&&!parentGroup.isGroup)parentGroup=parentGroup.parent;
+    const orderedOwners=new Map([[parentGroup?.renderOrder??0,owner]]);
+    for(const {meshes:candidates,groupOrder} of groups.values()){
+      if(candidates.length<minimum)continue;
+      const meshes=candidates.filter(mesh=>transform.multiplyMatrices(toLocal,mesh.matrixWorld).determinant()>0);
+      if(meshes.length<minimum)continue;
+      const transformed=[];let vertices=0,indexCount=0;
       for(const mesh of meshes){
-        mesh.updateMatrix();let g=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
-        g.applyMatrix4(mesh.matrix);if(!g.attributes.normal)g.computeVertexNormals();
-        vertices+=g.attributes.position.count;transformed.push(g);
+        const geometry=mesh.geometry.clone();
+        geometry.applyMatrix4(transform.multiplyMatrices(toLocal,mesh.matrixWorld));
+        if(!geometry.attributes.normal)geometry.computeVertexNormals();
+        vertices+=geometry.attributes.position.count;
+        indexCount+=geometry.index?.count??geometry.attributes.position.count;
+        transformed.push(geometry);
       }
       const geometry=new T.BufferGeometry();
       for(const [name,size] of [['position',3],['normal',3],['uv',2]]){
         const array=new Float32Array(vertices*size);let offset=0;
-        for(const g of transformed){const a=g.attributes[name];if(a)array.set(a.array,offset);offset+=g.attributes.position.count*size;}
+        for(const part of transformed){
+          const attribute=part.attributes[name];
+          if(attribute)array.set(attribute.array,offset);
+          offset+=part.attributes.position.count*size;
+        }
         geometry.setAttribute(name,new T.BufferAttribute(array,size));
       }
+      const indices=vertices>65536?new Uint32Array(indexCount):new Uint16Array(indexCount);
+      let vertexBase=0,indexOffset=0;
+      for(const part of transformed){
+        const count=part.index?.count??part.attributes.position.count;
+        for(let i=0;i<count;i++)indices[indexOffset++]=vertexBase+(part.index?part.index.getX(i):i);
+        vertexBase+=part.attributes.position.count;
+        part.dispose();
+      }
+      geometry.setIndex(new T.BufferAttribute(indices,1));
       geometry.computeBoundingSphere();geometry.computeBoundingBox();
       const first=meshes[0],batch=new T.Mesh(geometry,first.material);
       batch.name='static-material-batch';batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;
       batch.renderOrder=first.renderOrder;batch.layers.mask=first.layers.mask;
-      for(const mesh of meshes)parent.remove(mesh);
-      for(const g of transformed)g.dispose();
-      parent.add(batch);sourceMeshes+=meshes.length;batches++;
+      for(const mesh of meshes)mesh.removeFromParent();
+      if(!orderedOwners.has(groupOrder)){
+        const ordered=new T.Group();ordered.renderOrder=groupOrder;
+        owner.add(ordered);orderedOwners.set(groupOrder,ordered);
+      }
+      orderedOwners.get(groupOrder).add(batch);sourceMeshes+=meshes.length;batches++;
     }
   }
   return {sourceMeshes,batches,savedDraws:sourceMeshes-batches};

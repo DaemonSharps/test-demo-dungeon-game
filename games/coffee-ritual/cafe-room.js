@@ -1,11 +1,11 @@
 /* Original procedural café environment. Text lives on objects inside the room. */
 import { DRINKS } from './recipes.js?v=20261129-shifts';
-import { createCafeDecor } from './cafe-decor.js?v=20261129-room-materials';
+import { createCafeDecor } from './cafe-decor.js?v=20261130-ultra';
 
 export function createCafeRoom(T, options={}) {
   const root = new T.Group(); root.name = 'single-room-cafe';
   const mat = (color, roughness=.65, metalness=0, extra={}) => {
-    const m=new T.MeshStandardMaterial({color,roughness,metalness,...extra});m.userData.surface=metalness>.5?'brass':'ceramic';return m;
+    const m=new T.MeshPhysicalMaterial({color,roughness,metalness,...extra});m.userData.surface=metalness>.5?'brass':'ceramic';return m;
   };
   const plaster=mat('#d2c3c3',.96), sage=mat('#b8a5aa',.88), deepSage=mat('#9f8990',.87);
   const oak=mat('#b7a08e',.63), lightOak=mat('#d1bba6',.49), walnut=mat('#6d5a50',.58);
@@ -15,6 +15,11 @@ export function createCafeRoom(T, options={}) {
   for(const [surface,list] of [['plaster',[plaster,sage,deepSage]],['wood',[oak,lightOak,walnut]],['stone',[stone]],['darkMetal',[dark]],['leaf',[leafMat]],['fabric',[upholstery]]]){
     for(const m of list){m.name=`cafe-${surface}-${m.color.getHexString()}`;m.userData.surface=surface;}
   }
+  for(const [material,finish,color] of [
+    [plaster,'plaster','#d4aaa2'],[sage,'plaster','#ba9189'],[deepSage,'plaster','#986966'],
+    [oak,'wood','#bb8357'],[lightOak,'wood','#d5a575'],[walnut,'wood','#855d47'],[stone,'worktop','#f0dfc9']
+  ])Object.assign(material.userData,{photoFinish:finish,ultraColor:color});
+  Object.assign(stone.userData,{screenReflection:true,screenContact:true,ultraRoughness:.29});
   const mesh=(g,m,p=root,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o;};
   const box=(w,h,d,m,p=root,x=0,y=0,z=0)=>mesh(new T.BoxGeometry(w,h,d),m,p,x,y,z);
   const cyl=(rt,rb,h,m,p=root,x=0,y=0,z=0,n=24)=>mesh(new T.CylinderGeometry(rt,rb,h,n),m,p,x,y,z);
@@ -69,9 +74,13 @@ export function createCafeRoom(T, options={}) {
   });
   const floor=paper(31,33,floorMap,root,0,-6.5,-5.0);floor.name='cafe-wood-floor';floor.rotation.x=-Math.PI/2;floor.renderOrder=-3000;floor.material.transparent=false;floor.material.roughness=.57;floor.material.roughnessMap=surfaceNoise;floor.material.userData.surface='wood';
   const rearWalls=new T.Group();rearWalls.name='rear-wall-segments';root.add(rearWalls);
-  function wallSegment(x0,x1,y0,y1){const wall=box(x1-x0,y1-y0,.32,plaster,rearWalls,(x0+x1)/2,(y0+y1)/2,-20.2);wall.renderOrder=-2900;return wall;}
-  wallSegment(-15.3,-12.5,-6.5,9);wallSegment(-2.9,8.2,-6.5,9);wallSegment(11.8,15.3,-6.5,9);
-  wallSegment(-12.5,-2.9,-6.5,-3.7);wallSegment(-12.5,-2.9,5.9,9);wallSegment(8.2,11.8,3.9,9);
+  const facadeZ=-20.2;
+  const windowBounds=[-12.5,-2.9,-3.7,5.9],doorBounds=[8.2,11.8,-6.5,3.9];
+  const [windowLeft,windowRight,windowBottom,windowTop]=windowBounds;
+  const [doorLeft,doorRight,,doorTop]=doorBounds;
+  function wallSegment(x0,x1,y0,y1){const wall=box(x1-x0,y1-y0,.32,plaster,rearWalls,(x0+x1)/2,(y0+y1)/2,facadeZ);wall.renderOrder=-2900;return wall;}
+  wallSegment(-15.3,windowLeft,-6.5,9);wallSegment(windowRight,doorLeft,-6.5,9);wallSegment(doorRight,15.3,-6.5,9);
+  wallSegment(windowLeft,windowRight,-6.5,windowBottom);wallSegment(windowLeft,windowRight,windowTop,9);wallSegment(doorLeft,doorRight,doorTop,9);
   const left=box(.32,15.5,31,plaster,root,-15.15,1.25,-4.8);left.renderOrder=-2900;
   const right=box(.32,15.5,31,sage,root,15.15,1.25,-4.8);right.renderOrder=-2900;
   // A closed roof and the wall behind the player keep the camera inside a room.
@@ -180,9 +189,9 @@ export function createCafeRoom(T, options={}) {
   const poolMap=texture(128,128,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,226,175,.40)');g.addColorStop(.42,'rgba(255,226,175,.16)');g.addColorStop(1,'rgba(255,226,175,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
   const lampFixtures=[];
   [[-8,-10],[3,-14],[9,-8.5]].forEach(([x,z],index)=>{
-    const group=new T.Group();group.name=`cafe-pendant-${index}`;group.position.set(x,8.98,z);root.add(group);
+    const group=new T.Group();group.name=`cafe-pendant-${index}`;group.userData.dynamic=true;group.position.set(x,8.98,z);root.add(group);
     cyl(.025,.025,3.08,dark,group,0,-1.54,0,8);
-    mesh(new T.CylinderGeometry(.7,1.15,1,options.mobile?16:24,1,true),terracotta,group,0,-3.58,0);
+    const shade=mesh(new T.CylinderGeometry(.7,1.15,1,options.mobile?16:24,1,true),terracotta,group,0,-3.58,0);
     const glowMaterial=mat('#fff0d5',.38,0,{emissive:'#ffd399',emissiveIntensity:1.05});
     const glow=cyl(.95,.95,.035,glowMaterial,group,0,-4.09,0,options.mobile?16:24);glow.castShadow=false;glow.userData.dynamic=true;
     const rim=mesh(new T.TorusGeometry(1.12,.035,5,options.mobile?18:28),brass,group,0,-4.075,0);rim.rotation.x=Math.PI/2;
@@ -190,7 +199,7 @@ export function createCafeRoom(T, options={}) {
     const target=new T.Object3D();target.position.set(0,-15.48,0);group.add(target);light.target=target;
     const poolMaterial=new T.MeshBasicMaterial({map:poolMap,transparent:true,opacity:options.canvas?.7:.18,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
     const pool=mesh(new T.PlaneGeometry(13,13),poolMaterial,root,x,-6.465,z);pool.name=`pendant-light-pool-${index}`;pool.rotation.x=-Math.PI/2;pool.renderOrder=-2980;pool.castShadow=false;pool.receiveShadow=false;pool.userData.dynamic=true;
-    lampFixtures.push({group,light,target,glow,pool,baseIntensity:260,x,z,index});
+    lampFixtures.push({group,shade,light,target,glow,pool,baseIntensity:260,x,z,index});
   });
   function update(dt,elapsed,{doorOpen=false}={}){
     dt=Math.max(0,Math.min(.2,Number(dt)||0));const time=Number.isFinite(elapsed)?elapsed:0;
@@ -211,11 +220,42 @@ export function createCafeRoom(T, options={}) {
   const backdropChildren=[...root.children];root.add(roomBackground);for(const child of backdropChildren)roomBackground.add(child);
 
   // The bar itself. Its working surface is the coordinate origin for all tools.
-  const counterBody=box(13.95,6.18,4.65,deepSage,root,0,-3.34,.4);counterBody.renderOrder=-1100;
+  const millwork=deepSage.clone();Object.assign(millwork.userData,{photoFinish:'wood',ultraColor:'#775237'});
+  const counterBody=box(13.95,6.18,4.65,millwork,root,0,-3.34,.4);counterBody.renderOrder=-1100;
   const top=rounded(14.35,.22,4.9,.16,stone,root,0,-.11,.4);top.renderOrder=-1000;
   const rim=box(14.25,.13,.09,brass,root,0,-.29,2.86);rim.renderOrder=-1050;
   const fronts=new T.InstancedMesh(new T.BoxGeometry(.12,5.1,.1),lightOak,55);const dummy=new T.Object3D();
   for(let i=0;i<55;i++){dummy.position.set(-6.8+i*.25,-3.35,2.777);dummy.updateMatrix();fronts.setMatrixAt(i,dummy.matrix);}fronts.renderOrder=-1090;fronts.castShadow=true;root.add(fronts);
+
+  let fluting=null;
+  function setQuality(level){
+    const ultra=level==='ultra'&&!options.canvas;
+    if(ultra&&!fluting){
+      const ribs=new T.ExtrudeGeometry(roundShape(.167,.145,.026),{depth:5.96,bevelEnabled:false,curveSegments:3});
+      ribs.rotateX(-Math.PI/2);ribs.translate(0,-2.98,0);
+      fluting=new T.InstancedMesh(ribs,lightOak,55);
+      for(let i=0;i<55;i++){
+        dummy.position.set(-6.8+i*.25,-3.36,2.76);dummy.updateMatrix();fluting.setMatrixAt(i,dummy.matrix);
+      }
+      fluting.castShadow=true;fluting.receiveShadow=true;fluting.renderOrder=fronts.renderOrder;root.add(fluting);
+      const profile=[[.53,.54],[.62,.53],[.68,.49],[.71,.42],[1.09,-.35],[1.14,-.44],[1.15,-.48],[1.13,-.50],[1.105,-.46]];
+      const spun=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),72);
+      const lacquer=new T.MeshPhysicalMaterial({color:'#b98175',metalness:.24,roughness:.32,clearcoat:.76,clearcoatRoughness:.15,side:T.DoubleSide});
+      const diffuserRim=new T.TorusGeometry(1.132,.031,8,72);
+      const litGlass=new T.MeshStandardMaterial({color:'#fff2d5',emissive:'#ffbc69',emissiveIntensity:2.8,roughness:.24});
+      for(const fixture of lampFixtures){
+        fixture.diffuserRim=mesh(diffuserRim,litGlass,fixture.group,0,-4.07,0);
+        fixture.diffuserRim.rotation.x=Math.PI/2;fixture.diffuserRim.castShadow=false;
+        fixture.ultraShade=mesh(spun,lacquer,fixture.group,0,-3.58,0);
+        fixture.ultraShade.castShadow=false;
+      }
+    }
+    fronts.visible=!ultra;if(fluting)fluting.visible=ultra;
+    for(const fixture of lampFixtures){
+      fixture.shade.visible=!ultra;if(fixture.diffuserRim)fixture.diffuserRim.visible=ultra;
+      if(fixture.ultraShade)fixture.ultraShade.visible=ultra;
+    }
+  }
 
   // Service tray: cups placed here can be collected by a waiting guest.
   const serviceSpot=new T.Vector3(5,.12,.3);
@@ -302,5 +342,5 @@ export function createCafeRoom(T, options={}) {
   const markerPaper=paper(.79,.39,markerMap,modePlaque,0,.028,0);markerPaper.rotation.x=-Math.PI/2;
 
   const anchors={service:serviceSpot.clone(),knock:new T.Vector3(2.75,.5,1.75),sound:new T.Vector3(-5.25,.3,-.3),help:new T.Vector3(3.65,.08,2.12),entry:new T.Vector3(10,-6.5,-18.2),queue:new T.Vector3(5,-6.5,-3.8),doorThreshold:new T.Vector3(10,-6.5,-20.2),windowCenter:new T.Vector3(-7.7,1.1,-20.02)};
-  return {root,serviceSpot,serviceTray,knockBox,radio,helpCard,menuCard,modePlaque,statusBoard,updateStatus,setMode,setShift,setOrder,setSound,anchors,door,windowGlass,lampFixtures,ceiling,backWall,roomBounds,decor,update};
+  return {root,setQuality,serviceSpot,serviceTray,knockBox,radio,helpCard,menuCard,modePlaque,statusBoard,updateStatus,setMode,setShift,setOrder,setSound,anchors,door,windowGlass,lampFixtures,ceiling,backWall,roomBounds,facadeZ,openings:[windowBounds,doorBounds],decor,update};
 }

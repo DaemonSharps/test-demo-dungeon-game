@@ -63,3 +63,23 @@ test('variants reuse library geometry/materials and release each resource once',
   const disposedGeometry=new Map(),disposedMaterial=new Map();for(const g of geometrySet)g.addEventListener('dispose',()=>disposedGeometry.set(g,(disposedGeometry.get(g)||0)+1));for(const m of materialSet)m.addEventListener('dispose',()=>disposedMaterial.set(m,(disposedMaterial.get(m)||0)+1));
   library.dispose();library.dispose();assert.equal(disposedGeometry.size,geometrySet.size);assert.equal(disposedMaterial.size,materialSet.size);assert.ok([...disposedGeometry.values(),...disposedMaterial.values()].every(n=>n===1));
 });
+
+test('Ultra swaps the guest mesh and cloth without changing the posed rig or the hand anchor',()=>{
+  const library=createCustomerLibrary(T),actor=library.create(0),other=library.create(4);
+  actor.setPose(walkingPose(.5));
+  const {mesh,head}=actor,original=mesh.geometry,hand=actor.getHandPoint(-1,new T.Vector3());
+  library.setQuality('ultra');
+  const detailed=mesh.geometry,face=head.getObjectByName('customer-detailed-face');
+  assert.notEqual(detailed,original);assert.ok(face);
+  assert.equal(detailed,other.mesh.geometry);
+  assert.equal(detailed.groups.length,2);
+  assert.equal(mesh.material[0].userData.surface,'fabric');
+  assert.equal(mesh.material[1].userData.surface,'skin');
+  assert.ok(detailed.index.count<45000);
+  assert.deepEqual(actor.getHandPoint(-1,new T.Vector3()),hand);
+  library.setQuality('medium');
+  assert.equal(mesh.geometry,original);assert.equal(face.parent.visible,false);
+  library.setQuality('ultra');
+  assert.equal(mesh.geometry,detailed);assert.equal(face.parent.visible,true);
+  library.dispose();
+});

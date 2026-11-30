@@ -3,6 +3,7 @@
 const CANVAS_QUALITY = {
   low: { supersampling: 1, maxSourcePixels: 1200000, radial: 24, torus: [6,32], tube: [6,20], extrude: [3,1] },
   medium: { supersampling: 1.35, maxSourcePixels: 2400000, radial: 32, torus: [8,40], tube: [8,28], extrude: [4,2] },
+  ultra: { supersampling: 1.5, maxSourcePixels: 6000000, radial: 64, torus: [12,72], tube: [12,64], extrude: [8,3] },
   high: { supersampling: 1.5, maxSourcePixels: 6000000, radial: 48, torus: [10,64], tube: [10,48], extrude: [6,3] }
 };
 

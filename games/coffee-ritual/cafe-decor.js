@@ -14,6 +14,7 @@ export function createCafeDecor(T) {
   const soil=material('decor-potting-soil','#443a2d',.98,'soil');
   const leaf=material('decor-leaf-green','#596f50',.65,'leaf',{side:T.DoubleSide});
   const leafLight=material('decor-leaf-sage','#819071',.72,'leaf',{side:T.DoubleSide});
+  for(const m of [leaf,leafLight])Object.assign(m.userData,{photoFinish:'botanical',ultraColor:'#ffffff'});
   const stem=material('decor-stems','#69734e',.85,'leaf');
   const cord=material('decor-hanging-cord','#918272',.93,'fabric');
   const ivoryPetal=material('decor-ivory-petals','#e5dece',.78,'leaf',{side:T.DoubleSide});

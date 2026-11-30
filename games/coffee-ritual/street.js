@@ -26,11 +26,11 @@ export function createStreet(T, options = {}) {
   const transform = new T.Object3D();
   function addMesh(g,m,parent=root,x=0,y=0,z=0,sx=1,sy=1,sz=1) {
     const o = new T.Mesh(g,m); o.position.set(x,y,z); o.scale.set(sx,sy,sz);
-    o.receiveShadow = false; o.castShadow = false; parent.add(o); return o;
+    o.receiveShadow = false; o.castShadow = false; o.userData.outdoorOpaque=true;parent.add(o);return o;
   }
   function instances(name, g, m, entries, order = -4000, parent = root) {
     const o = new T.InstancedMesh(g,m,entries.length); o.name = name; o.renderOrder = order;
-    o.castShadow = false; o.receiveShadow = false;
+    o.castShadow = false; o.receiveShadow = false; o.userData.outdoorOpaque=true;
     entries.forEach((v,i) => {
       transform.position.set(v.x || 0,v.y || 0,v.z || 0);
       transform.rotation.set(v.rx || 0,v.ry || 0,v.rz || 0);
@@ -126,6 +126,7 @@ export function createStreet(T, options = {}) {
   const windowEntries=[],warmEntries=[],trimEntries=[],roofEntries=[],shopEntries=[];
   facades.forEach(([x,width,height,z],index)=>{
     const wallMat=material(facadeColours[index],.92,0,{map:index%2?brickMap:stoneMap});
+    Object.assign(wallMat.userData,{photoFinish:'ashlar',ultraColor:facadeColours[index]});
     const building=addMesh(unitBox,wallMat,root,x,-6.5+height/2,z,width,height,10);building.name=`street-building-${index+1}`;building.renderOrder=-4320;
     const front=z+5.035,columns=4,rows=Math.floor((height-5)/5.3),spacing=width/(columns+1);
     const bandLevels=[-6.1,-1.4,height-6.5-.35];
@@ -168,7 +169,111 @@ export function createStreet(T, options = {}) {
     for(let j=0;j<3;j++)shrubs[(i+j)%3].push({x:x+(j-1)*1.5*scale,y:-5.65,z:z+2.2,sx:1.1,sy:.9,sz:.85});
   });
   instances('park-tree-trunks',trunkGeometry,bark,trunks,-4170);
-  crowns.forEach((entries,i)=>instances(`park-tree-crowns-${i}`,crownGeometry,leaves[i],entries,-4160));
+  const crownMeshes=crowns.map((entries,i)=>instances(`park-tree-crowns-${i}`,crownGeometry,leaves[i],entries,-4160));
+  let exteriorDetails=null,ready=false,ultra=false,realGlass=null;
+  function setQuality(level){
+    if(canvasMode||disposed)return;
+    ultra=level==='ultra';
+    if(ultra&&!exteriorDetails)buildExteriorDetails();
+    updateExterior();
+    setTrafficDetail(ultra);
+  }
+  function updateExterior(){
+    if(exteriorDetails)exteriorDetails.visible=ultra;
+    if(canopies)canopies.visible=ready;
+    for(const crown of crownMeshes)crown.visible=!ultra||!ready;
+    for(const material of [darkGlass,warmGlass]){
+      material.map=ultra&&realGlass?realGlass:reflectionMap;
+    }
+  }
+  let canopies=null;
+  function buildExteriorDetails(){
+    exteriorDetails=new T.Group();
+    exteriorDetails.name='street-architectural-detail';
+    root.add(exteriorDetails);
+    const moulding=[],rebates=[];
+    for(const entry of [...windowEntries,...warmEntries]){
+      const {x,y,z,sx,sy}=entry;
+      moulding.push({x,y:y-sy*.52,z:z+.19,sx:sx+.52,sy:.15,sz:.48},
+        {x,y:y+sy*.55,z:z+.11,sx:sx+.38,sy:.18,sz:.30});
+      rebates.push({x:x-sx*.5,y,z:z+.028,sx:.11,sy:sy+.15,sz:.17},
+        {x:x+sx*.5,y,z:z+.028,sx:.11,sy:sy+.15,sz:.17});
+    }
+    for(const [x,width,height,z] of facades){
+      for(const y of [-1.72,height-7.25])moulding.push({x,y,z:z+5.20,sx:width+.30,sy:.29,sz:.56});
+      for(const side of [-1,1]){
+        moulding.push({x:x+side*(width*.5-.52),y:height*.5-6.5,z:z+5.10,sx:.87,sy:height,sz:.24});
+      }
+    }
+    instances('facade-sills-and-cornices',unitBox,frameMaterial,moulding,-4295,exteriorDetails);
+    const bronze=material('#524a3f',.52,.25);
+    instances('recessed-window-frames',unitBox,bronze,rebates,-4294,exteriorDetails);
+    instances('ground-floor-window-base',unitBox,frameMaterial,shopEntries.map(entry=>({
+      x:entry.x,y:entry.y-1.82,z:entry.z+.12,sx:entry.sx+.2,sy:.2,sz:.36
+    })),-4294,exteriorDetails);
+
+    canopies=new T.Group();
+    canopies.name='layered-tree-canopies';
+    exteriorDetails.add(canopies);
+    const branchettes=[],leafEntries=[[],[]],tints=[[],[]];
+    const nearSites=[[-13.3,-28.6,1.04],[15.4,-30.5,.78]];
+    const barkTone=material('#604d3b',.91);
+    barkTone.userData.surface='wood';
+    const axis=new T.Vector3(0,1,0),vector=new T.Vector3(),rotation=new T.Euler(),spin=new T.Quaternion();
+    function branch(x,y,z,dx,dy,dz,r){
+      vector.set(dx,dy,dz);
+      const span=vector.length();
+      rotation.setFromQuaternion(spin.setFromUnitVectors(axis,vector.normalize()));
+      branchettes.push({x:x+dx*.5,y:y+dy*.5,z:z+dz*.5,sx:r,sy:span,sz:r,rx:rotation.x,ry:rotation.y,rz:rotation.z});
+    }
+    const lobes=crowns.flat();
+    for(const [x,z,scale] of nearSites){
+      branch(x,-6.46,z,.47,10.95*scale,-.18,.34*scale);
+      for(let i=0;i<9;i++){
+        const a=i*2.399963,span=2.0+(i%3)*.72,dx=Math.cos(a)*span, dz=Math.sin(a)*span;
+        const y=-6.46+(6.7+(i%5)*.49)*scale;
+        branch(x+.31,y,z,dx,2.7*scale,dz,(.14-(i%3)*.024)*scale);
+        lobes.push({x:x+.31+dx,y:y+3.20*scale,z:z+dz,sx:2.35,sy:1.82,sz:1.77});
+      }
+    }
+    for(const lobe of lobes){
+      for(let i=0;i<19;i++){
+        const angle=i*2.399963+lobe.x,h=(i+.5)/9.5-1,r=Math.sqrt(1-h*h);
+        const size=.47+(i%7)*.086,index=i%2;
+        leafEntries[index].push({x:lobe.x+Math.cos(angle)*r*lobe.sx,y:lobe.y+h*lobe.sy,
+          z:lobe.z+Math.sin(angle)*r*lobe.sz,sx:lobe.sx*size,sy:lobe.sy*size,
+          rx:Math.sin(angle)*.47,ry:angle,rz:Math.sin(angle*3)*.54});
+        tints[index].push(.72+.27*(.5+.5*Math.sin(i*3.1+lobe.z)));
+      }
+    }
+    instances('sidewalk-tree-branches',trunkGeometry,barkTone,branchettes,-4159,canopies);
+    canopies.visible=false;
+    if(!globalThis.document?.createElementNS)return;
+    const loader=new T.TextureLoader(options.loadingManager);
+    const map=loader.load(new URL('./assets/finishes/foliage.png',import.meta.url).href,()=>{
+      if(disposed)return;
+      ready=true;
+      updateExterior();
+    });
+    map.colorSpace=T.SRGBColorSpace;textures.add(map);
+    const leafCards=material('#d0dfa1',.95,0,{map,alphaTest:.33,side:T.DoubleSide});
+    leafCards.userData.surface='leaf';
+    for(let i=0;i<2;i++){
+      const patch=geometry(unitPlane.clone()),uv=patch.attributes.uv;
+      for(let v=0;v<uv.count;v++)uv.setX(v,uv.getX(v)*.488+i*.50+.006);
+      const branches=instances('sunlit-leaf-clusters',patch,leafCards,leafEntries[i],-4160,canopies);
+      for(let j=0;j<tints[i].length;j++){
+        const shade=tints[i][j];
+        branches.setColorAt(j,new T.Color().setRGB(shade,shade,.85*shade));
+      }
+    }
+    const glassMap=loader.load(new URL('./assets/finishes/street-glass.png',import.meta.url).href,()=>{
+      if(disposed)return;
+      realGlass=glassMap;
+      updateExterior();
+    });
+    glassMap.colorSpace=T.SRGBColorSpace;textures.add(glassMap);
+  }
   shrubs.forEach((entries,i)=>instances(`park-shrubs-${i}`,crownGeometry,leaves[i],entries,-4150));
   const woodParts=[],benchFrames=[];
   for(const [x,z] of [[-26,-54.3],[-2,-54.3],[30,-54.3]]){
@@ -218,7 +323,7 @@ export function createStreet(T, options = {}) {
   carSpecs.forEach(([x,z,direction,color,speed],index)=>{
     const group=new T.Group();group.name=`street-car-${index+1}`;group.position.set(x,-6.50,z);group.rotation.y=direction<0?Math.PI:0;group.renderOrder=-4010;root.add(group);
     const paint=material(color,.29,.27);
-    addMesh(bodyGeometry,paint,group);addMesh(cabinGeometry,carGlass,group);
+    const body=addMesh(bodyGeometry,paint,group);addMesh(cabinGeometry,carGlass,group);
     addMesh(unitBox,paint,group,-.22,3.045,0,1.85,.10,2.40);
     // The B pillars and narrow sill keep glass from reading as one blue solid block.
     for(const zSide of [-1.176,1.176]){
@@ -226,7 +331,7 @@ export function createStreet(T, options = {}) {
       addMesh(unitBox,paint,group,-.1,1.79,zSide,3.9,.10,.07);
     }
     const wheels=wheelPositions.map(([wx,wy,wz])=>({x:wx,y:wy,z:wz}));
-    instances('car-tyres',wheelGeometry,tyre,wheels,0,group);
+    const tyres=instances('car-tyres',wheelGeometry,tyre,wheels,0,group);
     instances('car-wheel-hubs',hubGeometry,hub,wheels,0,group);
     const spokes=instances('car-wheel-spokes',spokeGeometry,grille,wheels,0,group);
     const lights=[{x:3.57,y:1.30,z:-.94,sx:.20,sy:.29,sz:.61},{x:3.57,y:1.30,z:.94,sx:.20,sy:.29,sz:.61}];
@@ -235,24 +340,73 @@ export function createStreet(T, options = {}) {
     addMesh(unitBox,grille,group,3.65,.99,0,.04,.24,1.2);
     addMesh(unitBox,plate,group,-3.66,1.0,0,.025,.20,.65);
     const shadow=addMesh(unitPlane,contactMaterial,root,x,-6.505,z,8.1,4.3,1);shadow.rotation.x=-Math.PI/2;shadow.renderOrder=-4030;
-    cars.push({group,shadow,spokes,direction,speed,rotation:0});
+    cars.push({group,body,tyres,wheels,shadow,spokes,direction,speed,rotation:0});
   });
+
+  let detailedBody=null,detailedTyre=null;
+  function setTrafficDetail(enabled){
+    if(enabled&&!detailedBody){
+      const panel=new T.Shape();
+      panel.moveTo(-3.45,.48);
+      for(const axle of [-2.25,2.28]){
+        panel.lineTo(axle-.70,.48);
+        panel.bezierCurveTo(axle-.74,1.69,axle+.74,1.69,axle+.70,.48);
+      }
+      panel.lineTo(3.42,.48);
+      panel.quadraticCurveTo(3.6,.54,3.6,.82);
+      panel.bezierCurveTo(3.60,1.39,3.18,1.56,2.72,1.59);
+      panel.quadraticCurveTo(.24,1.83,-2.98,1.71);
+      panel.bezierCurveTo(-3.49,1.64,-3.61,1.36,-3.58,.72);
+      panel.quadraticCurveTo(-3.57,.54,-3.45,.48);
+      detailedBody=geometry(new T.ExtrudeGeometry(panel,{depth:2.66,bevelEnabled:true,
+        bevelSize:.09,bevelThickness:.10,bevelSegments:3,curveSegments:12,steps:1}));
+      detailedBody.translate(0,0,-1.33);
+      detailedTyre=geometry(new T.CylinderGeometry(.66,.66,.30,26));
+      detailedTyre.rotateX(Math.PI/2);
+      const ring=geometry(new T.TorusGeometry(.35,.038,6,24));
+      const chrome=material('#b2afa7',.32,.72),rubberTrim=material('#343739',.74,.20);
+      for(const car of cars){
+        const details=new T.Group();details.name='street-car-trim';car.group.add(details);car.details=details;
+        const trims=[],handles=[];
+        for(const side of [-1,1]){
+          trims.push({x:0,y:1.71,z:side*1.375,sx:6.48,sy:.045,sz:.027},
+            {x:-.17,y:1.28,z:side*1.425,sx:.026,sy:.78,sz:.016},
+            {x:.99,y:1.89,z:side*1.37,sx:.30,sy:.145,sz:.255,ry:side*.20});
+          for(const x of [-1.34,.28])handles.push({x,y:1.46,z:side*1.427,sx:.24,sy:.046,sz:.034});
+        }
+        instances('door-lines-and-mirrors',unitBox,rubberTrim,trims,0,details);
+        instances('door-handles',unitBox,chrome,handles,0,details);
+        instances('polished-wheel-rims',ring,chrome,car.wheels.map(w=>({...w,z:w.z+Math.sign(w.z)*.152})),0,details);
+      }
+    }
+    carGlass.color.set(enabled?'#526775':'#8caaae');
+    for(const car of cars){
+      car.body.geometry=enabled?detailedBody:bodyGeometry;
+      car.tyres.geometry=enabled?detailedTyre:wheelGeometry;
+      if(car.details)car.details.visible=enabled;
+    }
+  }
 
   root.updateMatrixWorld(true);
   const stats={cars:cars.length,buildings:facades.length,trees:treeSites.length,instancedMeshes:0,meshes:0,triangles:0};
   root.traverse(o=>{if(o.isMesh){stats.meshes++;if(o.isInstancedMesh)stats.instancedMeshes++;const count=o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count;stats.triangles+=count/3*(o.isInstancedMesh?o.count:1);}});
+  const carCenter=new T.Vector3(),carHalfSize=new T.Vector3(4.4,2.2,2.5);
   let disposed=false;
   return {
-    root,stats,entry:new T.Vector3(10,-6.5,-20.2),sidewalkZ:-24.5,
-    update(dt) {
+    root,stats,setQuality,entry:new T.Vector3(10,-6.5,-20.2),sidewalkZ:-24.5,
+    update(dt,visibleOutside) {
       if(disposed)return;
       dt=Math.min(.1,Math.max(0,Number(dt)||0));
+      const canSee=typeof visibleOutside==='function'?visibleOutside:null;
       for(const car of cars){
         car.group.position.x+=dt*car.speed*car.direction;
         if(car.group.position.x>76)car.group.position.x=-76;
         else if(car.group.position.x<-76)car.group.position.x=76;
         car.shadow.position.x=car.group.position.x;
         car.rotation-=dt*car.speed/.66;
+        carCenter.copy(car.group.position);carCenter.y+=1.15;
+        car.group.visible=car.shadow.visible=!canSee||canSee(carCenter,carHalfSize);
+        if(!car.group.visible)continue;
         for(let i=0;i<4;i++){
           const p=wheelPositions[i];transform.position.set(p[0],p[1],p[2]+(p[2]<0?-.17:.17));transform.rotation.set(0,0,car.rotation);transform.scale.set(1,1,1);transform.updateMatrix();car.spokes.setMatrixAt(i,transform.matrix);
         }

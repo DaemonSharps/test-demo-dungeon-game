@@ -39,6 +39,7 @@ function makeWorld(){
   const close=action('close-checkout',1.4,2.2,2.03,'checkout',null,checkoutGroup);
   const yes=action('exit-yes',-1.1,1.45,4.03,'exit',null,exitGroup),no=action('exit-no',-.5,1.45,4.03,'exit',null,exitGroup);
   const world={root,basket,interactiveRoots,pickOccluders,colliders:[],bounds:{minX:-5.75,maxX:5.75,minZ:-6.75,maxZ:6.75},spawn:new T.Vector3(0,1.65,5.4),yaw:0,
+    storefrontBounds:new T.Box3(new T.Vector3(-6,0,7),new T.Vector3(6,3.5,7.16)),setQuality:noop,
     checkoutPose:{position:new T.Vector3(1,1.7,4),target:new T.Vector3(1,1.7,2)},checkoutSize:{width:1.38,height:1.62},
     exitPose:{position:new T.Vector3(-.8,1.7,6),target:new T.Vector3(-.8,1.7,4)},exitSize:{width:1.38,height:1.1},
     setBasket(lines){this.basketLines=lines;},setCheckout(view){this.checkoutView=view;pay.visible=!view.paid;remove.visible=!view.paid&&!!view.count;},
@@ -46,16 +47,25 @@ function makeWorld(){
     objects:{product,checkout,exit,pay,remove,close,yes,no,checkoutGroup,exitGroup}};
   return world;
 }
-function setup({balance=1000}={}){
+function setup({balance=1000,desktop=false}={}){
   const host=element(),controls=element(),stick=element(116,116,20,480),knob=element(),quality=element(),windowRef=element(),documentRef=element();
   documentRef.hidden=false;documentRef.getElementById=id=>({'shop-controls':controls,'shop-stick':stick,'shop-stick-knob':knob,'quality-panel':quality}[id]);
   const world=makeWorld();let exitCount=0;const purchases=[];
+  const resumeButton=element();
+  const originalLookup=documentRef.getElementById;
+  documentRef.getElementById=id=>id==='shop-resume-look'?resumeButton:originalLookup(id);
+  if(desktop){
+    windowRef.matchMedia=()=>({matches:true});
+    documentRef.exitPointerLock=()=>{documentRef.pointerLockElement=null;documentRef.emit('pointerlockchange');};
+    host.requestPointerLock=()=>{documentRef.pointerLockElement=host;documentRef.emit('pointerlockchange');};
+  }
   const career={snapshot:()=>({balance}),purchase(cart,token){
     purchases.push({cart,token});const q=quoteCart(cart);
     if(q.total>balance)return {ok:false,reason:'insufficient-funds'};
     balance-=q.total;return {ok:true,total:q.total,balance};
   }};
-  const scope=vm.createContext({T,createShopScene:()=>world,productById,quoteCart,console,Date,Math});
+  const exterior={root:new T.Group(),entry:new T.Vector3(10,-6.5,-20.2),frames:0,setQuality:noop,update(){this.frames++;},dispose:noop};
+  const scope=vm.createContext({T,createShopScene:()=>world,createStreet:()=>exterior,productById,quoteCart,console,Date,Math});
   vm.runInContext(source,scope);
   const experience=scope.createShopExperience(T,{host,career,documentRef,windowRef,onExit:()=>exitCount++});
   experience.enter();
@@ -65,7 +75,7 @@ function setup({balance=1000}={}){
   }
   function click(object,{cancel=false,id=1}={}){const p=point(object);host.emit('pointerdown',{...p,pointerId:id});host.emit(cancel?'pointercancel':'pointerup',{...p,pointerId:id});}
   function tick(seconds=.1){experience.update(seconds,1);}
-  return {host,controls,stick,knob,quality,windowRef,documentRef,world,experience,purchases,career,scope,point,click,tick,get exitCount(){return exitCount;}};
+  return {host,controls,stick,knob,quality,windowRef,documentRef,resumeButton,world,exterior,experience,purchases,career,scope,point,click,tick,get exitCount(){return exitCount;}};
 }
 
 test('walking sweeps cannot cross a shelf or room wall, and can slide along the shelf',()=>{
@@ -156,4 +166,62 @@ test('the full physical checkout remains visible after portrait, landscape and e
     assert(camera.position.y<3.5);
   }
   h.windowRef.emit('keydown',{code:'Escape'});assert.deepEqual(h.experience.snapshot().position,home);assert.equal(h.experience.camera.fov,57);
+});
+
+
+test('desktop pointer lock rotates without a pressed button and releases for checkout and settings',()=>{
+  const h=setup({desktop:true});
+  h.experience.resumeMouseLook();
+  assert.equal(h.host.attributes.get('data-shop-look'),'locked');
+  h.documentRef.emit('mousemove',{movementX:80,movementY:45,buttons:0});
+  assert.equal(h.experience.snapshot().yaw,-.32);
+  assert.equal(h.experience.snapshot().pitch,-.18);
+  h.documentRef.emit('mousemove',{movementX:-80,movementY:-45,buttons:0});
+  h.host.emit('pointerdown',{pointerType:'mouse',clientX:4,clientY:4});
+  h.host.emit('pointerup',{pointerType:'mouse',clientX:4,clientY:4});
+  assert.equal(h.experience.snapshot().count,1,'click uses the crosshair while locked');
+  h.quality.hidden=false;
+  h.experience.setSettingsOpen(true);
+  assert.equal(h.documentRef.pointerLockElement,null);
+  h.documentRef.emit('mousemove',{movementX:200,movementY:0});
+  assert.equal(h.experience.snapshot().yaw,0);
+  h.quality.hidden=true;
+  h.experience.setSettingsOpen(false);
+  assert.equal(h.resumeButton.hidden,false);
+  h.resumeButton.emit('click');
+  assert.equal(h.documentRef.pointerLockElement,h.host);
+  h.documentRef.exitPointerLock();
+  h.click(h.world.objects.checkout);
+  assert.equal(h.experience.snapshot().mode,'checkout');
+  assert.equal(h.documentRef.pointerLockElement,null);
+  h.experience.dispose();
+});
+
+test('the desktop fallback rotates with hover when pointer lock is unavailable',()=>{
+  const h=setup({desktop:true});
+  h.host.requestPointerLock=()=>{h.documentRef.emit('pointerlockerror');};
+  h.experience.resumeMouseLook();
+  assert.equal(h.host.attributes.get('data-shop-look'),'free');
+  h.host.emit('pointermove',{pointerType:'mouse',clientX:200,clientY:200,buttons:0});
+  h.host.emit('pointermove',{pointerType:'mouse',clientX:250,clientY:190,buttons:0});
+  assert.equal(h.experience.snapshot().yaw,-.20);
+  h.windowRef.emit('keydown',{code:'Escape'});
+  assert.equal(h.host.attributes.get('data-shop-look'),'paused');
+});
+
+test('the street draws and updates only when the storefront can appear in frame',()=>{
+  const h=setup({desktop:true});
+  h.experience.setQuality('medium',null,false);
+  h.tick();
+  assert.equal(h.exterior.root.visible,false);
+  assert.equal(h.exterior.frames,0);
+  h.experience.resumeMouseLook();
+  h.documentRef.emit('mousemove',{movementX:Math.PI/.004,movementY:0,buttons:0});
+  h.tick();
+  assert.equal(h.exterior.root.visible,true);
+  assert.equal(h.exterior.frames,1);
+  h.documentRef.emit('mousemove',{movementX:-Math.PI/.004,movementY:0,buttons:0});
+  h.tick();
+  assert.equal(h.exterior.root.visible,false);
+  assert.equal(h.exterior.frames,1);
 });

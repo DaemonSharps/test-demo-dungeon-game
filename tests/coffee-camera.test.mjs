@@ -1,7 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../games/coffee-ritual/assets/three.module.min.js';
-import {createCafeCameraController} from '../games/coffee-ritual/cafe-camera.js';
+import {createCafeCameraController,createFacadeVisibility} from '../games/coffee-ritual/cafe-camera.js';
+
+test('outdoor culling keeps both openings and boxes crossing a pane edge visible',()=>{
+  const view=createFacadeVisibility(T,-5,[[-3,-1,0,3],[1,2,-1,3]]);
+  const center=new T.Vector3(),size=new T.Vector3(.3,.3,.3);
+  view.setEye(new T.Vector3(0,1,0));
+  assert.equal(view.intersects(center.set(0,1,-10),size),false);
+  assert.equal(view.intersects(center.set(-4,1,-10),size),true);
+  assert.equal(view.intersects(center.set(3,1,-10),size),true);
+  assert.equal(view.intersects(center.set(-1.86,1,-10),size),true);
+  assert.equal(view.intersects(center.set(0,1,-5.2),size),true);
+  view.setEye(new T.Vector3(2,1,0));
+  assert.equal(view.intersects(center.set(0,1,-10),size),true);
+});
 
 test('camera remains below the ceiling and inside all walls through portrait, zoom and pan extremes',()=>{
   const camera=new T.PerspectiveCamera(43,1,.1,180);

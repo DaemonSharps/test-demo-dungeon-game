@@ -191,3 +191,21 @@ test('responsive checkout keeps seven readable rows and large pay/back targets w
   }
   assert.equal(maps.size,2,'both orientation textures are preallocated and reused');shop.dispose();
 });
+
+
+test('both storefront windows are glazed openings and physical signs use square pixels',()=>{
+  const shop=createShopScene(T),ray=new T.Raycaster();
+  for(const name of ['shop-window-left','shop-window-right']){
+    const frame=shop.root.getObjectByName(name),pane=frame.getObjectByName('shop-window-pane');
+    assert.ok(pane.material.transparent);assert.equal(pane.castShadow,false);
+    const front=new T.Vector3(frame.position.x+.4,frame.position.y,6.49);
+    ray.set(front,new T.Vector3(0,0,1));
+    assert.ok(ray.intersectObject(pane).length>0);
+    assert.equal(ray.intersectObjects(shop.pickOccluders).length,0,'the wall leaves the sightline open');
+  }
+  for(const signName of ['ВОДА  ·  БАКАЛЕЯ  ·  СВЕЖИЙ ХЛЕБ','БЕРЕЖНО','ЛИСТ','ВЫХОД']){
+    const face=shop.root.getObjectByName('shop-sign-'+signName),image=face.material.map.image;
+    assert.ok(Math.abs(image.height-(image.width/face.scale.x*face.scale.y))<2);
+  }
+  shop.dispose();
+});

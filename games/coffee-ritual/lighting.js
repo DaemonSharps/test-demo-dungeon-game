@@ -1,12 +1,16 @@
 /* One shadow-casting sun, a baked reflection environment, and cheap contact cues. */
-export function createCafeLighting(T,renderer,scene,profile) {
-  let quality=profile.quality||'medium';
+import {captureRoomProbe} from './reflection-probe.js?v=20261130-session';
+export function createCafeLighting(T,renderer,scene,profile,loadingManager) {
+  let quality=profile.quality||'medium',shadowTime=-Infinity;
+  let shadowPending=false,wasMoving=false;
   const sky=new T.HemisphereLight(0xdce9f4,0xa98e7a,1.05);scene.add(sky);
   const sun=new T.DirectionalLight(0xffe4c1,3.1);sun.name='afternoon-window-sun';
   sun.position.set(-22,22,-42);sun.target.position.set(0,-2,-10);sun.castShadow=!profile.canvas;
   Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:105});
+  sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(profile.shadowSize,profile.shadowSize);
   sun.shadow.normalBias=.045;sun.shadow.bias=-.00015;sun.shadow.radius=2;
+  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
   scene.add(sun,sun.target);
   const bounce=new T.DirectionalLight(0xffeee3,.42);bounce.position.set(6,8,12);scene.add(bounce);
   scene.fog=new T.Fog(0xc6d7da,65,165);
@@ -58,21 +62,83 @@ export function createCafeLighting(T,renderer,scene,profile) {
     patch=new T.Mesh(geometry,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide}));
     patch.name='window-light-on-floor';patch.renderOrder=-2980;scene.add(patch);
   }
-  let shadowTime=-1;
+  // Daylight scattered through a nearby tree. The cookie modulates illumination on
+  // the actual room geometry; the spotlight shadow keeps the tools grounded.
+  let windowLight=null,roomProbe=null;
+  const hdrSupported=!profile.canvas&&!!(renderer.extensions?.has('EXT_color_buffer_float')
+    ||renderer.extensions?.has('EXT_color_buffer_half_float'));
+  const probeLights=[
+    {size:[7,6],position:[-9,4,-19.8],gain:6.2,color:0xffead0},
+    {size:[2.6,6],position:[-7,4,5],gain:4.3,color:0xffe7c9},
+    {size:[1.4,5],position:[6,3.4,4],gain:2.8,color:0xe5edff},
+    {size:[3.7,3.6],position:[0,1.5,8.6],gain:2.05,color:0xfff5e9},
+    {size:[5,3],position:[3.3,8.8,-3.4],gain:2.7,color:0xffe5cb},
+    {size:[1.2,6.5],position:[-3.4,1.0,4.7],gain:.8,color:0x514641},
+    {size:[2,.8],position:[1,-.16,3.5],gain:.6,color:0x8b6549}
+  ];
+  function setWindowLight(enabled){
+    if(profile.canvas)return;
+    if(enabled&&!windowLight){
+      windowLight=new T.SpotLight(0xffe1b8,415,46,.83,.70,1.65);
+      windowLight.position.set(-10,6.6,-12.8);windowLight.target.position.set(-2.8,-.20,1);
+      new T.TextureLoader(loadingManager).load(new URL('./assets/finishes/canopy.png',import.meta.url).href,map=>{
+        if(windowLight)windowLight.map=map;
+        else map.dispose();
+      });
+      scene.add(windowLight,windowLight.target);
+    }
+    if(windowLight)windowLight.visible=enabled;
+  }
+
   return {sun,sky,environment,setQuality(next){
     quality=next.quality;
+    const ultra=quality==='ultra'&&!next.canvas;
+    setWindowLight(ultra);
+    if(ultra){
+      sun.position.set(.2,8.6,-40);sun.target.position.set(-14,.45,-4);
+    }else{
+      sun.position.set(-22,22,-42);sun.target.position.set(0,-2,-10);
+    }
+    sun.intensity=ultra?2.7:3.1;sky.intensity=ultra?.93:1.05;
+    sun.shadow.radius=ultra?48:2;
+    sun.shadow.intensity=ultra?.87:1;
+    bounce.intensity=ultra?.57:.42;
+    bounce.position.set(ultra?-5:6,8,12);
+    renderer.toneMappingExposure=ultra?1.07:1.05;
     if(sun.shadow.mapSize.x!==next.shadowSize){
       sun.shadow.map?.dispose();sun.shadow.map=null;
       sun.shadow.mapPass?.dispose();sun.shadow.mapPass=null;
       sun.shadow.mapSize.set(next.shadowSize,next.shadowSize);
     }
+    sun.shadow.needsUpdate=true;
     renderer.shadowMap.needsUpdate=true;
-  },update(time){
-    const interval=quality==='high'?.05:quality==='low'?.25:.14;
-    if(time-shadowTime>interval){renderer.shadowMap.needsUpdate=true;shadowTime=time;}
+    if(!next.canvas){
+      if(ultra&&!roomProbe&&hdrSupported){
+        roomProbe=captureRoomProbe(T,renderer,[.9,2.15,1.55],{
+          room:{size:[30,15.5,30],position:[0,1.25,-4.5],color:0xc29b8f},
+          floor:{size:[30,30],position:[0,-6.47,-4.5],color:0x9f7960},
+          lights:probeLights
+        });
+      }
+      scene.environment=ultra&&roomProbe?roomProbe.texture:environment.texture;
+      scene.environmentIntensity=ultra?.76:.82;
+    }
+  },update(time,moving=true){
+    if(profile.canvas)return;
+    // Include a final update after a moving object settles. A quiet room
+    // keeps its directional depth map instead of redrawing it on a timer.
+    shadowPending||=moving||wasMoving;
+    wasMoving=moving;
+    const interval=quality==='ultra'?.14:quality==='high'?.05:quality==='low'?.25:.14;
+    if(shadowPending&&time-shadowTime>interval){
+      sun.shadow.needsUpdate=true;
+      renderer.shadowMap.needsUpdate=true;
+      shadowTime=time;shadowPending=false;
+    }
   },dispose(){
-    if(environment&&scene.environment===environment.texture)scene.environment=null;
-    environment?.dispose();sun.shadow.dispose();
+    if(scene.environment===environment?.texture||scene.environment===roomProbe?.texture)scene.environment=null;
+    roomProbe?.dispose();environment?.dispose();sun.shadow.dispose();
+    if(windowLight){windowLight.map?.dispose();windowLight.shadow.dispose();windowLight.removeFromParent();windowLight.target.removeFromParent();windowLight=null;}
     for(const object of [sun,sun.target,sky,bounce,patch])object?.removeFromParent();
     if(patch){patch.material.map.dispose();patch.material.dispose();patch.geometry.dispose();}
   }};

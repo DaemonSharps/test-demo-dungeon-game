@@ -1,6 +1,8 @@
 /* Continuous, reusable café characters. The body is one welded surface, bound
    to a small skeleton; hair and facial details are ordinary bone attachments. */
 
+import {createCustomerFace} from './customer-face.js?v=20261130-refined';
+
 export const CUSTOMER_PROFILES = Object.freeze([
   Object.freeze({id:'mira',name:'Мира',ageGroup:'adult',appearance:'rose-knit-bob',heightScale:1,width:.95,headScale:1,skin:'#deb294',top:'#bd8392',pants:'#48555b',hair:'#49362d',accent:'#e8d8bf',shoes:'#d8c9b4',style:'sweater',hairStyle:'bob',headTop:9.22}),
   Object.freeze({id:'lev',name:'Лев',ageGroup:'adult',appearance:'navy-overshirt-glasses',heightScale:1.05,width:1.06,headScale:.98,skin:'#b78462',top:'#526979',pants:'#aa9678',hair:'#302c29',accent:'#e8e0cb',shoes:'#443e39',style:'overshirt',hairStyle:'short',headTop:9.22}),
@@ -20,13 +22,18 @@ export function createCustomerLibrary(T,{canvas=false}={}){
   const keep=g=>(geometries.add(g),g);
   const colorCache=new Map();
   const color=hex=>{if(!colorCache.has(hex))colorCache.set(hex,new T.Color(hex));return colorCache.get(hex);};
-  function material(hex,roughness=.78,basic=false){
-    const key=`${hex}:${roughness}:${basic}`;
-    if(!materials.has(key))materials.set(key,basic?new T.MeshBasicMaterial({color:hex}):new T.MeshStandardMaterial({color:hex,roughness}));
+  function material(hex,roughness=.78,basic=false,vertexColors=false){
+    const key=`${hex}:${roughness}:${basic}:${vertexColors}`;
+    if(!materials.has(key))materials.set(key,basic?new T.MeshBasicMaterial({color:hex}):new T.MeshStandardMaterial({color:hex,roughness,vertexColors}));
     return materials.get(key);
   }
   const bodyMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.86});materials.set('body',bodyMaterial);
   bodyMaterial.userData.customerCloth=true;
+  const cloth=new T.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.89});
+  cloth.userData.surface='fabric';materials.set('detailed-cloth',cloth);
+  const exposedSkin=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.66});
+  exposedSkin.userData.surface='skin';materials.set('detailed-skin',exposedSkin);
+  const faces=new Map();
   const sphere=keep(new T.SphereGeometry(1,14,10));
   const hairCap=keep(new T.SphereGeometry(1,24,12,0,Math.PI*2,0,1));
   // A hairline is high over the forehead, longer at the temples and nape.
@@ -43,8 +50,9 @@ export function createCustomerLibrary(T,{canvas=false}={}){
   const smileGeo=keep(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-.125,0,0),new T.Vector3(0,-.036,.008),new T.Vector3(.125,0,0)]),8,.014,5,false));
   const scarfGeo=keep(new T.TorusGeometry(.32,.10,6,20));
 
-  function bodyGeometry(profile){
-    if(geometryCache.has(profile.id))return geometryCache.get(profile.id);
+  function bodyGeometry(profile,detailed=false){
+    const key=detailed?profile.id+'-detailed':profile.id;
+    if(geometryCache.has(key))return geometryCache.get(key);
     const shapes=[],w=profile.width,h=profile.headScale;
     const ellipsoid=(cx,cy,cz,rx,ry,rz,kind,bone)=>shapes.push({type:0,cx,cy,cz,rx,ry,rz,kind,bone});
     const capsule=(a,b,r0,r1,kind,first,last)=>{
@@ -56,15 +64,18 @@ export function createCustomerLibrary(T,{canvas=false}={}){
     ellipsoid(0,6.52,0,.96*w,.70,.52,'top',2);
     if(profile.style==='coat')ellipsoid(0,4.55,.015,.84,.78,.50,'top',0);
     capsule([0,7.02,0],[0,7.97,.025],.26,.24,'skin',3,4);
-    ellipsoid(0,8.38,.04,.64*h,.78*h,.59*h,'skin',4);
-    ellipsoid(0,8.27,.625*h,.10,.14,.14,'skin',4);
+    if(!detailed){
+      ellipsoid(0,8.38,.04,.64*h,.78*h,.59*h,'skin',4);
+      ellipsoid(0,8.27,.625*h,.10,.14,.14,'skin',4);
+    }
     for(const side of [-1,1]){
-      ellipsoid(side*.625*h,8.34,.035,.115,.175,.13,'skin',4);
+      if(!detailed)ellipsoid(side*.625*h,8.34,.035,.115,.175,.13,'skin',4);
       const upper=side<0?5:8,lower=upper+1,hand=upper+2,thigh=side<0?11:14,shin=thigh+1,foot=thigh+2;
       capsule(REST[upper],REST[lower],.34*w,.285*w,'top',upper,lower);
       capsule(REST[lower],REST[hand],.285*w,.215*w,'sleeve',lower,hand);
       const wrist=REST[hand];
-      ellipsoid(wrist[0]+side*.07,wrist[1]-.22,wrist[2]+.025,.22*w,.34,.23,'skin',hand);
+      ellipsoid(wrist[0]+side*.07,wrist[1]-.22,wrist[2]+.025,(detailed?.18:.22)*w,.34,detailed?.17:.23,'skin',hand);
+      if(detailed)ellipsoid(wrist[0]-side*.075,wrist[1]-.15,wrist[2]+.094,.097*w,.16,.10,'skin',hand);
       capsule(REST[thigh],REST[shin],.385*w,.31*w,'pants',thigh,shin);
       capsule(REST[shin],REST[foot],.31*w,.245*w,'pants',shin,foot);
       ellipsoid(side*.51,.245,.32,.31*w,.245,.52,'shoes',foot);
@@ -80,7 +91,8 @@ export function createCustomerLibrary(T,{canvas=false}={}){
     function field(x,y,z){let d=100;for(const shape of shapes)d=smoothMin(d,distance(shape,x,y,z));return d;}
     // Marching tetrahedra uses a single edge cache across cells: shoulder,
     // crotch and joint vertices are shared, rather than overlapping primitives.
-    const step=.26,minX=-2.95,minY=-.10,minZ=-.95,nx=24,ny=39,nz=9;
+    const step=detailed?.20:.26,minX=-2.95,minY=-.10,minZ=-.95;
+    const nx=detailed?31:24,ny=detailed?43:39,nz=detailed?11:9;
     const total=nx*ny*nz,values=new Float32Array(total),coords=new Float32Array(total*3);
     const gid=(x,y,z)=>(z*ny+y)*nx+x;
     for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
@@ -111,12 +123,12 @@ export function createCustomerLibrary(T,{canvas=false}={}){
         else if(inside.length===2){const a=vertex(inside[0],outside[0]),b=vertex(inside[0],outside[1]),c=vertex(inside[1],outside[0]),d=vertex(inside[1],outside[1]);triangle(a,b,c);triangle(b,d,c);}
       }
     }
-    const skinIndices=[],skinWeights=[],colors=[],weights=new Float64Array(17),distances=new Float64Array(shapes.length);
+    const skinIndices=[],skinWeights=[],colors=[],uvs=[],skinFlags=[],weights=new Float64Array(17),distances=new Float64Array(shapes.length);
     const skin=color(profile.skin),top=color(profile.top),pants=color(profile.pants),shoes=color(profile.shoes),accent=color(profile.accent);
     for(let v=0;v<positions.length;v+=3){
       const x=positions[v],y=positions[v+1],z=positions[v+2];weights.fill(0);let nearest=100;
       for(let j=0;j<shapes.length;j++){distances[j]=distance(shapes[j],x,y,z);nearest=Math.min(nearest,distances[j]);}
-      let r=0,g=0,b=0,sum=0;
+      let r=0,g=0,b=0,sum=0,skinShare=0;
       for(let j=0;j<shapes.length;j++){
         const s=shapes[j],share=Math.exp(-Math.max(0,distances[j]-nearest)*18);if(share<.0001)continue;
         let tint=s.kind==='skin'?skin:s.kind==='pants'?pants:s.kind==='shoes'?shoes:top;
@@ -135,17 +147,33 @@ export function createCustomerLibrary(T,{canvas=false}={}){
         }
         if((s.kind==='top'||s.kind==='sleeve')&&z>.34&&y>4.7&&y<7&&Math.abs(x)<(profile.style==='overshirt'?.20:profile.style==='coat'?.12:0))tint=accent;
         if(s.kind==='shoes'&&y<.16)tint=accent;
+        if(tint===skin)skinShare+=share;
         r+=tint.r*share;g+=tint.g*share;b+=tint.b*share;sum+=share;
       }
       const ranked=Array.from(weights,(weight,index)=>({weight,index})).sort((a,b)=>b.weight-a.weight).slice(0,4),weightSum=ranked.reduce((s,x)=>s+x.weight,0)||1;
       for(const entry of ranked){skinIndices.push(entry.index);skinWeights.push(entry.weight/weightSum);}
-      colors.push(r/sum,g/sum,b/sum);
+      const isSkin=skinShare>sum*.58;
+      const folds=1-(detailed&&!isSkin?.11*(.5+.5*Math.sin(y*12+x*x*4+z*5))**5:0);
+      colors.push(folds*r/sum,folds*g/sum,folds*b/sum);
+      if(detailed){uvs.push(x*.5+z*.36,y*.48);skinFlags.push(isSkin?1:0);}
     }
     const geometry=keep(new T.BufferGeometry());
     geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(skinIndices,4));geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(skinWeights,4));geometry.setIndex(indices);
+    if(detailed){
+      geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+      const fabricIndices=[],skinFaces=[];
+      for(let i=0;i<indices.length;i+=3){
+        const [a,b,c]=[indices[i],indices[i+1],indices[i+2]];
+        const facesForMaterial=skinFlags[a]+skinFlags[b]+skinFlags[c]>=2?skinFaces:fabricIndices;
+        facesForMaterial.push(a,b,c);
+      }
+      geometry.setIndex(fabricIndices.concat(skinFaces));
+      geometry.addGroup(0,fabricIndices.length,0);
+      geometry.addGroup(fabricIndices.length,skinFaces.length,1);
+    }
     geometry.computeBoundingBox();geometry.computeBoundingSphere();geometry.userData.customerContinuous=true;geometry.userData.customerProfile=profile.id;
-    geometryCache.set(profile.id,geometry);return geometry;
+    geometryCache.set(key,geometry);return geometry;
   }
 
   function create(index=0){
@@ -221,8 +249,25 @@ export function createCustomerLibrary(T,{canvas=false}={}){
       root.updateMatrixWorld(true);skeleton.update();
     }
     function getHandPoint(side,target){return target.copy(side<0?wristL:wristR).multiplyScalar(profile.heightScale).add(root.position);}
-    const actor={root,mesh,bones:boneByName,head,profile,setPose,getHandPoint};instances.add(actor);setPose();return actor;
+    const standardHead=[...head.children];
+    let detailedHead=null,detailed=false;
+    function setDetailed(value){
+      if(value===detailed)return;
+      if(value&&!detailedHead){
+        if(!faces.has(profile.id))faces.set(profile.id,createCustomerFace(T,profile,keep,material));
+        detailedHead=faces.get(profile.id).clone(true);head.add(detailedHead);
+        detailedHead.traverse(object=>{object.userData.noBatch=true;});
+      }
+      for(const part of standardHead)part.visible=!value;
+      if(detailedHead)detailedHead.visible=value;
+      mesh.geometry=bodyGeometry(profile,value);
+      mesh.material=value?[cloth,exposedSkin]:bodyMaterial;
+      if(value&&!mesh.boundingSphere)mesh.boundingSphere=new T.Sphere(new T.Vector3(0,4.4,0),5.85);
+      mesh.frustumCulled=value;
+      detailed=value;
+    }
+    const actor={root,mesh,bones:boneByName,head,profile,setPose,getHandPoint,setDetailed};instances.add(actor);setPose();return actor;
   }
-  function dispose(){if(disposed)return;disposed=true;for(const actor of instances){actor.mesh.skeleton.dispose();actor.root.removeFromParent();}instances.clear();for(const g of geometries)g.dispose();for(const m of materials.values())m.dispose();geometryCache.clear();geometries.clear();materials.clear();}
-  return {create,dispose};
+  function dispose(){if(disposed)return;disposed=true;for(const actor of instances){actor.mesh.skeleton.dispose();actor.root.removeFromParent();}instances.clear();for(const g of geometries)g.dispose();for(const m of materials.values())m.dispose();geometryCache.clear();faces.clear();geometries.clear();materials.clear();}
+  return {create,dispose,setQuality(level){for(const actor of instances)actor.setDetailed(level==='ultra'&&!canvas);}};
 }

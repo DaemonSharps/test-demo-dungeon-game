@@ -5,7 +5,7 @@ import test from 'node:test';
 import * as T from '../games/coffee-ritual/assets/three.module.min.js';
 import {createModels} from '../games/coffee-ritual/models.js';
 import {createCafeRoom} from '../games/coffee-ritual/cafe-room.js';
-import {createCafeCameraController} from '../games/coffee-ritual/cafe-camera.js';
+import {createCafeCameraController,createFacadeVisibility} from '../games/coffee-ritual/cafe-camera.js';
 import {createVisitors,PATIENCE_SECONDS} from '../games/coffee-ritual/visitors.js';
 import {CanvasRenderer} from '../games/coffee-ritual/canvas-renderer.js';
 import {createGameRenderer} from '../games/coffee-ritual/renderer-setup.js';
@@ -22,7 +22,7 @@ import {createStreet} from '../games/coffee-ritual/street.js';
 import {createCafeAtmosphere} from '../games/coffee-ritual/atmosphere.js';
 import {createCafeLighting} from '../games/coffee-ritual/lighting.js';
 import {createCafeSurfaceMaterials} from '../games/coffee-ritual/surface-materials.js';
-import {qualityProfile,createRenderBudget,batchStaticMeshes} from '../games/coffee-ritual/render-quality.js';
+import {qualityProfile,createRenderBudget,batchStaticMeshes,sortOpaqueInteriorFirst,freezeStaticTransforms,batchStaticShadowCasters} from '../games/coffee-ritual/render-quality.js';
 const noop=()=>{};
 function element(){
   const listeners=new Map();
@@ -40,11 +40,17 @@ globalThis.document=document;globalThis.window={};
 let now=0;
 let orderSamples=[0,.4,.8];
 const testVisitors=(T,options)=>createVisitors(T,{...options,random:()=>orderSamples.shift()??0});
-const scope=vm.createContext({CafeCareer,createShiftUI,createShopExperience,createCafeSurfaceMaterials,createCafeCameraController,createSceneAntialiasing,readQuality,createQualitySettings,createGameRenderer,createCafeAtmosphere,createStreet,createCafeLighting,qualityProfile,createRenderBudget,batchStaticMeshes,T,createModels,createCafeRoom,createVisitors:testVisitors,CanvasRenderer,CoffeeAudio,CafeState,DRINKS,document,window:{},matchMedia:()=>({matches:false}),devicePixelRatio:1,ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){this.fn();}},performance:{now:()=>now},requestAnimationFrame:noop,setTimeout:noop,console});
-const source=fs.readFileSync(new URL('../games/coffee-ritual/app.js',import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'');
-vm.runInContext(source,scope,{filename:'actual-app.js'});
+const scope=vm.createContext({CafeCareer,createShiftUI,createShopExperience,createCafeSurfaceMaterials,createCafeCameraController,createFacadeVisibility,createSceneAntialiasing,readQuality,createQualitySettings,createGameRenderer,createCafeAtmosphere,createStreet,createCafeLighting,qualityProfile,createRenderBudget,batchStaticMeshes,sortOpaqueInteriorFirst,freezeStaticTransforms,batchStaticShadowCasters,T,createModels,createCafeRoom,createVisitors:testVisitors,CanvasRenderer,CoffeeAudio,CafeState,DRINKS,document,window:{},matchMedia:()=>({matches:false}),devicePixelRatio:1,ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){this.fn();}},performance:{now:()=>now},requestAnimationFrame:noop,setTimeout:noop,console});
+const moduleSource=name=>fs.readFileSync(new URL('../games/coffee-ritual/'+name,import.meta.url),'utf8')
+  .replace(/^import .*;\s*$/gm,'').replace(/^export (?=(?:async )?function )/gm,'');
+vm.runInContext(moduleSource('cafe-location.js')+'\n'+moduleSource('app.js'),scope,{filename:'actual-app.js'});
 const run=code=>vm.runInContext(code,scope);
-run('renderer.render=()=>scene.updateMatrixWorld(true); scene.updateMatrixWorld(true);');
+const openCafe=()=>run('openLocation("cafe",createCafeLocation)');
+const openShop=()=>run('openLocation("shop",createShopExperience)');
+host.appendChild=child=>{host.child=child;child.remove=()=>{host.child=null;};};
+run(`connectMenu({career:new CafeCareer()});
+  renderer.render=world=>world.updateMatrixWorld(true);
+  function returnToMenu(){career.returnToMenu();renderCareer(true);}`);
 const canvas=run('renderer.domElement');
 const step=(seconds)=>{for(let i=0;i<Math.ceil(seconds/.04);i++){now+=40;run(`frame(${now})`);}};
 const point=code=>run(`screen(${code})`);
@@ -69,11 +75,31 @@ function cancelPourChecks(kind){
 function awaitOrder(id){for(let i=0;i<1500;i++){if(run(`visitors.canReceive()&&visitors.order?.id==='${id}'`))return;step(.04);}throw new Error(`No waiting order ${id}`);}
 const results=[];
 
-test('scene integration: all three drinks, dial gestures, pouring cancellation, and street customer handoff',()=>{
+test('the shop can open before the cafe is built and the menu has no canvas or scene updates',async()=>{
+  assert.equal(run('scene'),null);
+  assert.equal(run('shop'),null);
+  assert.equal(host.child,undefined);
+  step(.12);
+  assert.equal(run('elapsed'),0);
+  assert.equal(await openShop(),true);
+  assert.equal(run('scene'),null);
+  assert.equal(host.child,canvas);
+  assert.equal(run('leaveShop()'),true);
+  assert.equal(host.child,null);
+  assert.equal(run('scene'),null);
+});
+
+test('scene integration: all three drinks, dial gestures, pouring cancellation, and street customer handoff',async()=>{
+run('prepareCafe(createCafeLocation)');
+const glass=run("models.doseCup.getObjectByName('grinder-smoked-bowl').material");
+assert.equal(glass.userData.screenReflection,true);
+assert.equal(glass.transparent,true);
+assert.ok(glass.opacity<.3);
+assert.equal(glass.transmission??0,0,'thin glass must avoid a second opaque-scene draw');
 assert.equal(run('career.phase'),'menu');assert.equal(run('visitors.order'),null);
 run('clickAction("power")');assert.equal(run('game.power'),false,'preparation cannot begin in the menu');
 step(2);assert.equal(run('career.snapshot().totals.shifts'),0);
-assert.equal(run('startShift()'),true);
+assert.equal(await openCafe(),true);
 prepare();awaitOrder('espresso');
 assert.equal(run('models.brewButton'),undefined);
 assert.equal(run('modeFromAngle(.9)'),'steam');assert.equal(run('modeFromAngle(0)'),'heat');assert.equal(run('modeFromAngle(-.9)'),'brew');
@@ -123,7 +149,7 @@ test('manual graphics changes preserve a live brew, cup, customer and pointer ma
   const order=run('visitors.order'),coffeeBefore=run('game.cupCoffee'),servedBefore=run('game.served');
   const knob=knobPoint(0);
   assert.equal(run('game.brewing'),true);
-  for(const level of ['low','high','medium']){
+  for(const level of ['low','high','ultra','medium']){
     run(`applyQuality('${level}')`);
     assert.equal(run('profile.quality'),level);
     assert.equal(run('renderer.quality'),level);
@@ -230,7 +256,7 @@ test('pointer tamping keeps the metal base on the deforming coffee surface acros
   assert.equal(run('game.install()'),true,'the completed gesture produces a usable espresso puck');
 });
 
-test('shift transitions preserve stock, reject wrong drinks without payment and expire a waiting customer',()=>{
+test('shift transitions preserve stock, reject wrong drinks without payment and expire a waiting customer',async()=>{
   const savedScene=run('scene'),savedRenderer=run('renderer'),savedVisitors=run('visitors.root');
   const remainingStock=run('career.snapshot().stock');
   const firstReport=run('finishShift("manual")');
@@ -243,7 +269,7 @@ test('shift transitions preserve stock, reject wrong drinks without payment and 
   assert.deepEqual(run('career.snapshot().stock'),remainingStock,'the menu spends no ingredients');
   assert.equal(run('career.snapshot().totals.shifts'),1);
   orderSamples=[.4,0];
-  assert.equal(run('startShift()'),true);
+  assert.equal(await openCafe(),true);
   assert.equal(run('scene'),savedScene);assert.equal(run('renderer'),savedRenderer);assert.equal(run('visitors.root'),savedVisitors);
   assert.deepEqual(run('career.snapshot().stock'),remainingStock,'a new shift never grants another starter kit');
   assert.equal(run('game.served'),0);assert.equal(run('career.snapshot().shift.sold'),0);
@@ -272,8 +298,8 @@ test('shift transitions preserve stock, reject wrong drinks without payment and 
   assert.equal(report.wrong,1);assert.equal(report.lost,1);
 });
 
-test('the 240-second boundary and stock exhaustion settle once and stop preparation',()=>{
-  run('returnToMenu()');orderSamples=[0];assert.equal(run('startShift()'),true);
+test('the 240-second boundary and stock exhaustion settle once and stop preparation',async()=>{
+  run('returnToMenu()');orderSamples=[0];assert.equal(await openCafe(),true);
   const shiftsBefore=run('career.snapshot().totals.shifts');
   // The wall clock can advance far more than the .1s visual simulation cap.
   now+=250000;run(`frame(${now})`);
@@ -284,13 +310,13 @@ test('the 240-second boundary and stock exhaustion settle once and stop preparat
   assert.equal(run('career.snapshot().totals.shifts'),shiftsBefore+1);
   const balance=run('career.snapshot().balance');run('finishShift("manual")');step(.2);
   assert.equal(run('career.snapshot().balance'),balance,'later frames never settle the same shift twice');
-  run('returnToMenu()');orderSamples=[0];assert.equal(run('startShift()'),true);awaitOrder('espresso');
+  run('returnToMenu()');orderSamples=[0];assert.equal(await openCafe(),true);awaitOrder('espresso');
   run('visitors.update(0,undefined,{patienceDt:visitors.remainingPatience-.5});career.tick(career.remaining-.75)');
   now+=1000;run(`frame(${now})`);
   assert.equal(run('career.report.reason'),'time');
   assert.equal(run('career.report.lost'),1,'a guest deadline before closing is included in the final report');
   assert.equal(run('career.report.sold'),0);
-  run('returnToMenu()');assert.equal(run('startShift()'),true);
+  run('returnToMenu()');assert.equal(await openCafe(),true);
   const milkAtStart=run('career.snapshot().stock.milk');
   run('career.consume("milk",career.snapshot().stock.milk-1)');
   run('clickAction("milk")');
@@ -302,17 +328,17 @@ test('the 240-second boundary and stock exhaustion settle once and stop preparat
   assert.equal(run('career.report.used.milk'),milkAtStart);
   assert.equal(run('game.grinding||game.brewing||game.steaming'),false);
   assert.equal(run('drag'),null);assert.equal(run('pointers.size'),0);
-  run('returnToMenu()');assert.equal(run('startShift()'),false,'stock is not silently refilled without a purchase');
+  run('returnToMenu()');assert.equal(await openCafe(),false,'stock is not silently refilled without a purchase');
 });
 
-test('the store reuses the renderer, pauses cafe work, restores depleted stock and returns to a playable shift',()=>{
+test('the store reuses the renderer, pauses cafe work, restores depleted stock and returns to a playable shift',async()=>{
   const savedScene=run('scene'),savedRenderer=run('renderer'),balanceBefore=run('career.snapshot().balance');
   const shiftsBefore=run('career.snapshot().totals.shifts');
   assert.equal(run('career.snapshot().stock.milk'),0);
-  assert.equal(run('enterShop()'),true);assert.equal(run('career.phase'),'shop');assert.equal(run('shop.active'),true);
+  assert.equal(await openShop(),true);assert.equal(run('career.phase'),'shop');assert.equal(run('shop.active'),true);
   const experience=run('shop'),storeScene=run('shop.scene');
-  assert.equal(run('enterShop()'),false,'an active location is not rebuilt by another click');
-  assert.equal(run('startShift()'),false,'a cafe shift cannot run behind the store');
+  assert.equal(await openShop(),false,'an active location is not rebuilt by another click');
+  assert.equal(await openCafe(),false,'a cafe shift cannot run behind the store');
   step(4);
   assert.equal(run('career.snapshot().totals.shifts'),shiftsBefore);
   assert.equal(run('career.snapshot().balance'),balanceBefore,'browsing adds no rent or electricity');
@@ -327,11 +353,56 @@ test('the store reuses the renderer, pauses cafe work, restores depleted stock a
     assert.deepEqual(run('shop.camera.position.toArray()'),position);assert.deepEqual(run('career.snapshot()'),afterPurchase);
   }
   assert.equal(run('leaveShop()'),true);assert.equal(run('shop.active'),false);assert.equal(run('career.phase'),'menu');
-  assert.equal(run('career.canStart'),true);assert.equal(run('enterShop()'),true);assert.equal(run('shop'),experience);
+  assert.equal(run('career.canStart'),true);assert.equal(await openShop(),true);assert.equal(run('shop'),experience);
   assert.equal(run('shop.snapshot().count'),0,'every visit starts with an empty unpaid basket');
   assert.equal(run('career.snapshot().stock.milk'),1000,'paid goods survive the next visit');
-  run('leaveShop()');assert.equal(run('startShift()'),true);
+  run('leaveShop()');assert.equal(await openCafe(),true);
   run('clickAction("milk")');assert.equal(run('career.snapshot().stock.milk'),700);
   const report=run('finishShift("manual")');assert.equal(report.prepaidCosts,30);
   assert.equal(report.costs.milk,30);assert.equal(report.cashExpenses,report.expenses-30,'restocked milk is never charged a second time');
+});
+
+test('Ultra waits for textures and its opening frame before activating either location',async()=>{
+  run(`connectMenu({career:new CafeCareer()});
+    const warmupFrames=[],progressMessages=[];
+    requestAnimationFrame=resolve=>{warmupFrames.push(resolve);};
+    const openUltra=(name,factory)=>openLocation(name,factory,'ultra',message=>progressMessages.push(message));`);
+  let warmViews=[];
+  const pipeline=run('antialiasing');
+  pipeline.render=(world,view)=>{warmViews.push({world,view,phase:run('career.phase'),attached:host.child});};
+  for(const [name,factory,phase] of [['cafe','createCafeLocation','shift'],['shop','createShopExperience','shop']]){
+    run('loadingManager.itemStart("test-texture");progressMessages.length=0;warmupFrames.length=0');
+    const startElapsed=run('elapsed');
+    const opening=run(`openUltra('${name}',${factory})`);
+    await Promise.resolve();
+    assert.equal(run('progressMessages.at(-1)'),'Загружаем текстуры…');
+    assert.equal(run('warmupFrames.length'),0);
+    assert.equal(run('career.phase'),'menu');
+    assert.equal(run('shop.active'),false);
+    assert.equal(host.child,null);
+    assert.equal(run('visitors.order'),null);
+    step(8);
+    assert.equal(run('elapsed'),startElapsed);
+
+    run('loadingManager.itemEnd("test-texture")');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(run('progressMessages.at(-1)'),'Готовим первый кадр…');
+    assert.equal(run('warmupFrames.length'),1);
+    assert.equal(run('career.phase'),'menu');
+    run('warmupFrames.shift()()');
+    assert.equal(await opening,true);
+    assert.equal(run('career.phase'),phase);
+    assert.equal(host.child,canvas);
+    const [world,view]=name==='cafe'?[run('scene'),run('camera')]:[run('shop.scene'),run('shop.camera')];
+    assert.deepEqual(warmViews,[{world,view,phase:'menu',attached:null}]);
+    warmViews=[];
+    if(name==='cafe'){
+      assert.equal(run('career.remaining'),240);
+      assert.equal(run('visitors.order'),null);
+      run('finishShift("manual");returnToMenu()');
+    }else{
+      assert.equal(run('shop.active'),true);
+      run('leaveShop()');
+    }
+  }
 });

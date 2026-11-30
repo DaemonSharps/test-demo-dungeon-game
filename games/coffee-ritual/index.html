@@ -7,17 +7,19 @@
   <meta name="description" content="Твоя маленькая кофейня. Готовь кофе своими руками, встречай гостей и покупай продукты в соседнем магазине.">
   <title>Пауза на кофе — маленькая кофейня</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23733f59'/%3E%3Cpath d='M25 35h43v30a17 17 0 0 1-17 17h-9a17 17 0 0 1-17-17zm43 5h6a12 12 0 0 1 0 24h-6M39 14v10m14-10v10' fill='none' stroke='%23fff0f4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=20261129-shop">
+  <link rel="stylesheet" href="./style.css?v=20261130-session">
 </head>
 <body>
   <div id="game-screen">
-  <main id="scene" tabindex="0" aria-label="Интерактивная кофейня. Нажимай на выключатели и перетаскивай предметы. Подсказки написаны на табличке на стойке. Перетаскивай пустое место, чтобы осмотреться; два пальца или колесо изменяют масштаб."></main>
+  <main id="scene" data-location="menu" tabindex="0" aria-label="Интерактивная кофейня. Нажимай на выключатели и перетаскивай предметы. Подсказки написаны на табличке на стойке. Перетаскивай пустое место, чтобы осмотреться; два пальца или колесо изменяют масштаб."></main>
   <div id="shop-controls" aria-label="Управление в магазине" hidden>
     <div id="shop-crosshair" aria-hidden="true"></div>
+    <button id="shop-resume-look" type="button" hidden>Включить обзор мышью</button>
     <div id="shop-stick" role="group" aria-label="Сенсорный стик: перемещайте палец для ходьбы">
       <span class="shop-stick-arrows" aria-hidden="true">⌃</span><span id="shop-stick-knob" aria-hidden="true"></span>
     </div>
   </div>
+  <span id="fps-counter" hidden></span>
   <section id="career-overlay" class="career-overlay" aria-label="Меню кофейни" hidden>
     <div id="career-menu" class="career-shell" hidden>
       <div class="career-main">
@@ -31,6 +33,7 @@
           <div><dt>Общая прибыль</dt><dd id="career-profit">0 ₽</dd></div>
         </dl>
         <button id="start-shift" class="career-button career-primary" type="button"><span>Начать смену</span><span class="button-meta">4:00</span></button>
+        <p id="launch-error" class="career-caption" role="status" hidden></p>
         <p id="career-start-note" class="career-caption">Гость ждёт заказ 40 секунд. Правильный напиток приносит оплату.</p>
       </div>
       <aside class="career-sidebar" aria-label="Состояние кофейни">
@@ -67,7 +70,9 @@
         <label class="quality-option"><input type="radio" name="graphics-quality" value="low"><span><strong>Низкое</strong><small>Меньше нагрузка</small></span></label>
         <label class="quality-option"><input type="radio" name="graphics-quality" value="medium" checked><span><strong>Среднее</strong><small>Баланс чёткости и скорости</small></span></label>
         <label class="quality-option"><input type="radio" name="graphics-quality" value="high"><span><strong>Высокое</strong><small>Больше деталей и сглаживания</small></span></label>
+        <label class="quality-option"><input type="radio" name="graphics-quality" value="ultra"><span><strong>Ультра</strong><small id="ultra-description">Фактуры и отражения в реальном времени</small></span></label>
       </fieldset>
+      <label class="quality-option fps-option"><input type="checkbox" id="show-fps"><span><strong>Показывать FPS</strong></span></label>
       <section id="settings-shift" class="settings-shift" aria-label="Текущая смена" hidden>
         <div class="settings-shift-heading"><h3 id="settings-shift-title">Смена 1</h3><strong id="settings-shift-time">4:00</strong></div>
         <p id="settings-shift-sales">0 чашек · 0 ₽</p>
@@ -77,9 +82,9 @@
     </section>
   </aside>
   <p id="status-text" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
-  <div id="loading" aria-live="polite"><span class="cup-mark">☕</span><p>Открываем твою кофейню…</p></div>
+  <div id="loading" role="status" hidden><span class="cup-mark">☕</span><p>Открываем твою кофейню…</p></div>
   <noscript>Для кофейни нужно включить JavaScript.</noscript>
   </div>
-  <script type="module">import('./app.js?v=20261129-patience40').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.hidden=false;loading.innerHTML='<span class="cup-mark">☕</span><p>Кофейне нужна небольшая пауза.<br>Обнови страницу, чтобы зайти снова.</p>';});</script>
+  <script type="module">import('./menu.js?v=20261130-warmup').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
 </body>
 </html>

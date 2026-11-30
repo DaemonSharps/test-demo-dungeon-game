@@ -1,6 +1,6 @@
 /* Café guests keep their scene nodes between visits and shifts. */
 import { DRINKS } from './recipes.js?v=20261129-shifts';
-import { createCustomerLibrary } from './customer-model.js?v=20261129-characters';
+import { createCustomerLibrary } from './customer-model.js?v=20261130-refined';
 
 export const PATIENCE_SECONDS = 40;
 
@@ -272,8 +272,19 @@ export function createVisitors(T, options = {}) {
     guest.group.userData.outdoors=outdoors;
   }
   for(const guest of guests){arms(guest,0);cupPose(guest);updateOrderLayer(guest);}
+  const passerCenter=new T.Vector3(),passerHalfSize=new T.Vector3(2.6,5.1,2.6);
   const api={
-    root,
+    root,setQuality:characters.setQuality,
+    get hasMovingShadow(){
+      return guests.some(guest=>guest.group.position.z>doorZ-2&&
+        (guest.phase==='arriving'||guest.phase==='collect'||guest.phase==='toSeat'||guest.phase==='standing'||guest.phase==='leaving'));
+    },
+    cullPassers(visibleOutside){
+      for(const guest of guests){
+        passerCenter.copy(guest.group.position);passerCenter.y+=4.5;
+        guest.group.visible=guest.phase!=='passing'||visibleOutside(passerCenter,passerHalfSize);
+      }
+    },
     update(dt,elapsed,{patienceDt=dt}={}){
       if(disposed)return;
       const waitDelta=Number.isFinite(patienceDt)?Math.max(0,patienceDt):0;

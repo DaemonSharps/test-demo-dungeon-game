@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../games/coffee-ritual/assets/three.module.min.js';
-import { qualityProfile, createRenderBudget, batchStaticMeshes, simplifyMobileGeometry } from '../games/coffee-ritual/render-quality.js';
+import { qualityProfile, createRenderBudget, batchStaticMeshes, batchStaticShadowCasters, freezeStaticTransforms, simplifyMobileGeometry } from '../games/coffee-ritual/render-quality.js';
 import { CanvasRenderer } from '../games/coffee-ritual/canvas-renderer.js';
 
 function recordingRenderer() {
@@ -44,16 +44,17 @@ test('manual presets default to medium and never infer quality from viewport or 
   assert.equal('mobile' in medium,false,'the profile must not imply hardware detection');
 });
 
-test('the three manual levels have explicit WebGL and Canvas budgets',()=>{
+test('the four manual levels have explicit WebGL and Canvas budgets',()=>{
   const expected={
     low:{ratio:1,pixels:900000,shadow:512,fps:30,canvasRatio:1,canvasPixels:800000},
     medium:{ratio:2,pixels:2400000,shadow:1024,fps:30,canvasRatio:1.5,canvasPixels:1500000},
-    high:{ratio:3,pixels:4000000,shadow:2048,fps:60,canvasRatio:2.5,canvasPixels:3000000}
+    high:{ratio:3,pixels:4000000,shadow:2048,fps:60,canvasRatio:2.5,canvasPixels:3000000},
+    ultra:{ratio:1.5,pixels:2400000,shadow:2048,fps:60,canvasRatio:2.5,canvasPixels:3000000}
   };
   for(const [quality,settings] of Object.entries(expected))for(const canvas of [false,true]){
     const profile=qualityProfile({quality,pixelRatio:4,canvas});
     assert.equal(profile.quality,quality);assert.equal(profile.detail,quality);
-    assert.equal(profile.compact,quality!=='high');assert.equal(profile.canvas,canvas);
+    assert.equal(profile.compact,quality==='low'||quality==='medium');assert.equal(profile.canvas,canvas);
     assert.equal(profile.maxPixelRatio,canvas?settings.canvasRatio:settings.ratio);
     assert.equal(profile.maxPixels,canvas?settings.canvasPixels:settings.pixels);
     assert.equal(profile.shadowSize,settings.shadow);assert.equal(profile.targetFps,canvas?20:settings.fps);
@@ -107,6 +108,16 @@ test('each manual preset gates frames and reset immediately permits a resumed fr
     assert.equal(budget.shouldRender(20000),true,'resume after a long pause');
     assert.equal(budget.shouldRender(20000.1),false,'do not render duplicate callbacks');
     budget.reset();assert.equal(budget.shouldRender(20000.1),true);
+  }
+});
+
+test('Ultra retains 60 FPS pacing at 144 Hz and 165 Hz',()=>{
+  for(const refresh of [144,165]){
+    const budget=createRenderBudget(recordingRenderer(),qualityProfile({quality:'ultra'})),times=[];
+    for(let i=0;i<refresh*10;i++)if(budget.shouldRender(i*1000/refresh))times.push(i*1000/refresh);
+    assert.equal(times.length,600);
+    const gaps=times.slice(1).map((time,index)=>time-times[index]);
+    assert.ok(Math.max(...gaps)<=3*1000/refresh+1e-6);
   }
 });
 
@@ -199,6 +210,44 @@ test('batching retains child meshes and reflected-scale front faces',()=>{
   assert.equal(handle.parent,holder);assert.equal(holder.parent,root,'a retained handle cannot lose its mesh parent');
   assert.equal(firstHit(handleRay,root).object,handle);
   assert.ok(firstHit(mirrorRay,root).point.distanceTo(mirrorPoint)<1e-5,'reflection must preserve front-face visibility');
+});
+
+test('nested static batches preserve indices and stay attached to moving branches',()=>{
+  const root=new T.Group(),material=new T.MeshStandardMaterial(),geometry=new T.BoxGeometry();
+  const moving=new T.Group();moving.userData.dynamic=true;moving.position.x=5;root.add(moving);
+  for(const anchor of [root,moving])for(const x of [-1,1]){
+    const parent=new T.Group();parent.position.z=2;anchor.add(parent);
+    const mesh=new T.Mesh(geometry,material);mesh.position.x=x;parent.add(mesh);
+  }
+  assert.equal(batchStaticMeshes(T,root,new Set(),{nested:true}).batches,2);
+  const movingBatch=moving.getObjectByName('static-material-batch');
+  assert.equal(movingBatch.geometry.index.count,geometry.index.count*2);
+  assert.equal(movingBatch.geometry.attributes.position.count,geometry.attributes.position.count*2);
+  const before=new T.Box3().setFromObject(moving),fixed=new T.Box3().setFromObject(root.children.find(object=>object.isMesh));
+  moving.position.x+=3;
+  assert.ok(Math.abs(new T.Box3().setFromObject(moving).min.x-before.min.x-3)<1e-6);
+  assert.ok(fixed.max.x<before.min.x);
+});
+
+test('static shadow batches reuse the exact stationary casters and leave moving ones independent',()=>{
+  const root=new T.Group(),geometry=new T.BoxGeometry();
+  const fixed=[];
+  for(let index=0;index<4;index++){
+    const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial());
+    mesh.position.set(index,0,0);mesh.castShadow=true;root.add(mesh);
+    if(index<3)fixed.push(mesh);else mesh.userData.dynamic=true;
+  }
+  const moving=root.children[3];
+  freezeStaticTransforms(root);
+  assert.equal(batchStaticShadowCasters(T,root),2);
+  assert.ok(fixed.every(mesh=>!mesh.castShadow));
+  assert.equal(moving.castShadow,true);
+  const batch=root.getObjectByName('static-shadow-casters');
+  assert.equal(batch.castShadow,true);
+  assert.equal(batch.material.colorWrite,false);
+  assert.equal(batch.material.depthWrite,false);
+  assert.equal(batch.geometry.index.count,geometry.index.count*3);
+  assert.equal(new T.Raycaster().intersectObject(batch).length,0);
 });
 
 test('mobile extrusion rebuild preserves bounds, closed faces, shared identity and disposal order',()=>{

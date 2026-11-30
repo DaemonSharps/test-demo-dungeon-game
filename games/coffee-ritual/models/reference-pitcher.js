@@ -18,7 +18,9 @@ export function createReferencePitcher(T, h) {
   const steel = mat('#dce2e1', .17, .96);
   const innerSteel = mat('#c3cbca', .26, .93);
   const rimSteel = mat('#e4e8e6', .22, .94);
-  for(const material of [steel,innerSteel,rimSteel])material.userData.surface='steel';
+  for(const material of [steel,innerSteel,rimSteel]){
+    Object.assign(material.userData,{surface:'steel',screenReflection:true,ultraRoughness:.19});
+  }
   const segments = 40;
   const openingHalfAngle = .43;
 
@@ -34,9 +36,12 @@ export function createReferencePitcher(T, h) {
   }
 
   function wall(profile, inward, material, name) {
-    const positions = [], indices = [];
+    const positions = [], indices = [], uvs = [];
     for (const [radius, y, flare = 0, rise = 0] of profile) {
-      for (let i = 0; i <= segments; i++) positions.push(...point(radius, y, i / segments * Math.PI * 2, flare, rise));
+      for (let i = 0; i <= segments; i++) {
+        positions.push(...point(radius, y, i / segments * Math.PI * 2, flare, rise));
+        uvs.push(i / segments,y);
+      }
     }
     for (let row = 0; row < profile.length - 1; row++) {
       for (let i = 0; i < segments; i++) {
@@ -47,6 +52,7 @@ export function createReferencePitcher(T, h) {
     }
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
     geometry.setIndex(indices); geometry.computeVertexNormals();
     const result = mesh(geometry, material, body); result.name = name;
     return result;

@@ -87,7 +87,7 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
       if(scene){
         scene.setAttribute('aria-hidden',String(!inScene));
         if(inScene)scene.removeAttribute('inert');else scene.setAttribute('inert','');
-        scene.setAttribute('aria-label',phase==='shop'?'Продуктовый магазин. WASD — ходить, перетаскивание — осмотреться. Подойдите к товару и нажмите на него. Касса и выход находятся у входа.':'Интерактивная кофейня. Нажимайте на выключатели и перетаскивайте предметы. Подсказки — на табличке на стойке.');
+        scene.setAttribute('aria-label',phase==='shop'?'Продуктовый магазин. На ПК ходьба — WASD, обзор — мышь, Esc освобождает курсор. На сенсорном экране — стик и свайп. Касса и выход находятся у входа.':'Интерактивная кофейня. Нажимайте на выключатели и перетаскивайте предметы. Подсказки — на табличке на стойке.');
       }
       if(phase==='menu')renderMenu(value);else if(phase==='results')renderReport(value);else if(phase==='shift')renderShift(value);
       if(changed){

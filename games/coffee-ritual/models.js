@@ -1,11 +1,11 @@
 /* Procedural objects for Coffee Ritual. All geometry is original and generated locally. */
-import {createReferenceGrinder} from './models/reference-grinder.js?v=20261129-room-materials';
-import {createReferencePitcher} from './models/reference-pitcher.js?v=20261129-room-materials';
+import {createReferenceGrinder} from './models/reference-grinder.js?v=20261130-perf';
+import {createReferencePitcher} from './models/reference-pitcher.js?v=20261130-refined';
 import {createCoffeeGrounds} from './coffee-grounds.js?v=20261129-room-materials';
 export function createModels(T) {
   const root = new T.Group();
   root.name = 'coffee-corner';
-  const mat = (color, roughness = .5, metalness = 0, extra = {}) => new T.MeshStandardMaterial({color, roughness, metalness, ...extra});
+  const mat = (color, roughness = .5, metalness = 0, extra = {}) => new T.MeshPhysicalMaterial({color, roughness, metalness, ...extra});
   const ivory = mat('#e4dfcb', .29, .05);
   const lightIvory = mat('#f3eedc', .27, .02);
   const taupe = mat('#b8b3a5', .39, .15);
@@ -23,6 +23,12 @@ export function createModels(T) {
   for(const [material,surface] of [[ivory,'enamel'],[lightIvory,'enamel'],[taupe,'paint'],[darkTaupe,'paint'],
     [chrome,'steel'],[satin,'steel'],[black,'rubber'],[rubber,'rubber'],[olive,'paint'],[oliveDark,'paint'],
     [brown,'wood'],[beanMaterial,'coffee'],[yellow,'ceramic'],[red,'ceramic']])material.userData.surface=surface;
+  // The fascia and back plate are satin metal beside the enamel housing.
+  const fascia=taupe.clone();
+  Object.assign(fascia.userData,{photoFinish:'satin',screenReflection:true,ultraBrushing:.64,ultraRoughness:.32,ultraMetalness:.80,ultraColor:'#e3dcd2'});
+  for(const material of [chrome,satin,yellow,ivory])material.userData.screenReflection=true;
+  Object.assign(ivory.userData,{photoFinish:'enamel',ultraColor:'#eadcc8',ultraRoughness:.26});
+  yellow.userData.ultraColor='#e7a229';red.userData.ultraColor='#ac682f';
   let seed = 93125;
   const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
@@ -72,7 +78,7 @@ export function createModels(T) {
   box(machine,2.55,.25,2.1,.19,ivory,0,.16,.05);
   for(const x of [-.91,.91])for(const z of [-.72,.8])cylinder(machine,.12,.13,.09,rubber,x,.03,z,24);
   box(machine,2.19,2.55,.59,.11,ivory,0,1.53,-.69);
-  box(machine,2.12,2.18,.045,.09,taupe,0,1.48,-.368);
+  box(machine,2.12,2.18,.045,.09,fascia,0,1.48,-.368);
   box(machine,.25,2.18,.21,.11,chrome,-.93,1.59,-.18);
   box(machine,.30,2.18,1.03,.11,ivory,1.04,1.59,-.39);
   box(machine,2.62,1.45,1.93,.24,ivory,0,3.24,-.055);
@@ -81,7 +87,7 @@ export function createModels(T) {
   box(machine,2.25,.045,1.54,.1,ivory,0,4.02,-.04);
   for(let i=0;i<10;i++)box(machine,1.59,.012,.025,.01,darkTaupe,0,4.052,-.64+i*.13);
   box(machine,2.11,1.065,.075,.135,darkTaupe,0,3.27,.928);
-  box(machine,2.075,1.03,.036,.12,taupe,0,3.27,.973);
+  box(machine,2.075,1.03,.036,.12,fascia,0,3.27,.973);
   decal(machine,2.05,1.04,0,3.28,1.001,(c,w,h)=>{
     c.strokeStyle='#30352e';c.fillStyle='#30352e';c.lineWidth=5;c.lineCap='round';
     c.font='35px Arial';c.textAlign='center';
@@ -173,7 +179,7 @@ export function createModels(T) {
   // A compact porcelain water pot: carry it and tip the forward spout over a cup.
   const waterKettle=new T.Group();waterKettle.name='water-kettle';waterKettle.position.set(7.8,.04,1.65);waterKettle.userData.action='water';root.add(waterKettle);
   const waterPorcelain=mat('#fff0f4',.23,.03),waterRose=mat('#cc8fa5',.30,.04),waterTrim=mat('#c798a1',.31,.35);
-  waterPorcelain.userData.surface='ceramic';waterRose.userData.surface='ceramic';waterTrim.userData.surface='brass';
+  waterPorcelain.userData.screenReflection=true;waterPorcelain.userData.surface='ceramic';waterRose.userData.surface='ceramic';waterTrim.userData.surface='brass';
   const waterProfile=[new T.Vector2(0,.018),new T.Vector2(.21,.018),new T.Vector2(.28,.065),new T.Vector2(.32,.22),new T.Vector2(.315,.43),new T.Vector2(.285,.56),new T.Vector2(.245,.65),new T.Vector2(.235,.69),new T.Vector2(0,.69)];
   mesh(new T.LatheGeometry(waterProfile,56),waterPorcelain,waterKettle);
   const waterFoot=torus(waterKettle,.224,.014,waterTrim,0,.031,0);waterFoot.rotation.x=Math.PI/2;

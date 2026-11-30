@@ -33,7 +33,7 @@ export function createShopScene(T,{canvas=false}={}){
   let disposed=false,checkoutOpen=false,exitOpen=false,message='',previousCheckout='',previousBasket='';
   let checkoutState={lines:[],total:0,count:0,balance:0,message:'',paid:false};
   const m=(name,color,surface='plastic',extra={})=>{
-    const material=new T.MeshStandardMaterial({color,roughness:.7,...extra});
+    const material=new T.MeshPhysicalMaterial({color,roughness:.7,...extra});
     material.name=`shop-${name}`;material.userData.surface=surface;materials.add(material);return material;
   };
   const basic=(name,extra={})=>{
@@ -75,6 +75,15 @@ export function createShopScene(T,{canvas=false}={}){
   const glow=basic('warm-bulb',{color:'#fff0cb'});
   const shadow=m('refrigerator-interior','#bdcac1','steel',{roughness:.38,metalness:.12});
   const glass=m('fridge-glass','#c6ddd3','glass',{transparent:true,opacity:canvas?.12:.14,depthWrite:false,roughness:.13,metalness:.12,side:T.DoubleSide});
+  const counterStone=m('stone-worktop','#d9ccba','stone',{roughness:.35});
+  const oakFloor=oakLight.clone();
+  oakFloor.name='shop-oak-plank-floor';materials.add(oakFloor);
+  Object.assign(oakFloor.userData,{photoFinish:'floorOak',ultraColor:'#c4a07a'});
+  for(const material of [oak,oakLight,oakDark])material.userData.photoFinish='wood';
+  for(const material of [cream,brick])material.userData.photoFinish='plaster';
+  Object.assign(counterStone.userData,{photoFinish:'worktop',screenReflection:true,screenContact:true});
+  Object.assign(shadow.userData,{photoFinish:'satin',screenReflection:true,ultraBrushing:.51,ultraMetalness:.68});
+  for(const material of [brass,waterBody,glass,jarGlass])material.userData.screenReflection=true;
   const hitMaterial=basic('invisible-controls',{transparent:true,opacity:0,depthWrite:false,colorWrite:false});
 
   function mesh(geometry,material,parent,x=0,y=0,z=0,sx=1,sy=1,sz=1){
@@ -104,15 +113,31 @@ export function createShopScene(T,{canvas=false}={}){
     const face=mesh(planeGeometry,basic('printed-face',{map,...extra}),parent,x,y,z,width,height,1);
     face.castShadow=false;face.receiveShadow=false;return face;
   }
-  function sign(parent,text,subtitle,width,height,x,y,z,{background='#e9e2d2',color='#355340',font=52,border=false}={}){
-    const draw=texture('sign-'+text,768,Math.max(160,Math.round(768*height/width)),(c,w,h)=>{
+  function sign(parent,text,subtitle,width,height,x,y,z,{background='#e9e2d2',color='#355340',border=false}={}){
+    const longest=Math.max(width,height);
+    const density=Math.min(1536/longest,Math.max(360,448/longest));
+    const draw=texture('sign-'+text,Math.round(width*density),Math.round(height*density),(c,w,h)=>{
       c.fillStyle=background;c.fillRect(0,0,w,h);
-      if(border){c.strokeStyle=color;c.lineWidth=3;c.strokeRect(18,18,w-36,h-36);}
-      c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;c.font=`600 ${font}px Arial, sans-serif`;
-      c.fillText(text,w/2,subtitle?h*.39:h*.51,w-45);
-      if(subtitle){c.font='25px Arial, sans-serif';c.fillText(subtitle,w/2,h*.73,w-40);}
+      const inset=Math.min(w,h)*.08;
+      if(border){
+        c.strokeStyle=color;c.lineWidth=Math.max(1,inset*.13);
+        c.strokeRect(inset,inset,w-2*inset,h-2*inset);
+      }
+      c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;
+      function line(value,position,nominal,weight){
+        c.font=`${weight} ${nominal}px Arial, sans-serif`;
+        const ratio=(w-4*inset)/Math.max(1,c.measureText(value).width);
+        c.font=`${weight} ${Math.min(1,ratio)*nominal}px Arial, sans-serif`;
+        c.fillText(value,w/2,h*position);
+      }
+      line(text,subtitle?.34:.51,h*(subtitle?.44:.59),600);
+      if(subtitle)line(subtitle,.73,h*.23,400);
     });
-    return flat(parent,draw.map,width,height,x,y,z);
+    draw.map.minFilter=T.LinearMipmapLinearFilter;
+    draw.map.generateMipmaps=true;
+    const face=flat(parent,draw.map,width,height,x,y,z);
+    face.name='shop-sign-'+text;
+    return face;
   }
   function action(object,type,sku,scope='browse'){
     object.userData.shopAction=type;object.userData.shopScope=scope;if(sku)object.userData.sku=sku;
@@ -136,9 +161,32 @@ export function createShopScene(T,{canvas=false}={}){
   shellBox(cream,-6.08,1.75,0,.16,3.5,14.2);
   shellBox(cream,6.08,1.75,0,.16,3.5,14.2);
   shellBox(oakDark,0,1.75,-7.08,12.2,3.5,.16);
-  shellBox(cream,-3.55,1.75,7.08,4.9,3.5,.16);
-  shellBox(cream,3.55,1.75,7.08,4.9,3.5,.16);
-  shellBox(cream,0,3.12,7.08,2.2,.76,.16);
+  const storefrontGlass=m('storefront-glass','#e8efed','glass',{
+    transparent:true,opacity:canvas?.08:.12,depthWrite:false,roughness:.17,side:T.DoubleSide
+  });
+  if(!canvas)storefrontGlass.userData.screenReflection=true;
+  const storefrontZ=7.08,storefrontDepth=.16;
+  const storefrontBounds=new T.Box3(new T.Vector3(-6,0,storefrontZ-storefrontDepth/2),
+    new T.Vector3(6,3.5,storefrontZ+storefrontDepth/2));
+  const windowWidth=2.44,sill=.80,head=2.68;
+  function storefrontSpan(minX,maxX,center,label){
+    const left=center-windowWidth/2,right=center+windowWidth/2;
+    function wall(x0,x1,y0,y1){
+      shellBox(cream,(x0+x1)/2,(y0+y1)/2,storefrontZ,x1-x0,y1-y0,storefrontDepth).name='shop-storefront-wall';
+    }
+    wall(minX,left,0,3.5);wall(right,maxX,0,3.5);
+    wall(left,right,0,sill);wall(left,right,head,3.5);
+    const height=head-sill,frame=group('shop-window-'+label,center,(head+sill)/2,7.035,Math.PI);
+    for(const x of [-windowWidth/2,windowWidth/2])box(frame,oakDark,x,0,0,.12,height+.12,.16);
+    for(const y of [-height/2,height/2])box(frame,oakDark,0,y,0,windowWidth,.12,.16);
+    box(frame,charcoal,0,0,.023,.052,height,.085);
+    box(frame,oakLight,0,-height/2,.085,windowWidth+.19,.075,.30);
+    const pane=mesh(planeGeometry,storefrontGlass,frame,0,0,0,windowWidth,height,1);
+    pane.name='shop-window-pane';pane.castShadow=false;pane.receiveShadow=false;
+  }
+  storefrontSpan(-6,-1.10,-4.10,'left');
+  storefrontSpan(1.10,6,3.93,'right');
+  shellBox(cream,0,3.12,storefrontZ,2.2,.76,storefrontDepth);
   // Fine joints establish the scale of the timber floor without a large atlas.
   for(let x=-5.75;x<6;x+=.5)instance(boxGeometry,oakDark,x,.008,0,.008,.006,14);
   for(let row=0;row<24;row++)for(let z=-5.9+(row%3)*.7;z<7;z+=2.1){
@@ -157,6 +205,7 @@ export function createShopScene(T,{canvas=false}={}){
   });
   const tile=flat(root,tileMap.map,4.05,10.45,0,.018,-1.25);tile.rotation.x=-Math.PI/2;tile.name='shop-patterned-tile-inlay';
   if(canvas)tile.renderOrder=-998;
+  const tilePaint=tile.material;
   for(const x of [-2.055,2.055])box(root,brass,x,.021,-1.25,.025,.008,10.5);
   for(const z of [-6.49,3.99])box(root,brass,0,.021,z,4.13,.008,.025);
   for(let x=-5.8;x<=5.8;x+=.32)instance(boxGeometry,x%1>.5?oakLight:cream,x,3.47,0,.23,.07,13.95);
@@ -166,13 +215,13 @@ export function createShopScene(T,{canvas=false}={}){
   // Oak fascia and editorial department labels echo the compact neighbourhood shop.
   const rearFascia=group('rear-department-fascia',0,0,-6.94);
   box(rearFascia,oak,0,2.87,0,11.9,.57,.12);
-  sign(rearFascia,'ВОДА  ·  БАКАЛЕЯ  ·  СВЕЖИЙ ХЛЕБ','',10.6,.36,0,2.9,.068,{background:'#b48c64',color:'#f1dfb4',font:40});
+  sign(rearFascia,'ВОДА  ·  БАКАЛЕЯ  ·  СВЕЖИЙ ХЛЕБ','',10.6,.36,0,2.9,.068,{background:'#b48c64',color:'#f1dfb4'});
   const leftFascia=group('coffee-department-fascia',-5.93,0,-2.3,Math.PI/2);
   box(leftFascia,oak,0,2.78,0,8.4,.54,.10);
-  sign(leftFascia,'КОФЕ  И  ПОЛЕЗНЫЕ МЕЛОЧИ','',7.8,.34,0,2.81,.06,{background:'#b48c64',color:'#f1dfb4',font:42});
+  sign(leftFascia,'КОФЕ  И  ПОЛЕЗНЫЕ МЕЛОЧИ','',7.8,.34,0,2.81,.06,{background:'#b48c64',color:'#f1dfb4'});
   const rightFascia=group('milk-department-fascia',5.94,0,-1.8,-Math.PI/2);
   box(rightFascia,oak,0,2.84,0,8.1,.54,.10);
-  sign(rightFascia,'МОЛОКО  ·  ФЕРМЕРСКИЕ ПРОДУКТЫ','',7.5,.34,0,2.86,.061,{background:'#b48c64',color:'#f1dfb4',font:40});
+  sign(rightFascia,'МОЛОКО  ·  ФЕРМЕРСКИЕ ПРОДУКТЫ','',7.5,.34,0,2.86,.061,{background:'#b48c64',color:'#f1dfb4'});
 
   // Decorative shelf products are fixed instanced pools and have no actions.
   function wallShelf(name,x,z,width,rotation=0){
@@ -271,7 +320,7 @@ export function createShopScene(T,{canvas=false}={}){
     action(display,'product',sku);
     const label=group(`price-${sku}`,x,y-.055,parent.name==='open-dairy-refrigerator'?.756:.459,0,parent);
     const pack=SHORT_NAMES[sku][1];
-    sign(label,`${pack}   ·   ${money(product.price)}`,`${money(product.unitPrice)} / ${product.unitLabel}`,.68,.14,0,0,0,{background:'#f0eadc',color:'#2b4d3a',font:48});
+    sign(label,`${pack}   ·   ${money(product.price)}`,`${money(product.unitPrice)} / ${product.unitLabel}`,.68,.14,0,0,0,{background:'#f0eadc',color:'#2b4d3a'});
     const target=mesh(planeGeometry,hitMaterial,label,0,0,.005,.69,.17,1);action(target,'product',sku);
   }
   for(const [index,sku] of ['beans-250','beans-500','beans-1000'].entries()){
@@ -281,7 +330,7 @@ export function createShopScene(T,{canvas=false}={}){
   for(let i=0;i<12;i++)decorativeItem(coffeeShelf,-1.63+i*.295,1.80,.10,'box',i);
   productDisplay(waterShelf,'water-5000',0,.715,.09,{copies:5,spread:.55});
   productDisplay(waterShelf,'water-5000',0,.18,.09,{copies:5,spread:.55});
-  sign(waterShelf,'ЧИСТАЯ ВОДА','5 литров для вашей кофейни',2.8,.36,0,1.90,.2,{background:'#dde5dc',font:48});
+  sign(waterShelf,'ЧИСТАЯ ВОДА','5 литров для вашей кофейни',2.8,.36,0,1.90,.2,{background:'#dde5dc'});
 
   // An open dairy refrigerator avoids glass obstructing the grab interaction.
   const fridge=group('open-dairy-refrigerator',5.45,0,-1.8,-Math.PI/2);
@@ -314,17 +363,19 @@ export function createShopScene(T,{canvas=false}={}){
     for(const side of [-1,1])box(produce,oakLight,x+side*.47,y+.065,z,.04,.19,1.42);
     for(const side of [-1,1])box(produce,oakLight,x,y+.06,z+side*.69,.98,.19,.04);
     for(let i=0;i<35;i++){
-      const fx=x+(i%5-2)*.17+Math.sin(i*2.1)*.021,fz=z+(Math.floor(i/5)-3)*.176,fy=y+.13+Math.sin(i*1.8)*.015;
+      const fx=x+(i%5-2)*.17+Math.sin(i*2.1+row)*.037;
+      const fz=z+(Math.floor(i/5)-3)*.176+Math.cos(i*3.7+col)*.021;
+      const fy=y+.132+Math.sin(i*1.8+col)*.023;
       const radius=.087+(i%3)*.007,mat=fruitMats[row*3+col];
       instance(produceGeometry,mat,fx,fy,fz-1.68,radius,row===1&&col===2?radius*1.5:radius*.93,radius,0,i*.5,.15);
       if((i+col)%3===0)instance(stemGeometry,leaf,fx,fy+radius,fz-1.68,.006,.035,.006,0,0,.14);
     }
-    sign(produce,[['ЯБЛОКИ','ТОМАТЫ','АПЕЛЬСИНЫ'],['ЛИМОНЫ','ГРУШИ','БАКЛАЖАНЫ']][row][col],'свежие каждый день',.74,.145,x,y+.02,z+.718,{background:'#e8deca',color:'#526b4a',font:42});
+    sign(produce,[['ЯБЛОКИ','ТОМАТЫ','АПЕЛЬСИНЫ'],['ЛИМОНЫ','ГРУШИ','БАКЛАЖАНЫ']][row][col],'свежие каждый день',.74,.145,x,y+.02,z+.718,{background:'#e8deca',color:'#526b4a'});
   }
   const marketSign=group('produce-sign',0,0,-1.55);
   for(const x of [-1.1,1.1])box(marketSign,charcoal,x,1.73,0,.025,1.05,.025);
   box(marketSign,oakDark,0,2.2,0,2.58,.53,.07);
-  sign(marketSign,'СВЕЖЕЕ РЯДОМ','маленькие радости каждый день',2.47,.43,0,2.2,.044,{background:'#315746',color:'#f4ecd5',font:54});
+  sign(marketSign,'СВЕЖЕЕ РЯДОМ','маленькие радости каждый день',2.47,.43,0,2.2,.044,{background:'#315746',color:'#f4ecd5'});
   collider(-1.64,1.64,-3.36,.02,'produce island');
 
   function plant(name,x,y,z,scale=1,{hanging=false}={}){
@@ -363,28 +414,30 @@ export function createShopScene(T,{canvas=false}={}){
   plant('checkout-herbs',4.82,.99,5.25,.48);
   collider(-4.45,-3.40,4.95,5.92,'entrance planter');
   const eco=group('eco-poster',4.32,0,-4.56);
-  sign(eco,'БЕРЕЖНО','к природе и к вам',.56,.69,0,1.9,.025,{background:'#d9e2b9',color:'#496b39',font:54,border:true});
+  sign(eco,'БЕРЕЖНО','к природе и к вам',.56,.69,0,1.9,.025,{background:'#d9e2b9',color:'#496b39',border:true});
   const welcome=group('welcome-wall',-5.94,0,5.18,Math.PI/2);
   box(welcome,oakDark,0,1.94,0,1.62,1.58,.06);
-  sign(welcome,'ЛИСТ','соседский магазин',1.46,1.42,0,1.94,.04,{background:'#315746',color:'#efe8d2',font:100,border:true});
+  sign(welcome,'ЛИСТ','соседский магазин',1.46,1.42,0,1.94,.04,{background:'#315746',color:'#efe8d2',border:true});
   const instructions=group('shop-entrance-instructions',-1.9,0,6.91,Math.PI);
   box(instructions,oakDark,0,1.63,0,1.65,1.17,.07);
   const instructionMap=texture('shopping-instructions',768,540,(c,w,h)=>{
     c.fillStyle='#e8e4d5';c.fillRect(0,0,w,h);c.textAlign='left';c.textBaseline='middle';c.fillStyle='#315746';
     c.font='600 43px Georgia, serif';c.fillText('Устраивайтесь поудобнее',37,66);
     c.font='34px Arial, sans-serif';
-    for(const [index,text] of ['WASD / стик — ходить','Потяни экран — оглянуться','Нажми на товар — в корзину','Оплата — на кассе','Выход — через дверь'].entries())c.fillText(text,37,157+index*73);
+    for(const [index,text] of ['WASD / стик — ходить','Мышь / свайп — обзор','ЛКМ / E — взять товар','Оплата — на кассе','Выход — через дверь'].entries())c.fillText(text,37,157+index*73);
   });
   flat(instructions,instructionMap.map,1.55,1.09,0,1.63,.041);
 
   // Simple warm pendants and a small fixed light budget. No shadow map per lamp.
-  const lamps=[];
+  const lamps=[],fixtures=[];
   for(const [index,[x,z]] of [[-2.8,-3.7],[.2,-4.7],[2.65,-3.4],[-2.8,.85],[0,1.18],[2.75,.68]].entries()){
     const y=2.79+(index%2)*.14,r=.26+(index%3)*.035;
     segment(root,charcoal,[x,3.47,z],[x,y+.18,z],.009);
     cylinder(root,charcoal,x,3.4,z,.065,.045);
-    mesh(sphereGeometry,brass,root,x,y,z,r,r,r);
-    mesh(sphereGeometry,glow,root,x,y-r*.57,z,r*.70,r*.30,r*.70);
+    const shade=mesh(sphereGeometry,brass,root,x,y,z,r,r,r);
+    const bulb=mesh(sphereGeometry,glow,root,x,y-r*.57,z,r*.70,r*.30,r*.70);
+    shade.userData.noBatch=true;bulb.userData.noBatch=true;
+    fixtures.push({x,y,z,r,shade,bulb});
     cylinder(root,charcoal,x,y+r,z,.055,.065);
     if(index<4){const light=new T.PointLight('#ffe2ac',7.5,7,2);light.position.set(x,y-.15,z);root.add(light);lamps.push({light,phase:index*1.8});}
   }
@@ -392,24 +445,31 @@ export function createShopScene(T,{canvas=false}={}){
     const lamp=cylinder(root,charcoal,x,3.25,z,.065,.20);lamp.rotation.z=.30;
     cylinder(root,glow,x+.03,3.155,z,.052,.012);
   }
-  root.add(new T.HemisphereLight('#ffedcf','#819281',2.1));
-  const daylight=new T.DirectionalLight('#fff6df',2.2);daylight.position.set(-3,7,4);root.add(daylight);
+  const ambient=new T.HemisphereLight('#ffedcf','#819281',2.1);
+  const daylight=new T.DirectionalLight('#fff6df',2.2);
+  daylight.position.set(-3,7,4);
+  Object.assign(daylight.shadow.camera,{left:-7.4,right:7.4,top:7.4,bottom:-7.4,near:.20,far:22});
+  daylight.shadow.camera.updateProjectionMatrix();
+  daylight.shadow.mapSize.set(1024,1024);
+  daylight.shadow.normalBias=.009;daylight.shadow.bias=-.00027;
+  daylight.shadow.radius=58;daylight.shadow.intensity=.75;daylight.shadow.autoUpdate=false;
+  root.add(ambient,daylight,daylight.target);
 
   // The physical terminal has two preallocated receipt canvases. Resizing only
   // swaps the layout/map and transforms existing screen, bezel and hit meshes.
   const checkout=group('self-checkout',3.8,0,4.65);
   box(checkout,green,0,.49,0,1.42,.98,1.12);
-  box(checkout,oakLight,0,1.015,0,1.66,.10,1.28);
+  const checkoutTop=box(checkout,oakLight,0,1.015,0,1.66,.10,1.28);
   box(checkout,charcoal,0,.12,-.585,1.25,.12,.025);
   box(checkout,charcoal,-.40,1.086,-.10,.47,.025,.56);
   box(checkout,glass,-.40,1.11,-.10,.38,.016,.45);
   box(checkout,charcoal,.32,1.16,.1,.12,.22,.15);
   const smallScreen=group('checkout-idle-screen',.32,1.46,-.02,Math.PI,checkout);
   box(smallScreen,charcoal,0,0,0,.73,.54,.07);
-  sign(smallScreen,'МОЯ КОРЗИНА','Коснитесь, чтобы оплатить',.67,.48,0,0,.043,{background:'#dbe4d5',color:'#315746',font:48});
+  sign(smallScreen,'МОЯ КОРЗИНА','Коснитесь, чтобы оплатить',.67,.48,0,0,.043,{background:'#dbe4d5',color:'#315746'});
   action(checkout,'checkout');
   collider(2.94,4.68,3.99,5.31,'self checkout');
-  sign(checkout,'КАССА','самообслуживания',1.12,.36,0,.62,-.568,{background:'#315746',color:'#e5dfc8',font:70}).rotation.y=Math.PI;
+  sign(checkout,'КАССА','самообслуживания',1.12,.36,0,.62,-.568,{background:'#315746',color:'#e5dfc8'}).rotation.y=Math.PI;
   const checkoutSize={width:1.28,height:2};
   const checkoutPose={position:new T.Vector3(3.8,2.13,1.8),target:new T.Vector3(3.8,2.13,4.10)};
   const checkoutPanel=group('checkout-immersive-panel',3.8,2.13,4.10,Math.PI);
@@ -533,16 +593,11 @@ export function createShopScene(T,{canvas=false}={}){
   for(const x of [-1.02,1.02])box(door,charcoal,x,1.39,0,.08,2.78,.12);
   for(const y of [.04,2.74])box(door,charcoal,0,y,0,2.10,.08,.12);
   box(door,green,0,.27,.075,1.92,.42,.045);
-  box(door,glass,0,1.59,.075,1.89,2.14,.04);
-  const outside=texture('soft-street-view',384,512,(c,w,h)=>{
-    c.fillStyle='#dbe2d4';c.fillRect(0,0,w,h);c.fillStyle='#b8c7ba';c.fillRect(0,h*.51,w,h*.49);
-    c.fillStyle='#a1b6a3';for(let i=0;i<5;i++){c.beginPath();c.ellipse(30+i*79,210+(i%2)*23,52,88,0,0,TAU);c.fill();}
-    c.fillStyle='#d5d3be';c.fillRect(0,h*.79,w,h*.21);c.fillStyle='#849b89';c.fillRect(0,h*.76,w,10);
-  });
-  flat(door,outside.map,1.86,2.08,0,1.60,.048);
+  const doorGlass=box(door,storefrontGlass,0,1.59,.075,1.89,2.14,.018);
+  doorGlass.castShadow=false;doorGlass.receiveShadow=false;
   for(const x of [-.99,0,.99])box(door,charcoal,x,1.39,.11,.055,2.73,.055);
   segment(door,brass,[.16,1.10,.16],[.16,1.58,.16],.025);
-  sign(door,'ВЫХОД','в вашу кофейню',.82,.32,-.5,1.78,.14,{background:'#e5e8d9',color:'#315746',font:66});
+  sign(door,'ВЫХОД','в вашу кофейню',.82,.32,-.5,1.78,.14,{background:'#e5e8d9',color:'#315746'});
   action(door,'exit');
   const exitSize={width:1.38,height:1.10};
   const exitPanel=group('shop-exit-confirmation',0,1.7,6.38,Math.PI);exitPanel.visible=false;exitPanel.userData.noBatch=true;
@@ -607,7 +662,7 @@ export function createShopScene(T,{canvas=false}={}){
     basket.userData.itemCount=[...counts.values()].reduce((a,b)=>a+b,0);basket.userData.visibleItems=visible.length;
   }
   // A label physically attached to the basket gives quiet, transient feedback.
-  const basketLabel=texture('basket-message',768,176,(c,w,h)=>{c.fillStyle='#e5e8d7';c.fillRect(0,0,w,h);});
+  const basketLabel=texture('basket-message',768,203,(c,w,h)=>{c.fillStyle='#e5e8d7';c.fillRect(0,0,w,h);});
   // A rigid card clips onto the upper front rim. Its backing and ink sit beyond
   // the basket bars and above the lower viewport edge, even in a narrow view.
   box(basketFrame,green,0,.445,.298,.710,.205,.018).name='basket-message-backing';
@@ -615,8 +670,8 @@ export function createShopScene(T,{canvas=false}={}){
   const basketCard=flat(basketFrame,basketLabel.map,.68,.18,0,.445,.311);
   basketCard.name='basket-message-card';if(canvas)basketCard.renderOrder=21;
   function setMessage(value){
-    if(disposed)return;message=String(value||'');const c=basketLabel.context;
-    c.fillStyle='#e6e9d9';c.fillRect(0,0,768,176);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#315746';
+    if(disposed)return;message=String(value||'');const c=basketLabel.context,{width,height}=basketLabel.image;
+    c.fillStyle='#e6e9d9';c.fillRect(0,0,width,height);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#315746';
     c.font='600 34px Arial, sans-serif';
     const words=(message||'ЛИСТ · корзина для покупок').split(/\s+/),lines=[];let line='';
     for(const word of words){
@@ -625,13 +680,15 @@ export function createShopScene(T,{canvas=false}={}){
     }
     if(line)lines.push(line);
     if(lines.length>2){let last=lines.slice(1).join(' ');while(last.length&&c.measureText(last+'…').width>706)last=last.slice(0,-1);lines[1]=last.trimEnd()+'…';lines.length=2;}
-    lines.forEach((text,index)=>c.fillText(text,384,lines.length===1?87:60+index*56));basketLabel.map.needsUpdate=true;
+    lines.forEach((text,index)=>c.fillText(text,width/2,lines.length===1?height*.5:height*(.34+index*.32)));basketLabel.map.needsUpdate=true;
   }
   setMessage('');
 
+  const fruitBatches=[];
   for(const {geometry,material,matrices} of pools.values()){
     if(!matrices.length)continue;const object=new T.InstancedMesh(geometry,material,matrices.length);object.name='shop-static-pool-'+material.name;
     matrices.forEach((matrix,index)=>object.setMatrixAt(index,matrix));object.instanceMatrix.needsUpdate=true;object.castShadow=true;object.receiveShadow=true;object.computeBoundingBox();object.computeBoundingSphere();
+    if(geometry===produceGeometry&&fruitMats.includes(material))fruitBatches.push(object);
     if(canvas&&geometry===boxGeometry&&[oakDark,oakLight,cream].includes(material))object.renderOrder=-999;
     root.add(object);
   }
@@ -645,24 +702,89 @@ export function createShopScene(T,{canvas=false}={}){
     let ancestor=object;while(ancestor){if(ancestor.userData.shopAction||ancestor===checkoutPanel||ancestor===exitPanel)return;ancestor=ancestor.parent;}
     object.userData.shopOccluder=true;object.userData.noBatch=true;pickOccluders.push(object);
   });
+  let detailed=null,ultra=false;
+  function setQuality(level){
+    if(disposed)return;
+    ultra=level==='ultra'&&!canvas;
+    if(ultra&&!detailed){
+      const produceSkin=[];
+      for(const [kind,material] of [[0,appleGreen],[0,red],[1,orange],[1,yellow],[2,aubergine]]){
+        const peel=material.clone();
+        peel.userData.surface='produce';
+        peel.roughness=kind===1?.66:.48;
+        materials.add(peel);
+        const latitude=Array.from({length:13},(_,i)=>{
+          const t=i*Math.PI/12;
+          const radius=Math.sin(t)*(1+(kind===0?.15*Math.cos(2*t):0));
+          const y=-Math.cos(t)+(kind===0?.18*Math.cos(t)*Math.exp(-5*radius):0);
+          return new T.Vector2(radius,y);
+        });
+        const geometry=ownedGeometry(new T.LatheGeometry(latitude,14));
+        produceSkin.push({material,peel,geometry});
+      }
+      const rim=ownedGeometry(new T.LatheGeometry([[.37,.48],[.45,.46],[.63,.33],
+        [.92,-.10],[1.04,-.34],[1.02,-.42],[.97,-.43],[.95,-.33]]
+        .map(([r,y])=>new T.Vector2(r,y)),40));
+      const warmBrass=brass.clone();
+      warmBrass.name='shop-spun-brass';
+      warmBrass.side=T.DoubleSide;
+      warmBrass.emissive.set('#9b5522');
+      warmBrass.emissiveIntensity=.12;
+      warmBrass.userData.photoFinish='satin';warmBrass.userData.ultraBrushing=.46;
+      warmBrass.userData.ultraRoughness=.34;warmBrass.userData.screenReflection=false;
+      materials.add(warmBrass);
+      const ceramic=m('fixture-diffuser','#fff2d4','ceramic',{emissive:'#fdca87',emissiveIntensity:2.3,roughness:.39});
+      for(const fixture of fixtures){
+        const {x,y,z,r}=fixture;
+        fixture.metal=mesh(rim,warmBrass,root,x,y,z,r,r,r);
+        fixture.diffuser=mesh(sphereGeometry,ceramic,root,x,y-r*.39,z,r*.93,r*.075,r*.93);
+        fixture.diffuser.castShadow=false;
+      }
+      const tileCeramic=m('porcelain-floor-inset','#eee9de','stone',{map:tileMap.map,roughness:.54});
+      detailed={produceSkin,tileCeramic};
+    }
+    floor.material=ultra?oakFloor:oakLight;
+    checkoutTop.material=ultra?counterStone:oakLight;
+    tile.material=ultra?detailed.tileCeramic:tilePaint;
+    tile.receiveShadow=ultra;
+    ambient.intensity=ultra?1.21:2.1;
+    ambient.groundColor.set(ultra?'#8c7861':'#819281');
+    daylight.intensity=ultra?1.62:2.2;
+    daylight.castShadow=ultra;
+    daylight.position.set(-3,ultra?3.29:7,ultra?6.7:4);
+    daylight.target.position.set(0,0,ultra?-2.8:0);
+    daylight.shadow.needsUpdate=ultra;
+    if(ultra)basket.traverse(object=>{if(object.isMesh)object.castShadow=false;});
+    if(detailed)for(const object of fruitBatches){
+      const skin=detailed.produceSkin.find(({material,peel})=>object.material===material||object.material===peel);
+      object.geometry=ultra?skin.geometry:produceGeometry;
+      object.material=ultra?skin.peel:skin.material;
+      object.computeBoundingSphere();
+    }
+    for(const fixture of fixtures){
+      fixture.shade.visible=fixture.bulb.visible=!ultra;
+      if(fixture.metal)fixture.metal.visible=fixture.diffuser.visible=ultra;
+    }
+  }
   drawCheckout(true);drawExit();
   root.updateMatrixWorld(true);basket.updateMatrixWorld(true);
   return {
-    root,colliders,bounds:{minX:-5.74,maxX:5.74,minZ:-6.74,maxZ:6.65},spawn:new T.Vector3(0,1.65,5.4),yaw:0,
+    root,colliders,storefrontBounds,bounds:{minX:-5.74,maxX:5.74,minZ:-6.74,maxZ:6.65},spawn:new T.Vector3(0,1.65,5.4),yaw:0,
     interactiveRoots,pickOccluders,basket,checkoutSize,exitSize,checkoutPanel,exitPanel,
     checkoutPose,
     exitPose:{position:new T.Vector3(0,1.7,4.3),target:new T.Vector3(0,1.7,6.38)},
-    setBasket,setViewport,
+    setBasket,setViewport,setQuality,
     setCheckout(state){if(disposed)return;checkoutState={...checkoutState,...state};drawCheckout();},
     showCheckout(value){if(disposed)return;checkoutOpen=!!value;checkoutPanel.visible=checkoutOpen;if(checkoutOpen){exitOpen=false;exitPanel.visible=false;drawCheckout();}},
     showExit(value,{unpaidCount=0}={}){if(disposed)return;exitOpen=!!value;exitPanel.visible=exitOpen;if(exitOpen){checkoutOpen=false;checkoutPanel.visible=false;drawExit(unpaidCount);}},
     setMessage,
-    update(dt,elapsed){if(disposed)return;for(const {light,phase} of lamps)light.intensity=7.5+Math.sin(elapsed*.65+phase)*.16;},
+    update(dt,elapsed){if(disposed)return;for(const {light,phase} of lamps)light.intensity=(ultra?9.8:7.5)+Math.sin(elapsed*.65+phase)*.16;},
     get checkoutLayout(){return checkoutLayout;},
     get stats(){return {geometryCount:geometries.size,materialCount:materials.size,textureCount:textures.size,productSKUs:SKU_IDS.length,basketSlots:basketSlots.length,decorativePools:pools.size};},
     dispose(){
       if(disposed)return;disposed=true;root.removeFromParent();basket.removeFromParent();
       // Only our own maps are retired; the shared surface library owns its PBR maps.
+      daylight.shadow.dispose();
       for(const geometry of geometries)geometry.dispose();for(const material of materials)material.dispose();for(const map of textures)map.dispose();
       root.clear();basket.clear();interactiveRoots.length=0;pickOccluders.length=0;
     }

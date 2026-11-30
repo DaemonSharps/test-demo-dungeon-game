@@ -1,3 +1,4 @@
+import {createScreenReflections} from './screen-reflections.js?v=20261130-perf';
 import {FXAAShader} from './assets/FXAAShader.js';
 import {OutputShader} from './assets/OutputShader.js';
 
@@ -16,7 +17,8 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
 
   const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float');
   if(!hdr)return {
-    setQuality(){},render(scene,camera){renderer.render(scene,camera);},
+    setQuality(){},compile(scene,camera){return renderer.compileAsync(scene,camera);},
+    render(scene,camera){renderer.render(scene,camera);},
     get mode(){return renderer.getContextAttributes()?.antialias?'context-msaa':'direct';},
     get samples(){return 0;},dispose(){}
   };
@@ -65,8 +67,14 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
   const size=new T.Vector2();
   let toneMapping=null,colorSpace=null,disposed=false;
 
+  let reflections=null;
   function setQuality(level){
     if(disposed)return;
+    if(level==='ultra'&&!reflections){
+      reflections=createScreenReflections(T);
+      sceneTarget.setSize(1,1);
+    }
+    if(level!=='ultra'&&reflections){reflections.dispose();reflections=null;}
     const samples=level==='high'?Math.max(0,...availableSamples):0;
     if(sceneTarget.samples!==samples){sceneTarget.dispose();sceneTarget.samples=samples;}
   }
@@ -85,14 +93,25 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
   setQuality(quality);
   return {
     setQuality,
+    get reflections(){return !!reflections;},
     get mode(){return sceneTarget.samples?'msaa-fxaa':'fxaa';},
     get samples(){return sceneTarget.samples;},
+    compile(scene,camera){
+      renderer.getDrawingBufferSize(size);
+      const previousTarget=renderer.getRenderTarget();
+      // The shader hooks and linear target must match the real world pass.
+      try{
+        renderer.setRenderTarget(reflections?.begin(scene,camera,size.x,size.y)??sceneTarget);
+        return renderer.compileAsync(scene,camera);
+      }finally{renderer.setRenderTarget(previousTarget);}
+    },
     render(scene,camera){
       if(disposed)return;
       renderer.getDrawingBufferSize(size);
       const width=Math.max(1,size.x),height=Math.max(1,size.y);
-      if(sceneTarget.width!==width||sceneTarget.height!==height){
-        sceneTarget.setSize(width,height);displayTarget.setSize(width,height);
+      if(!reflections)sceneTarget.setSize(width,height);
+      if(displayTarget.width!==width||displayTarget.height!==height){
+        displayTarget.setSize(width,height);
         fxaaMaterial.uniforms.resolution.value.set(1/width,1/height);
       }
       syncOutput();
@@ -100,7 +119,10 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
       const previousAutoReset=renderer.info.autoReset;
       renderer.autoClear=true;renderer.info.autoReset=false;renderer.info.reset();
       try{
-        renderer.setRenderTarget(sceneTarget);renderer.render(scene,camera);
+        const worldTarget=reflections?.begin(scene,camera,width,height)??sceneTarget;
+        renderer.setRenderTarget(worldTarget);renderer.render(scene,camera);
+        reflections?.commit(scene,camera);
+        outputMaterial.uniforms.tDiffuse.value=worldTarget.texture;
         renderer.setRenderTarget(displayTarget);triangle.material=outputMaterial;renderer.render(postScene,postCamera);
         renderer.setRenderTarget(previousTarget);triangle.material=fxaaMaterial;renderer.render(postScene,postCamera);
       }finally{
@@ -109,7 +131,7 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
     },
     dispose(){
       if(disposed)return;disposed=true;
-      sceneTarget.dispose();displayTarget.dispose();outputMaterial.dispose();fxaaMaterial.dispose();geometry.dispose();
+      reflections?.dispose();sceneTarget.dispose();displayTarget.dispose();outputMaterial.dispose();fxaaMaterial.dispose();geometry.dispose();
     }
   };
 }
