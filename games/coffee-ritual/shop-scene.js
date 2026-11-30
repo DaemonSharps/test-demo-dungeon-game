@@ -1,13 +1,36 @@
 /* A small walkable grocery. All shopping controls belong to physical objects;
    the terminal and door confirmations are textures in the same 3D world. */
 import {SHOP_PRODUCTS, productById} from './shop-catalog.js?v=20261129-shop';
+import {createCafePlantGeometry} from './cafe-plants.js?v=20261130-shop-plants';
 
 const TAU=Math.PI*2;
+const FRUIT_DETAIL_FAR=40,FRUIT_DETAIL_NEAR=46; // Projected diameter in CSS pixels.
 const rubles=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 const money=value=>`${rubles.format(Number(value)||0)} ₽`;
 function itemNoun(count){
   const lastTwo=Math.abs(Math.floor(count))%100,last=lastTwo%10;
   return lastTwo>=11&&lastTwo<=14?'товаров':last===1?'товар':last>=2&&last<=4?'товара':'товаров';
+}
+function fruitGeometry(T,kind,latitudeSegments,radialSegments){
+  const latitude=Array.from({length:latitudeSegments+1},(_,i)=>{
+    const t=i*Math.PI/latitudeSegments;
+    const radius=Math.sin(t)*(1+(kind===0?.15*Math.cos(2*t):0));
+    const y=-Math.cos(t)+(kind===0?.18*Math.cos(t)*Math.exp(-5*radius):0);
+    return new T.Vector2(radius,y);
+  });
+  const geometry=new T.LatheGeometry(latitude,radialSegments);
+  const {position}=geometry.attributes,index=geometry.index.array,indices=[];
+  const origin=new T.Vector3(),edge=new T.Vector3(),otherEdge=new T.Vector3();
+  for(let i=0;i<index.length;i+=3){
+    const a=index[i],b=index[i+1],c=index[i+2];
+    origin.fromBufferAttribute(position,a);
+    edge.fromBufferAttribute(position,b).sub(origin);
+    otherEdge.fromBufferAttribute(position,c).sub(origin);
+    if(edge.cross(otherEdge).lengthSq()>0)indices.push(a,b,c);
+  }
+  // Keep the original attributes, including the lathe's normals at the poles.
+  geometry.setIndex(indices);
+  return geometry;
 }
 const SKU_IDS=SHOP_PRODUCTS.map(product=>product.id);
 const SHORT_NAMES={
@@ -28,7 +51,6 @@ export function createShopScene(T,{canvas=false}={}){
   const sphereGeometry=ownedGeometry(new T.SphereGeometry(1,12,8));
   const produceGeometry=ownedGeometry(new T.SphereGeometry(1,8,6));
   const bowlGeometry=ownedGeometry(new T.CylinderGeometry(1,.75,1,16));
-  const leafGeometry=ownedGeometry(new T.SphereGeometry(1,6,4));
   const archGeometry=ownedGeometry(new T.TorusGeometry(1,.07,6,24,Math.PI));
   let disposed=false,checkoutOpen=false,exitOpen=false,message='',previousCheckout='',previousBasket='';
   let checkoutState={lines:[],total:0,count:0,balance:0,message:'',paid:false};
@@ -59,7 +81,9 @@ export function createShopScene(T,{canvas=false}={}){
   const terracotta=m('terracotta','#a6765e','ceramic');
   const soil=m('soil','#423d31','soil');
   const leaf=m('leaves','#426846','leaf');
-  const lightLeaf=m('young-leaves','#75965c','leaf');
+  const foliage=new T.MeshStandardMaterial({color:'#ffffff',roughness:.68,side:T.DoubleSide,vertexColors:true});
+  foliage.name='shop-plant-leaves';foliage.userData.surface='leaf';foliage.userData.preserveAlbedo=true;
+  materials.add(foliage);
   const red=m('red-apple','#b74435','enamel');
   const appleGreen=m('green-apple','#87a346','enamel');
   const yellow=m('citrus','#e3b74b','enamel');
@@ -160,7 +184,7 @@ export function createShopScene(T,{canvas=false}={}){
   const ceiling=shellBox(cream,0,3.58,0,12.2,.16,14.2);ceiling.name='shop-solid-ceiling';
   shellBox(cream,-6.08,1.75,0,.16,3.5,14.2);
   shellBox(cream,6.08,1.75,0,.16,3.5,14.2);
-  shellBox(oakDark,0,1.75,-7.08,12.2,3.5,.16);
+  shellBox(oakDark,0,1.75,-7.08,12,3.5,.16);
   const storefrontGlass=m('storefront-glass','#e8efed','glass',{
     transparent:true,opacity:canvas?.08:.12,depthWrite:false,roughness:.17,side:T.DoubleSide
   });
@@ -177,8 +201,9 @@ export function createShopScene(T,{canvas=false}={}){
     wall(minX,left,0,3.5);wall(right,maxX,0,3.5);
     wall(left,right,0,sill);wall(left,right,head,3.5);
     const height=head-sill,frame=group('shop-window-'+label,center,(head+sill)/2,7.035,Math.PI);
-    for(const x of [-windowWidth/2,windowWidth/2])box(frame,oakDark,x,0,0,.12,height+.12,.16);
-    for(const y of [-height/2,height/2])box(frame,oakDark,0,y,0,windowWidth,.12,.16);
+    const frameWidth=.12;
+    for(const x of [-windowWidth/2,windowWidth/2])box(frame,oakDark,x,0,0,frameWidth,height+frameWidth,.16);
+    for(const y of [-height/2,height/2])box(frame,oakDark,0,y,0,windowWidth-frameWidth,frameWidth,.16);
     box(frame,charcoal,0,0,.023,.052,height,.085);
     box(frame,oakLight,0,-height/2,.085,windowWidth+.19,.075,.30);
     const pane=mesh(planeGeometry,storefrontGlass,frame,0,0,0,windowWidth,height,1);
@@ -206,8 +231,11 @@ export function createShopScene(T,{canvas=false}={}){
   const tile=flat(root,tileMap.map,4.05,10.45,0,.018,-1.25);tile.rotation.x=-Math.PI/2;tile.name='shop-patterned-tile-inlay';
   if(canvas)tile.renderOrder=-998;
   const tilePaint=tile.material;
-  for(const x of [-2.055,2.055])box(root,brass,x,.021,-1.25,.025,.008,10.5);
-  for(const z of [-6.49,3.99])box(root,brass,0,.021,z,4.13,.008,.025);
+  const tileEdgeWidth=.025,tileEdgeX=2.055,tileEdgeHalfDepth=5.24;
+  for(const x of [-tileEdgeX,tileEdgeX])box(root,brass,x,.021,-1.25,tileEdgeWidth,.008,2*tileEdgeHalfDepth+tileEdgeWidth);
+  for(const z of [-1.25-tileEdgeHalfDepth,-1.25+tileEdgeHalfDepth]){
+    box(root,brass,0,.021,z,2*tileEdgeX-tileEdgeWidth,.008,tileEdgeWidth);
+  }
   for(let x=-5.8;x<=5.8;x+=.32)instance(boxGeometry,x%1>.5?oakLight:cream,x,3.47,0,.23,.07,13.95);
   for(const x of [-4.4,0,4.4])box(root,charcoal,x,3.38,0,.045,.07,12.6);
   for(const x of [-5.95,5.95])box(root,oakDark,x,.12,0,.06,.24,13.9);
@@ -226,9 +254,17 @@ export function createShopScene(T,{canvas=false}={}){
   // Decorative shelf products are fixed instanced pools and have no actions.
   function wallShelf(name,x,z,width,rotation=0){
     const shelf=group(name,x,0,z,rotation);
-    box(shelf,oakDark,0,1.2,-.29,width,2.4,.13);
-    for(const side of [-1,1])box(shelf,oak,side*(width/2-.045),1.2,.05,.09,2.4,.76);
-    for(const y of [.13,.68,1.22,1.76,2.3]){box(shelf,oakLight,0,y,.04,width,.07,.77);box(shelf,oak,0,y+.015,.43,width,.105,.04);}
+    const back=-.355,front=.45,sideThickness=.09,backThickness=.13,lipThickness=.04;
+    const innerWidth=width-2*sideThickness,shelfBack=back+backThickness,shelfFront=front-lipThickness;
+    // The side panels own the exterior faces. The back and the shelves fit between them.
+    box(shelf,oakDark,0,1.2,back+backThickness/2,innerWidth,2.4,backThickness);
+    for(const side of [-1,1]){
+      box(shelf,oak,side*(width-sideThickness)/2,1.2,(back+front)/2,sideThickness,2.4,front-back);
+    }
+    for(const y of [.13,.68,1.22,1.76,2.3]){
+      box(shelf,oakLight,0,y,(shelfBack+shelfFront)/2,innerWidth,.07,shelfFront-shelfBack);
+      box(shelf,oak,0,y+.015,front-lipThickness/2,innerWidth,.105,lipThickness);
+    }
     return shelf;
   }
   const coffeeShelf=wallShelf('coffee-shelf',-5.49,-2.4,3.8,Math.PI/2);
@@ -324,8 +360,9 @@ export function createShopScene(T,{canvas=false}={}){
     const target=mesh(planeGeometry,hitMaterial,label,0,0,.005,.69,.17,1);action(target,'product',sku);
   }
   for(const [index,sku] of ['beans-250','beans-500','beans-1000'].entries()){
-    productDisplay(coffeeShelf,sku,(index-1)*1.12,1.255,.10,{copies:3,spread:.24});
-    productDisplay(coffeeShelf,sku,(index-1)*1.12,.715,.1,{copies:3,spread:.24});
+    const spread=sku==='beans-1000'?.30:.24;
+    productDisplay(coffeeShelf,sku,(index-1)*1.12,1.255,.10,{copies:3,spread});
+    productDisplay(coffeeShelf,sku,(index-1)*1.12,.715,.10,{copies:3,spread});
   }
   for(let i=0;i<12;i++)decorativeItem(coffeeShelf,-1.63+i*.295,1.80,.10,'box',i);
   productDisplay(waterShelf,'water-5000',0,.715,.09,{copies:5,spread:.55});
@@ -334,13 +371,18 @@ export function createShopScene(T,{canvas=false}={}){
 
   // An open dairy refrigerator avoids glass obstructing the grab interaction.
   const fridge=group('open-dairy-refrigerator',5.45,0,-1.8,-Math.PI/2);
-  box(fridge,charcoal,0,1.26,-.19,5.4,2.52,.84);
-  box(fridge,shadow,0,1.29,.258,5.18,2.16,.055);
-  for(const y of [.22,.71,1.20,1.69,2.18])box(fridge,ivory,0,y,.40,5.18,.045,.65);
-  for(const x of [-2.61,2.61])box(fridge,charcoal,x,1.28,.41,.08,2.5,.78);
+  const cabinetBack=-.55,cabinetFront=.23,baseFront=.83,sideX=2.61,sideWidth=.08;
+  const fridgeInnerWidth=2*sideX-sideWidth,panelZ=.258,panelDepth=.055;
+  box(fridge,charcoal,0,1.26,(cabinetBack+cabinetFront)/2,5.4,2.52,cabinetFront-cabinetBack);
+  box(fridge,shadow,0,1.29,panelZ,fridgeInnerWidth,2.16,panelDepth);
+  const fridgeShelfBack=panelZ+panelDepth/2,fridgeShelfFront=.725;
+  for(const y of [.22,.71,1.20,1.69,2.18]){
+    box(fridge,ivory,0,y,(fridgeShelfBack+fridgeShelfFront)/2,fridgeInnerWidth,.045,fridgeShelfFront-fridgeShelfBack);
+  }
+  for(const x of [-sideX,sideX])box(fridge,charcoal,x,1.28,.41,sideWidth,2.5,.78);
   for(const x of [-2.55,2.55])box(fridge,glass,x,1.26,.40,.022,2.3,.70);
   for(const x of [-2.48,2.48])box(fridge,glow,x,1.30,.72,.025,2.0,.018);
-  box(fridge,charcoal,0,.12,.37,5.4,.24,.92);
+  box(fridge,charcoal,0,.12,(cabinetFront+baseFront)/2,5.4,.24,baseFront-cabinetFront);
   for(let i=0;i<35;i++)box(fridge,shadow,-2.46+i*.145,.12,.837,.055,.11,.015);
   for(const [index,sku] of ['milk-250','milk-500','milk-1000'].entries()){
     productDisplay(fridge,sku,(index-1)*1.52,1.235,.44,{copies:5,spread:.22,scale:1.05});
@@ -357,11 +399,15 @@ export function createShopScene(T,{canvas=false}={}){
   for(const z of [-1.57,1.57])for(let x=-1.36;x<1.5;x+=.35)box(produce,oak,x,.48,z,.31,.66,.035);
   for(const x of [-1.56,1.56])for(let z=-1.35;z<1.5;z+=.35)box(produce,oak,x,.48,z,.035,.66,.31);
   const fruitMats=[appleGreen,red,orange,yellow,appleGreen,aubergine];
+  const trayWidth=.98,trayDepth=1.42,baseThickness=.08,rimThickness=.04,rimHeight=.175;
   for(let row=0;row<2;row++)for(let col=0;col<3;col++){
     const x=(col-1)*1.02,z=(row-.5)*1.52,y=.91+row*.17;
-    box(produce,oakDark,x,y-.06,z,.96,.08,1.42);
-    for(const side of [-1,1])box(produce,oakLight,x+side*.47,y+.065,z,.04,.19,1.42);
-    for(const side of [-1,1])box(produce,oakLight,x,y+.06,z+side*.69,.98,.19,.04);
+    const baseTop=y-.02,rimY=baseTop+rimHeight/2;
+    box(produce,oakDark,x,baseTop-baseThickness/2,z,trayWidth,baseThickness,trayDepth);
+    for(const side of [-1,1]){
+      box(produce,oakLight,x+side*(trayWidth-rimThickness)/2,rimY,z,rimThickness,rimHeight,trayDepth);
+      box(produce,oakLight,x,rimY,z+side*(trayDepth-rimThickness)/2,trayWidth-2*rimThickness,rimHeight,rimThickness);
+    }
     for(let i=0;i<35;i++){
       const fx=x+(i%5-2)*.17+Math.sin(i*2.1+row)*.037;
       const fz=z+(Math.floor(i/5)-3)*.176+Math.cos(i*3.7+col)*.021;
@@ -370,7 +416,7 @@ export function createShopScene(T,{canvas=false}={}){
       instance(produceGeometry,mat,fx,fy,fz-1.68,radius,row===1&&col===2?radius*1.5:radius*.93,radius,0,i*.5,.15);
       if((i+col)%3===0)instance(stemGeometry,leaf,fx,fy+radius,fz-1.68,.006,.035,.006,0,0,.14);
     }
-    sign(produce,[['ЯБЛОКИ','ТОМАТЫ','АПЕЛЬСИНЫ'],['ЛИМОНЫ','ГРУШИ','БАКЛАЖАНЫ']][row][col],'свежие каждый день',.74,.145,x,y+.02,z+.718,{background:'#e8deca',color:'#526b4a'});
+    sign(produce,[['ЯБЛОКИ','ТОМАТЫ','АПЕЛЬСИНЫ'],['ЛИМОНЫ','ГРУШИ','БАКЛАЖАНЫ']][row][col],'свежие каждый день',.74,.145,x,y+.02,z+trayDepth/2+.008,{background:'#e8deca',color:'#526b4a'});
   }
   const marketSign=group('produce-sign',0,0,-1.55);
   for(const x of [-1.1,1.1])box(marketSign,charcoal,x,1.73,0,.025,1.05,.025);
@@ -378,23 +424,19 @@ export function createShopScene(T,{canvas=false}={}){
   sign(marketSign,'СВЕЖЕЕ РЯДОМ','маленькие радости каждый день',2.47,.43,0,2.2,.044,{background:'#315746',color:'#f4ecd5'});
   collider(-1.64,1.64,-3.36,.02,'produce island');
 
-  function plant(name,x,y,z,scale=1,{hanging=false}={}){
+  const plantings=[];
+  function plant(name,x,y,z,potScale,kind,size,depth=1){
     const pot=group(name,x,y,z);
-    mesh(bowlGeometry,terracotta,pot,0,.18*scale,0,.22*scale,.36*scale,.22*scale);
-    cylinder(pot,soil,0,.367*scale,0,.205*scale,.017*scale);
-    for(let i=0;i<16;i++){
-      const a=i*2.399963,r=.12+(i%4)*.065,reach=(hanging?.38:.35)+(i%3)*.10;
-      const px=x+Math.cos(a)*r*scale,pz=z+Math.sin(a)*r*scale;
-      const py=y+(hanging?.32-(i%4)*.17:.46+(i%5)*.085)*scale;
-      instance(leafGeometry,i%3?leaf:lightLeaf,px,py,pz,.10*scale,reach*scale,.045*scale,hanging?.7:.2,a,Math.cos(a)*.55);
-      if(i%3===0)segment(root,leaf,[x,y+.35*scale,z],[px,py,pz],.008*scale);
+    mesh(bowlGeometry,terracotta,pot,0,.18*potScale,0,.22*potScale,.36*potScale,.22*potScale);
+    const dirt=cylinder(pot,soil,0,.36*potScale,0,.205*potScale,.014*potScale);
+    dirt.castShadow=false;
+    plantings.push({base:[x,y+.366*potScale,z],size,depth,kind,seed:1877+plantings.length*743});
+    if(kind==='pothos')for(let i=0;i<3;i++){
+      const a=i*TAU/3;
+      segment(root,brass,[x+Math.cos(a)*.20*potScale,y+.34*potScale,z+Math.sin(a)*.20*potScale],[x,3.49,z],.006);
     }
-    if(hanging)for(let i=0;i<3;i++){
-      const a=i*TAU/3;segment(root,brass,[x+Math.cos(a)*.18*scale,y+.30*scale,z+Math.sin(a)*.18*scale],[x,3.4,z],.007);
-    }
-    return pot;
   }
-  // The white brick pier and trailing fern are the reference's right-side anchor.
+  // The white brick pier and hanging pothos anchor the right side of the shop.
   const pier=group('white-brick-column',4.32,0,-4.95);
   box(pier,joint,0,1.75,0,.68,3.5,.72);
   for(let row=0;row<19;row++){
@@ -408,11 +450,13 @@ export function createShopScene(T,{canvas=false}={}){
     }
   }
   collider(3.91,4.73,-5.36,-4.54,'brick column');
-  plant('hanging-pothos',4.32,2.55,-4.48,.9,{hanging:true});
-  plant('hanging-herbs-left',-4.55,2.60,3.52,.75,{hanging:true});
-  plant('large-door-plant',-3.92,0,5.42,1.40);
-  plant('checkout-herbs',4.82,.99,5.25,.48);
-  collider(-4.45,-3.40,4.95,5.92,'entrance planter');
+  plant('hanging-pothos',4.16,2.60,-4.18,1.05,'pothos',.36,.78);
+  plant('hanging-herbs-left',-4.45,2.65,3.75,.87,'pothos',.38);
+  plant('large-door-plant',-3.92,0,6.08,1.84,'fiddle',.49,.76);
+  plant('checkout-herbs',4.45,1.065,5.08,.58,'basil',.245);
+  const greenery=mesh(ownedGeometry(createCafePlantGeometry(T,plantings,{compact:true})),foliage,root);
+  greenery.name='shop-plant-foliage';greenery.castShadow=false;
+  collider(-4.45,-3.40,5.61,6.58,'entrance planter');
   const eco=group('eco-poster',4.32,0,-4.56);
   sign(eco,'БЕРЕЖНО','к природе и к вам',.56,.69,0,1.9,.025,{background:'#d9e2b9',color:'#496b39',border:true});
   const welcome=group('welcome-wall',-5.94,0,5.18,Math.PI/2);
@@ -460,6 +504,7 @@ export function createShopScene(T,{canvas=false}={}){
   const checkout=group('self-checkout',3.8,0,4.65);
   box(checkout,green,0,.49,0,1.42,.98,1.12);
   const checkoutTop=box(checkout,oakLight,0,1.015,0,1.66,.10,1.28);
+  checkoutTop.name='shop-checkout-countertop';
   box(checkout,charcoal,0,.12,-.585,1.25,.12,.025);
   box(checkout,charcoal,-.40,1.086,-.10,.47,.025,.56);
   box(checkout,glass,-.40,1.11,-.10,.38,.016,.45);
@@ -590,8 +635,9 @@ export function createShopScene(T,{canvas=false}={}){
 
   // The exit is a glass door in a deep timber frame. Confirmation stays in-world.
   const door=group('shop-exit-door',0,0,6.89,Math.PI);
-  for(const x of [-1.02,1.02])box(door,charcoal,x,1.39,0,.08,2.78,.12);
-  for(const y of [.04,2.74])box(door,charcoal,0,y,0,2.10,.08,.12);
+  const doorPostX=1.02,doorFrameWidth=.08;
+  for(const x of [-doorPostX,doorPostX])box(door,charcoal,x,1.39,0,doorFrameWidth,2.78,.12);
+  for(const y of [.04,2.74])box(door,charcoal,0,y,0,2*doorPostX-doorFrameWidth,doorFrameWidth,.12);
   box(door,green,0,.27,.075,1.92,.42,.045);
   const doorGlass=box(door,storefrontGlass,0,1.59,.075,1.89,2.14,.018);
   doorGlass.castShadow=false;doorGlass.receiveShadow=false;
@@ -628,9 +674,10 @@ export function createShopScene(T,{canvas=false}={}){
   if(canvas)basket.renderOrder=20;
   const basketFrame=group('basket-frame',0,0,0,0,basket);
   box(basketFrame,green,0,0,0,.75,.055,.52);
-  const rimY=.34;
+  const rimY=.34,basketRail=.026,basketRailX=.39,basketRailZ=.26;
   for(const y of [.06,.17,.28,rimY])for(const side of [-1,1]){
-    box(basketFrame,green,0,y,side*.26,.80,.026,.026);box(basketFrame,green,side*.39,y,0,.026,.026,.52);
+    box(basketFrame,green,0,y,side*basketRailZ,2*basketRailX+basketRail,basketRail,basketRail);
+    box(basketFrame,green,side*basketRailX,y,0,basketRail,basketRail,2*basketRailZ-basketRail);
   }
   for(let i=0;i<11;i++)for(const side of [-1,1])box(basketFrame,green,-.37+i*.074,.19,side*.26,.016,.30,.016);
   for(let i=0;i<7;i++)for(const side of [-1,1])box(basketFrame,green,side*.39,.19,-.24+i*.08,.016,.30,.016);
@@ -688,7 +735,12 @@ export function createShopScene(T,{canvas=false}={}){
   for(const {geometry,material,matrices} of pools.values()){
     if(!matrices.length)continue;const object=new T.InstancedMesh(geometry,material,matrices.length);object.name='shop-static-pool-'+material.name;
     matrices.forEach((matrix,index)=>object.setMatrixAt(index,matrix));object.instanceMatrix.needsUpdate=true;object.castShadow=true;object.receiveShadow=true;object.computeBoundingBox();object.computeBoundingSphere();
-    if(geometry===produceGeometry&&fruitMats.includes(material))fruitBatches.push(object);
+    if(geometry===produceGeometry&&fruitMats.includes(material)){
+      fruitBatches.push({object,material,
+        center:object.boundingBox.getCenter(new T.Vector3()),
+        half:object.boundingBox.getSize(new T.Vector3()).multiplyScalar(.5),
+        radius:matrices.reduce((max,matrix)=>Math.max(max,matrix.getMaxScaleOnAxis()),0)});
+    }
     if(canvas&&geometry===boxGeometry&&[oakDark,oakLight,cream].includes(material))object.renderOrder=-999;
     root.add(object);
   }
@@ -707,20 +759,17 @@ export function createShopScene(T,{canvas=false}={}){
     if(disposed)return;
     ultra=level==='ultra'&&!canvas;
     if(ultra&&!detailed){
-      const produceSkin=[];
+      const produceSkin=new Map(),fruitShapes=new Map();
       for(const [kind,material] of [[0,appleGreen],[0,red],[1,orange],[1,yellow],[2,aubergine]]){
         const peel=material.clone();
         peel.userData.surface='produce';
         peel.roughness=kind===1?.66:.48;
         materials.add(peel);
-        const latitude=Array.from({length:13},(_,i)=>{
-          const t=i*Math.PI/12;
-          const radius=Math.sin(t)*(1+(kind===0?.15*Math.cos(2*t):0));
-          const y=-Math.cos(t)+(kind===0?.18*Math.cos(t)*Math.exp(-5*radius):0);
-          return new T.Vector2(radius,y);
+        if(!fruitShapes.has(kind))fruitShapes.set(kind,{
+          full:ownedGeometry(fruitGeometry(T,kind,12,14)),
+          far:ownedGeometry(fruitGeometry(T,kind,10,12))
         });
-        const geometry=ownedGeometry(new T.LatheGeometry(latitude,14));
-        produceSkin.push({material,peel,geometry});
+        produceSkin.set(material,{peel,...fruitShapes.get(kind)});
       }
       const rim=ownedGeometry(new T.LatheGeometry([[.37,.48],[.45,.46],[.63,.33],
         [.92,-.10],[1.04,-.34],[1.02,-.42],[.97,-.43],[.95,-.33]]
@@ -755,15 +804,30 @@ export function createShopScene(T,{canvas=false}={}){
     daylight.target.position.set(0,0,ultra?-2.8:0);
     daylight.shadow.needsUpdate=ultra;
     if(ultra)basket.traverse(object=>{if(object.isMesh)object.castShadow=false;});
-    if(detailed)for(const object of fruitBatches){
-      const skin=detailed.produceSkin.find(({material,peel})=>object.material===material||object.material===peel);
-      object.geometry=ultra?skin.geometry:produceGeometry;
-      object.material=ultra?skin.peel:skin.material;
+    if(detailed)for(const {object,material} of fruitBatches){
+      const skin=detailed.produceSkin.get(material);
+      object.geometry=ultra?skin.full:produceGeometry;
+      object.material=ultra?skin.peel:material;
       object.computeBoundingSphere();
     }
     for(const fixture of fixtures){
       fixture.shade.visible=fixture.bulb.visible=!ultra;
       if(fixture.metal)fixture.metal.visible=fixture.diffuser.visible=ultra;
+    }
+  }
+  function updateFruitDetail(camera,viewportHeight){
+    // Keep the full silhouettes when the directional light bakes its static map.
+    if(!ultra||daylight.shadow.needsUpdate||!camera)return;
+    const view=camera.matrixWorldInverse.elements;
+    const projectionScale=camera.projectionMatrix.elements[5]*viewportHeight;
+    for(const {object,material,center,half,radius} of fruitBatches){
+      // Use the nearest point of the batch so a visible large fruit keeps its detail.
+      const depth=-(view[2]*center.x+view[6]*center.y+view[10]*center.z+view[14]);
+      const extent=Math.abs(view[2])*half.x+Math.abs(view[6])*half.y+Math.abs(view[10])*half.z;
+      const diameter=projectionScale*radius/Math.max(camera.near,depth-extent);
+      const {full,far}=detailed.produceSkin.get(material);
+      const next=diameter>=(object.geometry===far?FRUIT_DETAIL_NEAR:FRUIT_DETAIL_FAR)?full:far;
+      if(object.geometry!==next){object.geometry=next;object.computeBoundingSphere();}
     }
   }
   drawCheckout(true);drawExit();
@@ -778,7 +842,11 @@ export function createShopScene(T,{canvas=false}={}){
     showCheckout(value){if(disposed)return;checkoutOpen=!!value;checkoutPanel.visible=checkoutOpen;if(checkoutOpen){exitOpen=false;exitPanel.visible=false;drawCheckout();}},
     showExit(value,{unpaidCount=0}={}){if(disposed)return;exitOpen=!!value;exitPanel.visible=exitOpen;if(exitOpen){checkoutOpen=false;checkoutPanel.visible=false;drawExit(unpaidCount);}},
     setMessage,
-    update(dt,elapsed){if(disposed)return;for(const {light,phase} of lamps)light.intensity=(ultra?9.8:7.5)+Math.sin(elapsed*.65+phase)*.16;},
+    update(dt,elapsed,camera,viewportHeight){
+      if(disposed)return;
+      for(const {light,phase} of lamps)light.intensity=(ultra?9.8:7.5)+Math.sin(elapsed*.65+phase)*.16;
+      updateFruitDetail(camera,viewportHeight);
+    },
     get checkoutLayout(){return checkoutLayout;},
     get stats(){return {geometryCount:geometries.size,materialCount:materials.size,textureCount:textures.size,productSKUs:SKU_IDS.length,basketSlots:basketSlots.length,decorativePools:pools.size};},
     dispose(){

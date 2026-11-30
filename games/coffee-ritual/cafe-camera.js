@@ -3,16 +3,21 @@
 const ROOM_BOUNDS={minX:-14.99,maxX:14.99,minY:-6.5,maxY:9,minZ:-20.04,maxZ:10.54};
 const finite=(value,fallback)=>Number.isFinite(value)?value:fallback;
 
-export function createCafeCameraController(T,camera,roomBounds=ROOM_BOUNDS) {
+export function createCafeCameraController(T,camera,roomBounds=ROOM_BOUNDS,menu) {
   const bounds={...ROOM_BOUNDS,...roomBounds};
   const interior={minX:bounds.minX+.55,maxX:bounds.maxX-.55,
     minY:Math.max(2,bounds.minY+.75),maxY:bounds.maxY-.75,
     minZ:bounds.minZ+.64,maxZ:bounds.maxZ-.64};
   const baseFov=43,maxFov=80,baseTangent=Math.tan(T.MathUtils.degToRad(baseFov/2));
   const clamp=T.MathUtils.clamp;
+  const menuBounds=menu?new T.Box3().setFromObject(menu):null;
+  const menuCenter=menuBounds?.getCenter(new T.Vector3());
+  const menuHalfSize=menuBounds?.getSize(new T.Vector3()).multiplyScalar(.5);
+  const menuRotation=menu?.getWorldQuaternion(new T.Quaternion());
+  const menuEye=new T.Vector3();
   return {
     bounds:interior,
-    update(orbit,width,height){
+    update(orbit,width,height,menuFocus=0){
       const aspect=Math.max(.05,finite(width,1)/Math.max(1,finite(height,1)));
       const x=clamp(finite(orbit.x,0),-4,4),y=clamp(finite(orbit.focusY,.75),.75,1.23),z=-.7;
       const yaw=clamp(finite(orbit.yaw,.1),-.65,.65);
@@ -26,13 +31,24 @@ export function createCafeCameraController(T,camera,roomBounds=ROOM_BOUNDS) {
         else if(direction< -1e-9)distance=Math.min(distance,(min-origin)/direction);
       }
       distance=Math.max(.1,distance);
-      const fov=clamp(T.MathUtils.radToDeg(2*Math.atan(baseTangent*desiredDistance/distance)),baseFov,maxFov);
+      let fov=clamp(T.MathUtils.radToDeg(2*Math.atan(baseTangent*desiredDistance/distance)),baseFov,maxFov);
+      camera.position.set(clamp(x+dx*distance,interior.minX,interior.maxX),
+        clamp(y+dy*distance,interior.minY,interior.maxY),clamp(z+dz*distance,interior.minZ,interior.maxZ));
+      camera.lookAt(x,y,z);
+      if(menuCenter&&menuFocus>0){
+        // Fit the entire original frame. Widen the lens on tall screens to stay close to the wall.
+        const halfView=Math.max(menuHalfSize.y,menuHalfSize.x/aspect)/.88;
+        const menuDistance=Math.min(11,halfView/baseTangent+menuHalfSize.z);
+        menuEye.set(0,0,menuDistance).applyQuaternion(menuRotation).add(menuCenter);
+        const menuFov=T.MathUtils.radToDeg(2*Math.atan(halfView/(menuDistance-menuHalfSize.z)));
+        camera.position.lerp(menuEye,menuFocus);
+        camera.quaternion.slerp(menuRotation,menuFocus);
+        fov=T.MathUtils.lerp(fov,menuFov,menuFocus);
+      }
       if(camera.aspect!==aspect||Math.abs(camera.fov-fov)>.00001){
         camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();
       }
-      camera.position.set(clamp(x+dx*distance,interior.minX,interior.maxX),
-        clamp(y+dy*distance,interior.minY,interior.maxY),clamp(z+dz*distance,interior.minZ,interior.maxZ));
-      camera.lookAt(x,y,z);camera.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
     }
   };
 }

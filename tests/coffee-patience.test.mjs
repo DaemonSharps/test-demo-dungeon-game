@@ -62,6 +62,30 @@ test('patience starts at the counter, shrinks from its left edge, changes green-
   visitors.dispose();
 });
 
+test('the waiting guest’s speech and patience bar share a foreground overlay',()=>{
+  const visitors=createVisitors(T,{compact:true,random:()=>0});
+  const guest=waitForCustomer(visitors),overlay=guest.getObjectByName('customer-order-overlay');
+  assert.ok(overlay,'the guest should carry one overlay for both indicators');
+  const bubble=overlay.getObjectByName('customer-order-bubble'),bar=overlay.getObjectByName('customer-patience');
+  const track=bar.getObjectByName('customer-patience-track'),fill=bar.getObjectByName('customer-patience-fill');
+  assert.ok(bubble.visible&&bar.visible);
+  assert.equal(overlay.parent,guest);
+  assert.equal(bar.isGroup?bar.renderOrder:overlay.renderOrder,overlay.renderOrder,
+    'the bar must share the speech bubble’s WebGL group order');
+  assert.ok(overlay.renderOrder>guest.renderOrder,'the overlay must sort after transparent world objects in WebGL');
+  assert.ok(track.renderOrder>0&&fill.renderOrder>track.renderOrder&&bubble.renderOrder>fill.renderOrder,
+    'each overlay mesh must draw after the world in Canvas');
+  for(const part of [bubble,track,fill]){
+    assert.equal(part.material.transparent,true,'the overlay must draw after opaque world objects in WebGL');
+    assert.equal(part.material.depthTest,false,'world objects must not clip the overlay');
+    assert.equal(part.material.depthWrite,false);
+  }
+  visitors.reset();
+  assert.ok(!bubble.visible&&!bar.visible);
+  assert.equal(overlay.parent,visitors.root);
+  visitors.dispose();
+});
+
 test('a timed-out guest carries no cup and exits continuously through the door',()=>{
   const visitors=createVisitors(T,{compact:true,canvas:true,random:()=>0}),guest=waitForCustomer(visitors);
   visitors.update(.05,undefined,{patienceDt:PATIENCE_SECONDS});visitors.setOpen(false);

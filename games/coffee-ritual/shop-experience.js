@@ -1,4 +1,4 @@
-import {createShopScene} from './shop-scene.js?v=20261130-session';
+import {createShopScene} from './shop-scene.js?v=20261130-wood-joints';
 import {createStreet} from './street.js?v=20261130-warmup';
 import {captureRoomProbe} from './reflection-probe.js?v=20261130-session';
 import {productById,quoteCart} from './shop-catalog.js?v=20261129-shop';
@@ -356,7 +356,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
       world.basket.position.y=restY+(moving>0?Math.sin(walkAmount)*.012:0);
       world.basket.rotation.z=basketTilt+(moving>0?Math.sin(walkAmount*.5)*.014:0);
     }
-    world.update(seconds,elapsed);
+    world.update(seconds,elapsed,camera,height);
     if(exterior){
       viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       exterior.root.visible=shopFrustum.setFromProjectionMatrix(viewProjection).intersectsBox(world.storefrontBounds);

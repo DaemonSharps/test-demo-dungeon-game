@@ -1,6 +1,6 @@
 import {CafeCareer} from './cafe-shift.js?v=20261129-shop';
 import {createQualitySettings,readQuality} from './quality-settings.js?v=20261130-session';
-import {createShiftUI} from './shift-ui.js?v=20261130-session';
+import {createShiftUI} from './shift-ui.js?v=20261130-shift-timer';
 
 const career=new CafeCareer();
 const host=document.getElementById('scene');
@@ -88,8 +88,8 @@ async function openScene(location){
     }
     if(needsLoading){
       const [app,sceneModule]=await Promise.all([
-        runtime??import('./app.js?v=20261130-warmup'),
-        cafe?(cafeFactory?null:import('./cafe-location.js?v=20261130-warmup')):
+        runtime??import('./app.js?v=20261130-wall-menu'),
+        cafe?(cafeFactory?null:import('./cafe-location.js?v=20261130-wall-menu')):
           (shopFactory?null:import('./shop-experience.js?v=20261130-warmup'))
       ]);
       if(!runtime){

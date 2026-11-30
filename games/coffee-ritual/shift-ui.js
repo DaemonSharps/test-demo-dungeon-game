@@ -20,13 +20,11 @@ const duration=(seconds,roundUp=false)=>{
 const resources=['beans','water','milk'];
 const depleted={beans:'Закончились кофейные зёрна.',water:'Закончилась вода.',milk:'Закончилось молоко.'};
 
-// The career menu is outside the shift. During play only the existing gear and
-// physical scene remain; this module adds no persistent overlay HUD.
 export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onShop=()=>{},documentRef=globalThis.document}={}){
   const overlay=documentRef?.getElementById('career-overlay');
   if(!overlay?.querySelector)return {render(){},dispose(){}};
   const get=id=>documentRef.getElementById(id),menu=get('career-menu'),results=get('career-results');
-  const start=get('start-shift'),settings=get('settings-shift'),scene=get('scene');
+  const start=get('start-shift'),settings=get('settings-shift'),scene=get('scene'),timer=get('shift-timer');
   const listeners=[];let snapshot=null,previousPhase=null;
   function listen(target,type,handler){if(!target)return;target.addEventListener(type,handler);listeners.push(()=>target.removeEventListener(type,handler));}
   function text(id,value){const element=get(id);if(element&&element.textContent!==String(value))element.textContent=String(value);}
@@ -53,7 +51,9 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
   }
   function renderShift(value){
     const shift=value.shift||{},stock=value.stock||{};
-    text('settings-shift-title',`Смена ${finite(shift.number)}`);text('settings-shift-time',duration(shift.remaining,true));
+    const remaining=duration(shift.remaining,true);
+    text('shift-timer',remaining);text('settings-shift-time',remaining);
+    text('settings-shift-title',`Смена ${finite(shift.number)}`);
     text('settings-shift-sales',`${cups(shift.sold)} · ${money(shift.revenue)}`);
     for(const key of resources)text(`settings-${key}`,quantity(key,stock[key]));
   }
@@ -83,11 +83,12 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
       const inScene=phase==='shift'||phase==='shop';
       overlay.hidden=inScene;menu.hidden=phase!=='menu';results.hidden=phase!=='results';
       if(settings)settings.hidden=phase!=='shift';
+      if(timer)timer.hidden=phase!=='shift';
       overlay.setAttribute('data-phase',phase);
       if(scene){
         scene.setAttribute('aria-hidden',String(!inScene));
         if(inScene)scene.removeAttribute('inert');else scene.setAttribute('inert','');
-        scene.setAttribute('aria-label',phase==='shop'?'Продуктовый магазин. На ПК ходьба — WASD, обзор — мышь, Esc освобождает курсор. На сенсорном экране — стик и свайп. Касса и выход находятся у входа.':'Интерактивная кофейня. Нажимайте на выключатели и перетаскивайте предметы. Подсказки — на табличке на стойке.');
+        scene.setAttribute('aria-label',phase==='shop'?'Продуктовый магазин. На ПК ходьба — WASD, обзор — мышь, Esc освобождает курсор. На сенсорном экране — стик и свайп. Касса и выход находятся у входа.':'Интерактивная кофейня. Нажимайте на выключатели и перетаскивайте предметы. Подсказка задания — слева вверху. Нажмите M или выберите настенное меню, чтобы рассмотреть его вблизи.');
       }
       if(phase==='menu')renderMenu(value);else if(phase==='results')renderReport(value);else if(phase==='shift')renderShift(value);
       if(changed){
@@ -101,6 +102,6 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
         previousPhase=phase;
       }
     },
-    dispose(){for(const remove of listeners)remove();overlay.hidden=true;if(settings)settings.hidden=true;if(scene){scene.removeAttribute('inert');scene.removeAttribute('aria-hidden');}}
+    dispose(){for(const remove of listeners)remove();overlay.hidden=true;if(settings)settings.hidden=true;if(timer)timer.hidden=true;if(scene){scene.removeAttribute('inert');scene.removeAttribute('aria-hidden');}}
   };
 }

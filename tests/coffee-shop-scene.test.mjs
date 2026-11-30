@@ -51,6 +51,71 @@ test('the store encloses its walkable volume and all seven product aisles are re
   shop.dispose();
 });
 
+test('shop fixtures meet at their edges, and the fruit labels remain in front',()=>{
+  const shop=createShopScene(T);
+  const isBoard=object=>object.isMesh&&object.geometry.type==='BoxGeometry';
+  function assertBoardsFit(boards,name){
+    const bounds=boards.map(board=>{
+      const half=board.scale.clone().multiplyScalar(.5);
+      return new T.Box3(board.position.clone().sub(half),board.position.clone().add(half));
+    });
+    const overlap=new T.Box3(),size=new T.Vector3();
+    for(const [index,box] of bounds.entries())for(const other of bounds.slice(index+1)){
+      overlap.copy(box).intersect(other).getSize(size);
+      assert.ok(Math.min(size.x,size.y,size.z)<1e-6,`${name} has overlapping boards`);
+    }
+  }
+  const cabinets=['pantry-shelf','coffee-shelf','bread-and-grocery-shelf','water-shelf'];
+  for(const name of cabinets){
+    const boards=shop.root.getObjectByName(name).children.filter(isBoard);
+    assert.equal(boards.length,13);
+    assertBoardsFit(boards,name);
+  }
+  const island=shop.root.getObjectByName('produce-island');
+  const labels=island.children.filter(object=>object.name.startsWith('shop-sign-'));
+  assert.equal(labels.length,6);
+  for(const label of labels){
+    const {x,z}=label.position;
+    const boards=island.children.filter(board=>isBoard(board)&&board.position.y>.8&&
+      Math.abs(board.position.x-x)<.49&&Math.abs(board.position.z-(z-.718))<.71);
+    assert.equal(boards.length,5);
+    assertBoardsFit(boards,label.name);
+    assert.ok(boards.every(board=>z>board.position.z+board.scale.z/2));
+  }
+  const boardsFrom=(parent,include)=>parent.children.filter(board=>isBoard(board)&&include(board));
+  for(const side of ['left','right']){
+    const window=shop.root.getObjectByName(`shop-window-${side}`);
+    const frame=boardsFrom(window,board=>board.material.name==='shop-smoked-oak');
+    assert.equal(frame.length,4);
+    assertBoardsFit(frame,window.name);
+  }
+  const door=shop.root.getObjectByName('shop-exit-door');
+  const doorway=boardsFrom(door,board=>board.position.z===0);
+  assert.equal(doorway.length,4);
+  assertBoardsFit(doorway,door.name);
+  const fridge=shop.root.getObjectByName('open-dairy-refrigerator');
+  const fridgeShell=boardsFrom(fridge,board=>board.scale.x===5.4);
+  assert.equal(fridgeShell.length,2);
+  assertBoardsFit(fridgeShell,fridge.name);
+  const edging=boardsFrom(shop.root,board=>board.material.name==='shop-brushed-bronze'&&board.position.y===.021);
+  assert.equal(edging.length,4);
+  assertBoardsFit(edging,'tile edging');
+  const basket=shop.basket.getObjectByName('basket-frame');
+  const rails=boardsFrom(basket,board=>board.scale.y===.026);
+  assert.equal(rails.length,16);
+  assertBoardsFit(rails,basket.name);
+
+  const beanDisplays=shop.root.getObjectByName('coffee-shelf').children.filter(object=>object.name==='shop-display-beans-1000');
+  assert.equal(beanDisplays.length,2);
+  for(const display of beanDisplays){
+    const pack=display.children.find(object=>object.material.name==='shop-coffee-kraft');
+    const transforms=[new T.Matrix4(),new T.Matrix4()];
+    pack.getMatrixAt(0,transforms[0]);pack.getMatrixAt(1,transforms[1]);
+    assert.ok(transforms[1].elements[12]-transforms[0].elements[12]>transforms[0].elements[0]);
+  }
+  shop.dispose();
+});
+
 test('only stocked supplies and the physical checkout/door can be selected while browsing',()=>{
   const shop=createShopScene(T),allowed=new Set(SHOP_PRODUCTS.map(p=>p.id));
   const browse=shop.interactiveRoots.filter(o=>o.userData.shopScope==='browse');
@@ -61,7 +126,8 @@ test('only stocked supplies and the physical checkout/door can be selected while
     if(object.userData.shopAction==='product')assert.ok(allowed.has(object.userData.sku));
     object.traverse(child=>assert.equal(child.userData.noBatch,true,'actions survive static batching'));
   }
-  for(const name of ['produce-island','white-brick-column','pantry-shelf','shop-entrance-instructions']){
+  for(const name of ['produce-island','white-brick-column','pantry-shelf','shop-entrance-instructions',
+    'shop-plant-foliage','hanging-pothos','hanging-herbs-left','large-door-plant','checkout-herbs']){
     shop.root.getObjectByName(name).traverse(object=>assert.equal(object.userData.shopAction,undefined,`${name} remains decorative`));
   }
   assert.ok(shop.pickOccluders.length>20);
@@ -111,6 +177,15 @@ test('basket and scene rendering have bounded reusable geometry and fixed update
   const owned=new Set(),mats=new Set();let triangles=0,meshes=0;
   shop.root.traverse(o=>{if(o.isMesh){meshes++;owned.add(o.geometry);mats.add(o.material);triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);}});
   assert.ok(owned.size<=12);assert.ok(meshes<500,`${meshes} scene mesh objects`);assert.ok(triangles<75000,`${triangles} triangles including instanced stock`);
+  const foliage=shop.root.getObjectByName('shop-plant-foliage');
+  assert.equal(foliage.castShadow,false);
+  assert.equal(foliage.material.vertexColors,true);
+  assert.ok(foliage.geometry.index.count/3<=2600,'the four plants share one bounded foliage mesh');
+  const potBounds=new T.Box3().setFromObject(shop.root.getObjectByName('checkout-herbs'));
+  const topBounds=new T.Box3().setFromObject(shop.root.getObjectByName('shop-checkout-countertop'));
+  assert.ok(Math.abs(potBounds.min.y-topBounds.max.y)<1e-6,'the planter rests on the counter');
+  assert.ok(potBounds.min.x>=topBounds.min.x&&potBounds.max.x<=topBounds.max.x);
+  assert.ok(potBounds.min.z>=topBounds.min.z&&potBounds.max.z<=topBounds.max.z);
   assert.equal(shop.stats.basketSlots,12);
   assert.equal(shop.root.renderOrder,0);assert.equal(shop.basket.renderOrder,20);
   assert.equal(shop.checkoutPanel.renderOrder,5);
@@ -130,6 +205,39 @@ test('basket and scene rendering have bounded reusable geometry and fixed update
   let disposedGeometry=0;for(const geometry of owned)geometry.addEventListener('dispose',()=>disposedGeometry++);
   shop.dispose();shop.dispose();assert.equal(disposedGeometry,owned.size);assert.equal(foreignDisposed,0,'surface maps are owned by the shared material library');
   foreign.dispose();
+});
+
+test('Ultra fruit preserves its surface and switches detail only after the full shadow bake',()=>{
+  const shop=createShopScene(T),camera=new T.PerspectiveCamera(57,1280/720,.06,55);
+  const shadow=shop.root.children.find(object=>object.isDirectionalLight).shadow;
+  camera.position.copy(shop.spawn);camera.lookAt(0,shop.spawn.y,0);camera.updateMatrixWorld(true);
+  shop.setQuality('ultra');
+  const batches=shop.root.children.filter(object=>object.isInstancedMesh&&object.material.userData.surface==='produce');
+  assert.equal(batches.reduce((sum,batch)=>sum+batch.count,0),210);
+  const full=batches.map(batch=>batch.geometry),materials=batches.map(batch=>batch.material);
+  for(const geometry of new Set(full)){
+    const original=new T.LatheGeometry(geometry.parameters.points,14);
+    assert.equal(original.index.count/3,336);
+    assert.equal(geometry.index.count/3,322);
+    for(const attribute of ['position','normal','uv'])assert.deepEqual(geometry.attributes[attribute].array,original.attributes[attribute].array);
+    original.dispose();
+  }
+  shop.update(1/60,0,camera,720);
+  assert.deepEqual(batches.map(batch=>batch.geometry),full);
+
+  shadow.needsUpdate=false;
+  shop.update(1/60,1,camera,720);
+  const far=batches.map(batch=>batch.geometry);
+  assert.ok(far.every(geometry=>geometry.index.count/3===228));
+  assert.deepEqual(batches.map(batch=>batch.material),materials);
+
+  camera.position.set(.2,1.65,.32);camera.lookAt(.15,1.13,-1.3);camera.updateMatrixWorld(true);
+  shop.update(1/60,2,camera,720);
+  assert.deepEqual(batches.map(batch=>batch.geometry),full);
+  assert.deepEqual(batches.map(batch=>batch.material),materials);
+  shop.setQuality('high');
+  assert.ok(batches.every(batch=>batch.geometry.isBufferGeometry&&batch.geometry.type==='SphereGeometry'));
+  shop.dispose();
 });
 
 test('the physical basket message card clears bars and stays in narrow, wide and short views',()=>{

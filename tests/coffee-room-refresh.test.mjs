@@ -42,11 +42,20 @@ test('decor uses shared bounded pools and leaves the doorway and counter work ar
     assert.equal(object.userData.action,undefined,'decor does not take over a gameplay action');
     assert.ok(object.material.userData.surface,'all decorative surfaces can receive an appropriate PBR material');
   });
-  assert.equal(pools.length,7);assert.equal(decor.stats.plants,7);assert.equal(decor.stats.bouquets,3);assert.equal(decor.stats.frames,4);
+  assert.equal(pools.length,6);assert.equal(decor.stats.plants,9);assert.equal(decor.stats.bouquets,3);assert.equal(decor.stats.frames,4);
   assert.ok(meshes<60,`${meshes} decor draw objects`);
   assert.ok(triangles<16000,`${triangles} decor triangles`);
   assert.ok(geometrySet.size<20,`${geometrySet.size} shared geometries`);
   assert.ok(decor.root.getObjectByName('cafe-wall-clock'));
+  const foliage=decor.root.getObjectByName('cafe-plant-foliage');
+  assert.equal(foliage.castShadow,false,'foliage does not enter the shadow pass');
+  assert.equal(foliage.material.vertexColors,true,'leaf variation is stored in the static mesh');
+  assert.ok(foliage.geometry.index.count/3<8000,'all nine plants share one bounded foliage mesh');
+  assert.ok(decor.root.getObjectByName('floor-fiddle-leaf-fig'));
+  assert.ok(decor.root.getObjectByName('floor-weeping-fig'));
+  const foliageBounds=new T.Box3().setFromObject(foliage);
+  assert.ok(foliageBounds.min.x>-14.99&&foliageBounds.max.x<14.99&&foliageBounds.min.z>-19.98,
+    'foliage stays inside the walls and window glass');
   for(const y of [-5,-3,0,3]){
     const hits=new T.Raycaster(new T.Vector3(10,y,-18.8),new T.Vector3(0,0,-1),0,2).intersectObject(decor.root,true);
     assert.equal(hits.length,0,'doorway remains free of new decorative objects');
@@ -68,6 +77,6 @@ test('room walls retain a muted rose palette and material semantics without tint
   assert.ok(current.l<old.l,'wall brightness is restrained');
   assert.equal(cafe.root.getObjectByName('cafe-wood-floor').material.userData.surface,'wood');
   assert.equal(cafe.windowGlass.material.userData.surface,'glass');
-  const paper=cafe.statusBoard.getObjectByName('status-board-text').material;
+  const paper=cafe.menuCard.children.find(object=>object.material.userData.surface==='paper').material;
   assert.equal(paper.userData.surface,'paper');assert.equal(paper.color.getHexString(),'ffffff');
 });

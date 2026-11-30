@@ -3,7 +3,7 @@ import {CanvasRenderer} from './canvas-renderer.js?v=20261130-ultra';
 import {createGameRenderer} from './renderer-setup.js?v=20261130-perf';
 import {createSceneAntialiasing} from './antialiasing.js?v=20261130-warmup';
 import {readQuality} from './quality-settings.js?v=20261130-session';
-import {CoffeeAudio} from './audio.js';
+import {CoffeeAudio} from './audio.js?v=20261130-recipes-hud';
 import {CafeState} from './cafe-state.js?v=20261129-shifts';
 import {DRINKS} from './recipes.js?v=20261129-shifts';
 import {createCafeSurfaceMaterials} from './surface-materials.js?v=20261130-warmup';
@@ -11,7 +11,10 @@ import {qualityProfile,createRenderBudget,batchStaticMeshes,sortOpaqueInteriorFi
 
 
 const host=document.getElementById('scene'),statusText=document.getElementById('status-text');
+const taskHud=document.getElementById('cafe-task'),taskTitle=document.getElementById('cafe-task-title'),taskDetail=document.getElementById('cafe-task-detail');
+const menuBack=document.getElementById('cafe-menu-back'),menuDescription=document.getElementById('cafe-menu-description');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let menuInspecting=false,menuBlend=0;
 let career,onCareerChange=()=>{},onFpsChange=()=>{};
 export function connectMenu({career:currentCareer,onCareerChange:render=()=>{},onFpsChange:fps=()=>{}}){
   career=currentCareer;onCareerChange=render;onFpsChange=fps;
@@ -33,17 +36,17 @@ loadingManager.onStart=()=>{texturesReady=new Promise(resolve=>{finishTextures=r
 loadingManager.onLoad=()=>finishTextures();
 const surfaces=createCafeSurfaceMaterials(T,{quality:profile.quality,canvas,loadingManager});
 
-let shop=null,scene=null,camera,models,cafe,cameraController,facadeView,boardHome,visitors,street,lighting,atmosphere,savedDraws;
+let shop=null,scene=null,camera,models,cafe,cameraController,facadeView,visitors,street,lighting,atmosphere,savedDraws;
 let homes,mount,mountTarget,freshCupSpot,steamDock,steamTip,activeCup,liquid,cupFoam,cupTemplate,cremaMap,movable;
 let grainPositions,grainGeometry,grains,streams,steamPositions,steamGeometry,steam;
 let frotherPositions,frotherGeometry,frotherSteam,milkStream,waterStream,targetRing;
-let boardInspect=false,milkPouring=false,waterPouring=false,menuPage=0,lastRejection='';
+let milkPouring=false,waterPouring=false,lastRejection='';
 const v=()=>new T.Vector3(),world=o=>o.getWorldPosition(v());
 function setWorld(o,p){o.position.copy(o.parent?o.parent.worldToLocal(p.clone()):p);}
 
 function prepareCafe(createCafeLocation){
   if(scene)return;
-  ({scene,camera,models,cafe,cameraController,facadeView,boardHome,visitors,street,lighting,atmosphere,savedDraws,
+  ({scene,camera,models,cafe,cameraController,facadeView,visitors,street,lighting,atmosphere,savedDraws,
     homes,mount,mountTarget,freshCupSpot,steamDock,steamTip,activeCup,liquid,cupFoam,cupTemplate,cremaMap,movable,
     grainPositions,grainGeometry,grains,streams,steamPositions,steamGeometry,steam,
     frotherPositions,frotherGeometry,frotherSteam,milkStream,waterStream}=createCafeLocation(T,{
@@ -51,6 +54,7 @@ function prepareCafe(createCafeLocation){
     }));
   targetRing=new T.Mesh(new T.TorusGeometry(.48,.022,8,40),new T.MeshBasicMaterial({color:0xf4d68b,transparent:true,opacity:.72,depthTest:false}));
   targetRing.rotation.x=-Math.PI/2;targetRing.visible=false;targetRing.renderOrder=200;scene.add(targetRing);
+  if(menuDescription)menuDescription.textContent=cafe.menuText;
   cameraUpdate();
 }
 
@@ -102,7 +106,13 @@ export function applyQuality(level,location=shop?.active?'shop':'cafe'){
   const description=document.getElementById('ultra-description');
   if(canvas&&description)description.textContent='Детальные поверхности · отражения требуют WebGL';
 }
-function cameraUpdate(){orbit.yaw=T.MathUtils.lerp(orbit.yaw,orbit.targetYaw,.10);orbit.pitch=T.MathUtils.lerp(orbit.pitch,orbit.targetPitch,.10);orbit.zoom=T.MathUtils.lerp(orbit.zoom,orbit.targetZoom,.12);orbit.x=T.MathUtils.lerp(orbit.x,orbit.targetX,.10);cameraController.update(orbit,width,height);}
+function cameraUpdate(){
+  if(!menuInspecting&&menuBlend===0){
+    orbit.yaw=T.MathUtils.lerp(orbit.yaw,orbit.targetYaw,.10);orbit.pitch=T.MathUtils.lerp(orbit.pitch,orbit.targetPitch,.10);
+    orbit.zoom=T.MathUtils.lerp(orbit.zoom,orbit.targetZoom,.12);orbit.x=T.MathUtils.lerp(orbit.x,orbit.targetX,.10);
+  }
+  cameraController.update(orbit,width,height,menuBlend*menuBlend*(3-2*menuBlend));
+}
 function cameraHome(){const wideUltra=profile.quality==='ultra'&&width/height>1.55;
   orbit.focusY=wideUltra?1.16:.75;
   orbit.targetYaw=wideUltra?.035:.10;orbit.targetPitch=wideUltra?.34:.39;orbit.targetZoom=width<750?1.5:wideUltra?1.22:1;orbit.targetX=width<750?-.8:0;}
@@ -133,7 +143,12 @@ function cupNextStep(){
   if(game.needsMilk||game.cupRecipe==='espresso'&&visitors.order?.id==='cappuccino')return 'Вспень молоко и добавь его в этот эспрессо';
   return 'Эту чашку можно опорожнить в коробочку «Сброс кофе»';
 }
-function say(main,sub='',seconds=4){hintUntil=elapsed+seconds;lastInstruction='';cafe.updateStatus(main,sub);statusText.textContent=[main,sub].filter(Boolean).join('. ');}
+function updateTask(main,sub=''){
+  if(taskTitle)taskTitle.textContent=main;
+  if(taskDetail){taskDetail.textContent=sub;taskDetail.hidden=!sub;}
+  if(!menuInspecting)statusText.textContent=sub?main+'. '+sub:main;
+}
+function say(main,sub='',seconds=4){hintUntil=elapsed+seconds;lastInstruction='';updateTask(main,sub);}
 let lastInstruction='',lastMode='',lastOrder='';
 function guide(){
   if(!career.active)return;
@@ -166,21 +181,50 @@ function guide(){
   else if(game.dose>.08){main='Пересыпь помол в рожок';sub='Сними верхнюю прозрачную чашу и задержи её над корзиной';}
   else if(!doseDocked()){main='Верни чашу на кофемолку';sub='Поставь прозрачную чашу сверху на чёрный корпус';}
   else{main='Всё начинается с зерна';sub='Нажми чёрную клавишу на передней стороне кофемолки';}
-  const key=main+'|'+sub;if(key!==lastInstruction){lastInstruction=key;cafe.updateStatus(main,sub);statusText.textContent=main+'. '+sub;}
+  const key=main+'|'+sub;if(key!==lastInstruction){lastInstruction=key;updateTask(main,sub);}
 }
 function wakeAudio(){if(audio.enabled)audio.unlock();}
+let soundRequest=0;
+async function toggleSound(){
+  const request=++soundRequest;
+  if(audio.enabled){
+    audio.setEnabled(false);cafe.setSound(false);
+    say('Звук выключен','Нажми на радио, чтобы снова включить звуки кофейни',3);
+    return;
+  }
+  audio.setEnabled(true);
+  const enabled=await audio.unlock();
+  if(request!==soundRequest)return;
+  audio.setEnabled(enabled);cafe.setSound(enabled);
+  if(!career.active||document.hidden)return;
+  if(enabled){
+    audio.radioOn();
+    say('Звук включён','Будут слышны кофемашина, кофемолка и действия с предметами',3);
+  }else say('Звук не включился','Нажми на радио, чтобы попробовать ещё раз',3);
+}
+function setMenuInspection(open,reset=false){
+  if(menuInspecting===open&&!reset)return;
+  menuInspecting=open;
+  if(reset||reduced)menuBlend=open?1:0;
+  host.setAttribute('data-menu-inspecting',String(open));
+  if(menuDescription)menuDescription.hidden=!open;
+  if(menuBack)menuBack.hidden=!open;
+  if(taskHud)taskHud.hidden=open||!career?.active;
+  if(open){renderer.domElement.style.cursor='';menuBack?.focus({preventScroll:true});}
+  else if(!reset&&career?.active){host.focus({preventScroll:true});updateTask(taskTitle?.textContent||'',taskDetail?.textContent||'');}
+}
+menuBack?.addEventListener('click',()=>setMenuInspection(false));
 function clickAction(kind){
-  if(!career.active)return;
+  if(!career.active||menuInspecting||menuBlend>0)return;
+  if(kind==='sound')return toggleSound();
   wakeAudio();
-  if(kind==='board'){boardInspect=!boardInspect;audio.click();}
-  else if(kind==='power'){game.togglePower();audio.power();say(game.power?'Машинка включена':'Машинка отдыхает',game.power?'Нагрев — среднее положение главной ручки':'Нажми выключатель, когда захочется продолжить',2.5);}
+  if(kind==='power'){game.togglePower();audio.power();say(game.power?'Машинка включена':'Машинка отдыхает',game.power?'Нагрев — среднее положение главной ручки':'Нажми выключатель, когда захочется продолжить',2.5);}
   else if(kind==='grind'){const r=game.toggleGrinder(doseDocked());if(!r.ok)say(r.message,'Прозрачная чаша снимается с верхней части кофемолки');else audio.click();}
   else if(kind==='steam')say('Капучинатор справа от машинки','Питчер — под трубку. Главную круглую ручку поверни влево; центр останавливает пар',5);
   else if(kind==='milk'){const r=game.fillPitcher(pitcherAtRefill());if(!r.ok)say(r.message,'Поднеси питчер к бутылке молока');else{audio.click();say('Молоко в питчере','Поставь его под трубку и поверни главную ручку влево',3);}}
-  else if(kind==='menu'){const recipe=DRINKS[menuPage++%DRINKS.length];say(`Меню · ${recipe.label}`,recipe.water?'Приготовь эспрессо, затем налей воду из чайника':recipe.milk?'Приготовь эспрессо, вспень молоко и налей его в чашку':'Приготовь эспрессо и отдай гостю',18);boardInspect=true;}
-  else if(kind==='sound'){audio.setEnabled(!audio.enabled);cafe.setSound(audio.enabled);if(audio.enabled)audio.unlock().then(()=>audio.click());say(audio.enabled?'Кофейня звучит':'Немного тишины','Радио включает и выключает звуки',2.7);}
+  else if(kind==='menu')setMenuInspection(true);
   else if(kind==='help'){
-    const help=[['Три положения одной ручки','Слева — пар, по центру — нагрев, справа — пролив эспрессо'],['Всё можно взять руками','Чашу с помолом сними с кофемолки и держи над рожком. Темпер прижми вниз'],['Машинка готовит только эспрессо','Ручка вправо запускает пролив. Верни её в центр, чтобы остановить'],['Американо: добавь воду','После эспрессо перенеси чайник «ВОДА» над чашкой и отпусти'],['Капучино: вспень молоко','Питчер с молоком — под трубку. Ручку влево, затем обратно в центр'],['Последний штрих','Перелей вспененное молоко в тот же эспрессо — получится капучино'],['Оглянись вокруг','Двигай пустое место. Колесо или два пальца — приближение']][helpPage++%7];say(...help,15);boardInspect=true;
+    const help=[['Три положения одной ручки','Слева — пар, по центру — нагрев, справа — пролив эспрессо'],['Всё можно взять руками','Чашу с помолом сними с кофемолки и держи над рожком. Темпер прижми вниз'],['Машинка готовит только эспрессо','Ручка вправо запускает пролив. Верни её в центр, чтобы остановить'],['Американо: добавь воду','После эспрессо перенеси чайник «ВОДА» над чашкой и отпусти'],['Капучино: вспень молоко','Питчер с молоком — под трубку. Ручку влево, затем обратно в центр'],['Последний штрих','Перелей вспененное молоко в тот же эспрессо — получится капучино'],['Оглянись вокруг','Двигай пустое место. Колесо или два пальца — приближение']][helpPage++%7];say(...help,15);
   }else if(kind==='knock')say('Здесь освобождают рожок','Возьми рожок и поднеси его к резиновой перекладине');
   else if(kind==='serve')say(visitors.order?`Для гостя: ${visitors.order.label.toLowerCase()}`:'Место для твоей чашки',visitors.order?recipeNote(visitors.order):'Гость скоро подойдёт');
   else if(kind==='group')say('Сюда вставляется рожок','Сначала наполни его и утрамбуй кофе');
@@ -316,11 +360,12 @@ function endGrab(cancel=false){
 const pointers=new Map();let pinchDistance=0,lastTap=0;
 renderer.domElement.addEventListener('pointerdown',e=>{
   if(!career.active)return;
+  if(menuInspecting){e.preventDefault();setMenuInspection(false);return;}
+  if(menuBlend>0)return;
   if(!ready)return;e.preventDefault();host.focus({preventScroll:true});wakeAudio();
   const x=e.clientX,y=e.clientY;pointers.set(e.pointerId,{x,y});renderer.domElement.setPointerCapture(e.pointerId);
   if(pointers.size>1){endGrab(true);const ps=[...pointers.values()];pinchDistance=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);return;}
   const hit=pick(x,y);
-  if(boardInspect&&hit?.kind!=='board')boardInspect=false;
   if(hit){const kind=hit.kind;
     if(['dose','filter','tamper','cup','pitcher','water'].includes(kind)){const o=kind==='cup'?activeCup:movable[kind];if(o)drag=startGrab(kind,o,x,y);}
     else if(kind==='mode')drag={type:'dial',kind,startX:x,startY:y,lastX:x,lastY:y,startAngle:models.knob.rotation.z,startMode:game.mode,tapMode:modeAtPointer(x),moved:false};
@@ -328,7 +373,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{
   }else{drag={type:'view',startX:x,startY:y,lastX:x,lastY:y,moved:false};if(performance.now()-lastTap<300)cameraHome();lastTap=performance.now();}
 });
 renderer.domElement.addEventListener('pointermove',e=>{
-  if(!career.active)return;
+  if(!career.active||menuInspecting||menuBlend>0)return;
   const x=e.clientX,y=e.clientY;
   if(!pointers.has(e.pointerId)){const hit=pick(x,y);hover=hit?.kind;renderer.domElement.style.cursor=hit?(['dose','filter','tamper','cup','pitcher','water'].includes(hit.kind)?'grab':'pointer'):'grab';return;}
   pointers.set(e.pointerId,{x,y});
@@ -341,12 +386,26 @@ renderer.domElement.addEventListener('pointermove',e=>{
 });
 function release(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!pointers.size){endGrab(e.type==='pointercancel');pinchDistance=0;}}
 renderer.domElement.addEventListener('pointerup',release);renderer.domElement.addEventListener('pointercancel',release);
-renderer.domElement.addEventListener('wheel',e=>{if(!career.active)return;e.preventDefault();orbit.targetZoom=T.MathUtils.clamp(orbit.targetZoom-e.deltaY*.001,.7,2.5);},{passive:false});
+renderer.domElement.addEventListener('wheel',e=>{if(!career.active||menuInspecting||menuBlend>0)return;e.preventDefault();orbit.targetZoom=T.MathUtils.clamp(orbit.targetZoom-e.deltaY*.001,.7,2.5);},{passive:false});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function pauseMachinery(){endGrab(true);game.grinding=false;selectMachineMode('heat',false);audio.stopAll();}
-host.addEventListener('keydown',e=>{if(!career.active)return;if(e.key==='Escape'){pauseMachinery();boardInspect=false;}else if(e.key.toLowerCase()==='h')clickAction('help');else if(e.key.toLowerCase()==='m')clickAction('menu');else if(e.key==='Home')cameraHome();else if(e.key==='+'||e.key==='=')orbit.targetZoom=Math.min(2.5,orbit.targetZoom+.1);else if(e.key==='-')orbit.targetZoom=Math.max(.7,orbit.targetZoom-.1);});
+function cafeKeydown(e){
+  if(!career.active)return;
+  const key=e.key.toLowerCase();
+  if(menuInspecting){if(key==='escape'||key==='m'){e.preventDefault();setMenuInspection(false);}return;}
+  if(menuBlend>0)return;
+  if(key==='escape')pauseMachinery();
+  else if(key==='h')clickAction('help');
+  else if(key==='m'){e.preventDefault();endGrab(true);pointers.clear();pinchDistance=0;clickAction('menu');}
+  else if(key==='home')cameraHome();
+  else if(key==='+'||key==='=')orbit.targetZoom=Math.min(2.5,orbit.targetZoom+.1);
+  else if(key==='-')orbit.targetZoom=Math.max(.7,orbit.targetZoom-.1);
+}
+host.addEventListener('keydown',cafeKeydown);
+menuBack?.addEventListener('keydown',cafeKeydown);
 renderer.domElement.addEventListener('webglcontextlost',event=>{
   event.preventDefault();ready=false;
+  setMenuInspection(false,true);
   suspendScene();
   const loading=document.getElementById('loading');
   loading.querySelector('p').textContent='Обновите страницу, чтобы вернуться в игру.';
@@ -372,7 +431,7 @@ function positionMilkPitcher(){
   setWorld(models.milkPitcher,lipTarget.sub(spoutOffset));
 }
 function finishMilkPour(){milkPouring=false;setWorld(models.milkPitcher,homes.pitcher);models.milkPitcher.rotation.set(0,0,0);say(game.canServe?`${game.recipe.label} готов`:'Добавь ещё немного молока',game.canServe?'Перенеси чашку на поднос выдачи':'Наполни питчер, вспень молоко и продолжи',3);}
-function positionWaterKettle(){if(!activeCup)return;const p=world(activeCup);setWorld(models.waterKettle,new T.Vector3(p.x,p.y+.88,p.z-.90));models.waterKettle.rotation.set(.95,0,0);}
+function positionWaterKettle(){if(!activeCup)return;const p=world(activeCup);setWorld(models.waterKettle,new T.Vector3(p.x,p.y+.88,p.z-.90));models.waterKettle.rotation.set(.95,Math.PI,0);}
 function finishWaterPour(){waterPouring=false;setWorld(models.waterKettle,homes.water);models.waterKettle.rotation.set(0,0,0);say(game.canServe?'Американо готов':'Долей воду к эспрессо',game.canServe?'Перенеси чашку на поднос выдачи':'Поднеси чайник к чашке ещё раз',3);}
 function newCup(){const next=cupTemplate.clone(true);next.userData={action:'cup'};models.root.add(next);setWorld(next,freshCupSpot.clone().add(new T.Vector3(0,.12,0)));const nextLiquid=next.getObjectByName('espresso-surface');nextLiquid.material=nextLiquid.material.clone();nextLiquid.visible=false;nextLiquid.position.y=.16;activeCup=next;liquid=nextLiquid;cupFoam=next.getObjectByName('milk-foam');cupFoam.visible=false;game.newCup();lastRejection='';tween(.45,t=>setWorld(next,new T.Vector3(freshCupSpot.x,freshCupSpot.y+.12*(1-t),freshCupSpot.z)));say('Ещё один маленький ритуал',game.spent?'Сними рожок и освободи его в нок-бокс':'Чистая чашка ждёт на стойке',4);}
 let activeShiftNumber=null,lastCareerView='';
@@ -382,7 +441,6 @@ function renderCareer(force=false){
   lastCareerView=key;
   const snapshot=career.snapshot();
   onCareerChange(snapshot);
-  cafe?.setShift(snapshot.phase==='shift'?snapshot.shift:null);
   host.setAttribute('data-shift-phase',snapshot.phase);
   host.setAttribute('data-shift-remaining',String(Math.ceil(snapshot.shift?.remaining||0)));
   host.setAttribute('data-shift-sold',String(snapshot.shift?.sold||0));
@@ -402,7 +460,6 @@ function resetWorktop(){
   const next=cupTemplate.clone(true);next.userData={action:'cup'};models.root.add(next);setWorld(next,homes.cup);
   activeCup=next;liquid=next.getObjectByName('espresso-surface');liquid.material=liquid.material.clone();liquid.visible=false;liquid.position.y=.16;
   cupFoam=next.getObjectByName('milk-foam');cupFoam.visible=false;
-  boardInspect=false;cafe.statusBoard.position.copy(boardHome.position);cafe.statusBoard.quaternion.copy(boardHome.quaternion);
   lastInstruction='';lastMode='';lastOrder='';lastRejection='';hintUntil=0;
   targetRing.visible=false;lastGrind=lastBrew=lastSteam=false;
   scene.updateMatrixWorld(true);drawState(0);
@@ -475,7 +532,7 @@ export function finishShift(reason='manual'){
   visitors.reset({open:false});
   // A cup accepted by a guest was paid at ownership transfer.
   if(activeCup?.userData.cafeVisitorOwned){activeCup=null;liquid=null;cupFoam=null;}
-  game.power=false;game.heat=0;boardInspect=false;targetRing.visible=false;
+  game.power=false;game.heat=0;targetRing.visible=false;
   drawState(0);syncSounds();hideScene();renderCareer(true);
   statusText.textContent='Смена завершена. Итоги и расходы — в отчёте смены.';
   return report;
@@ -547,14 +604,6 @@ function drawState(dt){
   if(waterStream.visible){const from=models.waterKettle.localToWorld(models.waterKettle.userData.spout.clone()),to=world(activeCup).add(new T.Vector3(0,.18+game.cupFill*.58,0)),delta=from.clone().sub(to);waterStream.position.copy(from).add(to).multiplyScalar(.5);waterStream.scale.y=delta.length();waterStream.quaternion.setFromUnitVectors(milkStreamUp,delta.normalize());}
   targetRing.visible=!!drag?.target;if(targetRing.visible){let p;if(drag.target==='dose'||drag.target==='tamp')p=world(models.portafilter);else if(drag.target==='mount')p=mount;else if(drag.target==='knock'||drag.target==='discard'||drag.target==='discardDose')p=cafe.anchors.knock;else if(drag.target==='serve')p=cafe.serviceSpot;else if(drag.target==='cup')p=homes.cup;else if(drag.target==='steamDock')p=steamDock;else if(['milkPour','milkBlocked','waterPour','waterBlocked'].includes(drag.target))p=world(activeCup).add(new T.Vector3(0,.7,0));else if(drag.target==='milkFill')p=world(models.milkBottle);else if(drag.target==='pitcherHome')p=homes.pitcher;else if(drag.target==='waterHome')p=homes.water;else p=homes.dose;targetRing.position.copy(p).y+=.025;targetRing.material.opacity=.46+Math.sin(elapsed*4)*.13;}
 }
-function animateBoard(dt){
-  const board=cafe.statusBoard,f=reduced?1:1-Math.exp(-dt*12);let destination=boardHome.position,rotation=boardHome.quaternion;
-  if(boardInspect){const desiredWidth=Math.min(width*.86,760),distance=3.65*height/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*desiredWidth);destination=camera.position.clone().add(camera.getWorldDirection(v()).multiplyScalar(distance));rotation=camera.quaternion;}
-  board.position.lerp(destination,f);board.quaternion.slerp(rotation,f);
-  const raised=boardInspect||board.position.distanceTo(boardHome.position)>.025;
-  board.getObjectByName('status-board-backing').renderOrder=raised?300:-820;
-  board.getObjectByName('status-board-text').renderOrder=raised?301:-819;
-}
 let animationFrame=null,lastRenderReport=0,reportFrames=0,reportCalls=0,reportTriangles=0;
 function resetFrameClock(){
   previousTime=performance.now();lastRenderReport=previousTime;
@@ -573,6 +622,7 @@ function stopFrames(){
 }
 function showScene(location,label){
   host.setAttribute('data-location',location);
+  if(taskHud)taskHud.hidden=location!=='cafe';
   renderer.domElement.setAttribute('aria-label',label);
   host.appendChild(renderer.domElement);
   resize();resetFrameClock();scheduleFrame();
@@ -580,6 +630,8 @@ function showScene(location,label){
 }
 function hideScene(){
   stopFrames();
+  setMenuInspection(false,true);
+  if(taskHud)taskHud.hidden=true;
   renderer.domElement.remove?.();
   host.setAttribute('data-location','menu');
 }
@@ -634,7 +686,8 @@ function frame(time){
   }
   let edgePan=false;
   if(drag?.type==='grab'&&drag.moved&&!drag.target&&!drag.tampAttached&&width<750){const edge=Math.min(42,width*.11);const direction=drag.lastX<edge?-1:drag.lastX>width-edge?1:0;if(direction){orbit.targetX=T.MathUtils.clamp(orbit.targetX+direction*dt*3,-4,4);edgePan=true;}}
-  cameraUpdate();animateBoard(dt);if(edgePan)moveGrab(drag,drag.lastX,drag.lastY);
+  menuBlend=T.MathUtils.clamp(menuBlend+(menuInspecting?1:-1)*activeSeconds/.5,0,1);
+  cameraUpdate();if(edgePan)moveGrab(drag,drag.lastX,drag.lastY);
   if(career.active){
     game.update(dt,{doseDocked:doseDocked(),cupDocked:cupDocked(),pitcherDocked:pitcherDocked()});
     if(drag?.kind==='dose'&&drag.target==='dose')game.transfer(dt*.75);
@@ -656,7 +709,7 @@ function frame(time){
   lighting.update(elapsed,movingShadow);
   atmosphere.update(dt,elapsed);
   offerCup();drawState(dt);syncSounds();
-  const mode=machineModes[game.mode].label;if(mode!==lastMode){cafe.setMode(mode);models.setModeLabel(mode);lastMode=mode;}
+  const mode=machineModes[game.mode].label;if(mode!==lastMode){models.setModeLabel(mode);lastMode=mode;}
   const order=!career.active?'Кофейня закрыта':visitors.phase==='collect'?'Спасибо!':visitors.order?.label||'Гость скоро придёт',orderSub=!career.active?'Начни новую смену в меню':visitors.phase==='collect'?'Заказ оплачен':visitors.order?`${recipeNote(visitors.order)} · ${visitors.order.price} ₽`:'Меню — в книжке на стойке';if(order+'|'+orderSub!==lastOrder){cafe.setOrder(order,orderSub);lastOrder=order+'|'+orderSub;}
   guide();renderCareer();antialiasing.render(scene,camera);
   reportRendering(time);

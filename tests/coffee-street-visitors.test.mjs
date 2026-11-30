@@ -46,6 +46,23 @@ test('a visible passer becomes the same customer and physically crosses the open
   visitors.dispose();
 });
 
+test('an Ultra passerby switches to the full body before entering without changing rig or materials',()=>{
+  const visitors=createVisitors(T,{compact:true,random:()=>0}),passer=actors(visitors).find(object=>object.userData.cafeVisitorId===0);
+  visitors.setQuality('ultra');
+  const body=passer.getObjectByName('customer-body'),far=body.geometry,skeleton=body.skeleton,material=body.material;
+  const face=body.getObjectByName('head').children.at(-1);
+  step(visitors,1);
+  assert.equal(passer.userData.cafePhase,'arriving');
+  assert.ok(passer.position.z<-20.2,'the full body is already active outside the doorway');
+  assert.ok(body.geometry.index.count>far.index.count);
+  assert.equal(body.skeleton,skeleton);
+  assert.equal(body.material,material);
+  assert.equal(body.getObjectByName('head').children.at(-1),face);
+  visitors.reset({open:true});
+  assert.equal(body.geometry,far,'the street mesh is reused when the actor returns to the pool');
+  visitors.dispose();
+});
+
 test('waiting customers do not stop the street and the actor/texture pool stays bounded', () => {
   let timedOut=0;
   const before=canvasCount,visitors=createVisitors(T,{mobile:false,canvas:false,random:()=>.5,onLeave:event=>{if(event.reason==='timeout')timedOut++;}});
@@ -150,8 +167,9 @@ test('all four appearances can enter within a shift, and a child keeps the cup i
     if(visitors.canReceive()){
       const guest=initial.find(actor=>actor.userData.cafePhase==='waiting');
       seen.add(guest.userData.customerProfile);
-      const bar=visitors.root.getObjectByName('customer-patience');
-      assert.equal(bar.parent,guest);assert.ok(bar.position.y>guest.userData.customerHeight);
+      const bar=guest.getObjectByName('customer-patience');
+      assert.ok(bar?.visible,'the waiting guest carries the visible patience bar');
+      assert.ok(bar.getWorldPosition(new T.Vector3()).y>guest.position.y+guest.userData.customerHeight);
       const cup=new T.Group();cup.position.set(5,.12,.3);cup.userData={drinkReady:true,drinkId:visitors.order.id};scene.add(cup);
       assert.equal(visitors.offer(cup,()=>{if(guest===child)childTook=true;}),true);cups.push({guest,cup});
     }

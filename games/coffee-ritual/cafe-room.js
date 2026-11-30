@@ -1,6 +1,6 @@
 /* Original procedural café environment. Text lives on objects inside the room. */
 import { DRINKS } from './recipes.js?v=20261129-shifts';
-import { createCafeDecor } from './cafe-decor.js?v=20261130-ultra';
+import { createCafeDecor } from './cafe-decor.js?v=20261130-plants';
 
 export function createCafeRoom(T, options={}) {
   const root = new T.Group(); root.name = 'single-room-cafe';
@@ -10,9 +10,9 @@ export function createCafeRoom(T, options={}) {
   const plaster=mat('#d2c3c3',.96), sage=mat('#b8a5aa',.88), deepSage=mat('#9f8990',.87);
   const oak=mat('#b7a08e',.63), lightOak=mat('#d1bba6',.49), walnut=mat('#6d5a50',.58);
   const stone=mat('#e0d9ce',.39), brass=mat('#b69c79',.29,.72), dark=mat('#3e3938',.65);
-  const cream=mat('#e9e2d9',.36), terracotta=mat('#ac9194',.68), leafMat=mat('#61735a',.83);
+  const cream=mat('#e9e2d9',.36), terracotta=mat('#ac9194',.68);
   const upholstery=mat('#b49ba4',.94);
-  for(const [surface,list] of [['plaster',[plaster,sage,deepSage]],['wood',[oak,lightOak,walnut]],['stone',[stone]],['darkMetal',[dark]],['leaf',[leafMat]],['fabric',[upholstery]]]){
+  for(const [surface,list] of [['plaster',[plaster,sage,deepSage]],['wood',[oak,lightOak,walnut]],['stone',[stone]],['darkMetal',[dark]],['fabric',[upholstery]]]){
     for(const m of list){m.name=`cafe-${surface}-${m.color.getHexString()}`;m.userData.surface=surface;}
   }
   for(const [material,finish,color] of [
@@ -136,6 +136,9 @@ export function createCafeRoom(T, options={}) {
     americano:['Эспрессо + вода','Долей воду в готовый эспрессо'],
     cappuccino:['Эспрессо + молоко + пена','Добавь вспененное молоко']
   };
+  const menuNotes=['Любой эспрессо можно дополнить водой или молоком','ПАР  ←  НАГРЕВ  →  ЭСПРЕССО',
+    'Перед доливом и выдачей верни ручку в центр'];
+  const menuText=[...DRINKS.map(drink=>[`${drink.label}, ${drink.price} ₽`,...menuDescriptions[drink.id]].join('. ')),...menuNotes].join('. ');
   const menuMap=texture(1024,1280,(c,w,h)=>{
     c.fillStyle='#fff0f4';c.fillRect(0,0,w,h);c.strokeStyle='#d39bad';c.lineWidth=3;
     c.beginPath();c.roundRect(28,28,w-56,h-56,22);c.stroke();
@@ -161,9 +164,9 @@ export function createCafeRoom(T, options={}) {
       detail.forEach((line,j)=>c.fillText(line,291,y+103+j*43,650));
       if(i<DRINKS.length-1){const divider=281+(i+1)*rowHeight-12;c.strokeStyle='#e7bdcf';c.lineWidth=2;c.beginPath();c.moveTo(78,divider);c.lineTo(w-78,divider);c.stroke();}
     });
-    c.textAlign='center';c.fillStyle='#733f59';c.font='25px Arial';c.fillText('Любой эспрессо можно дополнить водой или молоком',w/2,h-168,884);
-    c.font='bold 29px Arial';c.fillText('ПАР  ←  НАГРЕВ  →  ЭСПРЕССО',w/2,h-122,884);
-    c.fillStyle='#9d607c';c.font='25px Arial';c.fillText('Перед доливом и выдачей верни ручку в центр',w/2,h-76,884);
+    c.textAlign='center';c.fillStyle='#733f59';c.font='25px Arial';c.fillText(menuNotes[0],w/2,h-168,884);
+    c.font='bold 29px Arial';c.fillText(menuNotes[1],w/2,h-122,884);
+    c.fillStyle='#9d607c';c.font='25px Arial';c.fillText(menuNotes[2],w/2,h-76,884);
   });
   const menuCard=new T.Group();menuCard.name='cafe-drink-menu';menuCard.position.set(2,2.2,-19.88);menuCard.userData.action='menu';root.add(menuCard);
   rounded(5.65,7,.17,.08,walnut,menuCard).renderOrder=-2780;
@@ -181,8 +184,6 @@ export function createCafeRoom(T, options={}) {
   const rugMap=texture(512,512,(c,w,h)=>{c.fillStyle='#a98e98';c.fillRect(0,0,w,h);c.strokeStyle='#d1bfc1';c.lineWidth=18;c.strokeRect(25,25,w-50,h-50);c.lineWidth=3;c.strokeRect(51,51,w-102,h-102);for(let i=0;i<12;i++){c.beginPath();c.moveTo(70,78+i*32);c.lineTo(w-70,78+i*32);c.stroke();}});
   const rug=flatLabel(10.6,7.8,rugMap,-7,-6.485,-12.6);rug.renderOrder=-2990;rug.material.userData.surface='fabric';
 
-  function plant(x,z,size=1){const g=new T.Group();g.position.set(x,-6.5,z);g.scale.setScalar(size);root.add(g);cyl(.78,.58,1.2,terracotta,g,0,.6,0,24);cyl(.72,.72,.05,mat('#524331',.95),g,0,1.2,0,20);for(let i=0;i<8;i++){const a=i*2.39996,h=2.3+(i%3)*.45;const stem=cyl(.025,.04,h-1.1,leafMat,g,Math.cos(a)*.13,(h+1.1)/2,Math.sin(a)*.13,8);stem.rotation.z=Math.cos(a)*.12;const leaf=sphere(.58,leafMat,g,Math.cos(a)*.48,h,Math.sin(a)*.48);leaf.scale.set(.54,1.35,.20);leaf.rotation.z=-Math.cos(a)*.8;leaf.rotation.y=-a;}return g;}
-  plant(-13,-17,1.3);plant(13,-15.8,1.15);
   const decor=createCafeDecor(T);root.add(decor.root);
 
   // Pendant pools are economical unshadowed spotlights; only the sun owns a shadow map.
@@ -304,7 +305,7 @@ export function createCafeRoom(T, options={}) {
   const radioKnob=cyl(.11,.11,.065,brass,radio,.28,.24,.29,24);radioKnob.rotation.x=Math.PI/2;radio.userData.knob=radioKnob;
   const radioLed=sphere(.035,mat('#7e8b61',.35,0,{emissive:'#bad68a',emissiveIntensity:0}),radio,.28,.49,.267);
   const antenna=cyl(.014,.014,.78,brass,radio,.28,1.02,-.13,8);antenna.rotation.z=-.22;
-  const radioMap=texture(384,96,(c,w,h)=>{c.fillStyle='#dca1b8';c.fillRect(0,0,w,h);c.fillStyle='#4e2d3c';c.font='bold 37px Arial';c.textAlign='center';c.fillText('РАДИО',w/2,63);});
+  const radioMap=texture(384,96,(c,w,h)=>{c.fillStyle='#dca1b8';c.fillRect(0,0,w,h);c.fillStyle='#4e2d3c';c.font='bold 45px Arial';c.textAlign='center';c.fillText('ЗВУК',w/2,64);});
   paper(.32,.10,radioMap,radio,.28,.38,.272);
   function setSound(enabled){radioLed.material.emissiveIntensity=enabled?1:0;radioLed.material.color.set(enabled?'#b8ce91':'#708064');radioKnob.rotation.y=enabled?-.5:0;}
 
@@ -314,33 +315,11 @@ export function createCafeRoom(T, options={}) {
   const helpMap=texture(512,448,(c,w,h)=>{c.fillStyle='#733f59';c.fillRect(0,0,w,h);c.strokeStyle='#e7bdcf';c.lineWidth=5;c.strokeRect(25,25,w-50,h-50);c.fillStyle='#fff2f7';c.font='bold 81px Georgia';c.textAlign='center';c.fillText('МЕНЮ',w/2,176);c.font='31px Arial';c.fillText('Кофе · вода · молоко',w/2,244);c.fillStyle='#e7bdcf';c.font='25px Arial';c.fillText('Ручка: пар / нагрев / кофе',w/2,294,442);c.font='28px Arial';c.fillText('Нажми, чтобы открыть',w/2,354);});
   const helpCover=paper(.70,.61,helpMap,helpCard,0,.031,0);helpCover.rotation.x=-Math.PI/2;
 
-  // A low, gently tilted counter card stays below the sightline to the dosing cup.
-  const statusBoard=new T.Group();statusBoard.name='counter-instructions';statusBoard.position.set(-2.60,.29,2.10);statusBoard.rotation.x=-1.20;statusBoard.userData.action='help';root.add(statusBoard);
-  const statusBacking=rounded(3.65,1.19,.10,.07,walnut,statusBoard);statusBacking.name='status-board-backing';statusBacking.renderOrder=-820;
-  const statusCanvas=document.createElement('canvas');statusCanvas.width=1095;statusCanvas.height=345;const statusCtx=statusCanvas.getContext('2d');
-  const statusTexture=new T.CanvasTexture(statusCanvas);statusTexture.colorSpace=T.SRGBColorSpace;
-  const statusFace=paper(3.48,1.08,statusTexture,statusBoard,0,0,.059);statusFace.name='status-board-text';statusFace.renderOrder=-819;
-  let currentText='Включи кофемашину',currentSub='Нажми на её кнопку питания',currentMode='Нагрев',shiftHeader=null;
-  const shiftMoney=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
-  function redrawStatus(){const c=statusCtx,w=1095,h=345;c.fillStyle='#733f59';c.fillRect(0,0,w,h);c.fillStyle='#e7bdcf';c.font=shiftHeader?'28px Arial':'23px Arial';c.textAlign='left';c.fillText(shiftHeader?.left||'МАЛЕНЬКИЙ КОФЕЙНЫЙ РИТУАЛ',38,43,530);c.textAlign='right';c.fillStyle='#ffd9e8';c.fillText(shiftHeader?.right||currentMode.toLocaleUpperCase('ru'),w-38,43,460);c.textAlign='left';c.fillStyle='#fff4f8';c.font='bold 60px Georgia';const main=wrap(c,currentText,w-76).slice(0,2);main.forEach((line,i)=>c.fillText(line,38,105+i*65));c.fillStyle='#f2d6e1';c.font='44px Arial';const sub=wrap(c,currentSub,w-76).slice(0,2);sub.forEach((line,i)=>c.fillText(line,38,230+i*50));statusTexture.needsUpdate=true;}
-  function updateStatus(text,subtext=''){currentText=String(text);currentSub=String(subtext);redrawStatus();}
-  function setMode(text){currentMode=String(text);redrawStatus();}
-  function setShift(summary){
-    let next=null;
-    if(summary){
-      const seconds=Math.max(0,Math.ceil(Number(summary.remaining)||0)),time=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
-      next={left:`СМЕНА ${Number(summary.number)||1} · ${time}`,right:`КОФЕ: ${Number(summary.sold)||0} · ${shiftMoney.format(Number(summary.revenue)||0)} ₽`};
-    }
-    if(next?.left===shiftHeader?.left&&next?.right===shiftHeader?.right)return;
-    shiftHeader=next;redrawStatus();
-  }
-  redrawStatus();
-
   const modePlaque=new T.Group();modePlaque.name='recipe-marker';modePlaque.position.set(2.60,.045,.95);root.add(modePlaque);
   rounded(.83,.05,.43,.025,lightOak,modePlaque);
   const markerMap=texture(512,240,(c,w,h)=>{c.fillStyle='#e7b8c8';c.fillRect(0,0,w,h);c.fillStyle='#4e2d3c';c.font='bold 40px Arial';c.textAlign='center';c.fillText('ЧИСТЫЕ',w/2,104);c.fillText('ЧАШКИ',w/2,163);});
   const markerPaper=paper(.79,.39,markerMap,modePlaque,0,.028,0);markerPaper.rotation.x=-Math.PI/2;
 
   const anchors={service:serviceSpot.clone(),knock:new T.Vector3(2.75,.5,1.75),sound:new T.Vector3(-5.25,.3,-.3),help:new T.Vector3(3.65,.08,2.12),entry:new T.Vector3(10,-6.5,-18.2),queue:new T.Vector3(5,-6.5,-3.8),doorThreshold:new T.Vector3(10,-6.5,-20.2),windowCenter:new T.Vector3(-7.7,1.1,-20.02)};
-  return {root,setQuality,serviceSpot,serviceTray,knockBox,radio,helpCard,menuCard,modePlaque,statusBoard,updateStatus,setMode,setShift,setOrder,setSound,anchors,door,windowGlass,lampFixtures,ceiling,backWall,roomBounds,facadeZ,openings:[windowBounds,doorBounds],decor,update};
+  return {root,setQuality,serviceSpot,serviceTray,knockBox,radio,helpCard,menuCard,menuText,modePlaque,setOrder,setSound,anchors,door,windowGlass,lampFixtures,ceiling,backWall,roomBounds,facadeZ,openings:[windowBounds,doorBounds],decor,update};
 }

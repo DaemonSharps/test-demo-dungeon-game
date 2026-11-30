@@ -3,6 +3,7 @@ export function createStreet(T, options = {}) {
   const mobile = !!(options.compact??options.mobile), canvasMode = !!options.canvas;
   const root = new T.Group(); root.name = 'street-outside-cafe'; root.renderOrder = -4000;
   const geometries = new Set(), materials = new Set(), textures = new Set();
+  const facadeBounds=[];
   const geometry = value => { geometries.add(value); return value; };
   const material = (color, roughness = .8, metalness = 0, extra = {}) => {
     const value = new T.MeshStandardMaterial({color, roughness, metalness, ...extra});
@@ -170,11 +171,22 @@ export function createStreet(T, options = {}) {
   });
   instances('park-tree-trunks',trunkGeometry,bark,trunks,-4170);
   const crownMeshes=crowns.map((entries,i)=>instances(`park-tree-crowns-${i}`,crownGeometry,leaves[i],entries,-4160));
+  function cacheFacadeBounds(group){
+    if(!options.facadeCulling)return;
+    const box=new T.Box3();
+    group.updateWorldMatrix(true,true);
+    group.traverse(object=>{
+      // Coarse crowns already follow the exterior quality and texture state.
+      if(!object.isMesh||crownMeshes.includes(object))return;
+      box.setFromObject(object);
+      facadeBounds.push({object,center:box.getCenter(new T.Vector3()),half:box.getSize(new T.Vector3()).multiplyScalar(.5)});
+    });
+  }
   let exteriorDetails=null,ready=false,ultra=false,realGlass=null;
   function setQuality(level){
     if(canvasMode||disposed)return;
     ultra=level==='ultra';
-    if(ultra&&!exteriorDetails)buildExteriorDetails();
+    if(ultra&&!exteriorDetails){buildExteriorDetails();cacheFacadeBounds(exteriorDetails);}
     updateExterior();
     setTrafficDetail(ultra);
   }
@@ -296,6 +308,7 @@ export function createStreet(T, options = {}) {
   instances('street-lamp-poles',smallCylinder,steel,poleEntries,-3930);
   instances('street-lamp-caps',unitBox,steel,lampHeads,-3930);
   instances('street-lamp-glass',unitBox,material('#ece5d0',.55,.08),lampGlobes,-3930);
+  cacheFacadeBounds(root);
 
   // All cars share their geometry. No vehicles or particles are spawned during update().
   const shape = new T.Shape();
@@ -398,6 +411,7 @@ export function createStreet(T, options = {}) {
       if(disposed)return;
       dt=Math.min(.1,Math.max(0,Number(dt)||0));
       const canSee=typeof visibleOutside==='function'?visibleOutside:null;
+      for(const {object,center,half} of facadeBounds)object.visible=!canSee||canSee(center,half);
       for(const car of cars){
         car.group.position.x+=dt*car.speed*car.direction;
         if(car.group.position.x>76)car.group.position.x=-76;

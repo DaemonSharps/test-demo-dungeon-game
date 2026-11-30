@@ -7,11 +7,17 @@
   <meta name="description" content="Твоя маленькая кофейня. Готовь кофе своими руками, встречай гостей и покупай продукты в соседнем магазине.">
   <title>Пауза на кофе — маленькая кофейня</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23733f59'/%3E%3Cpath d='M25 35h43v30a17 17 0 0 1-17 17h-9a17 17 0 0 1-17-17zm43 5h6a12 12 0 0 1 0 24h-6M39 14v10m14-10v10' fill='none' stroke='%23fff0f4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=20261130-fullscreen">
+  <link rel="stylesheet" href="./style.css?v=20261130-shift-timer">
 </head>
 <body>
   <div id="game-screen">
-  <main id="scene" data-location="menu" tabindex="0" aria-label="Интерактивная кофейня. Нажимай на выключатели и перетаскивай предметы. Подсказки написаны на табличке на стойке. Перетаскивай пустое место, чтобы осмотреться; два пальца или колесо изменяют масштаб."></main>
+  <main id="scene" data-location="menu" tabindex="0" aria-label="Интерактивная кофейня. Нажимай на выключатели и перетаскивай предметы. Подсказка задания в левом верхнем углу."></main>
+  <section id="cafe-task" aria-label="Текущее задание" hidden>
+    <p id="cafe-task-title"></p>
+    <p id="cafe-task-detail"></p>
+  </section>
+  <button id="cafe-menu-back" type="button" aria-label="Назад к стойке" aria-describedby="cafe-menu-description" hidden>‹ Назад</button>
+  <p id="cafe-menu-description" class="sr-only" hidden></p>
   <div id="shop-controls" aria-label="Управление в магазине" hidden>
     <div id="shop-crosshair" aria-hidden="true"></div>
     <button id="shop-resume-look" type="button" hidden>Включить обзор мышью</button>
@@ -65,6 +71,7 @@
         <path class="fullscreen-collapse" d="M4 9h5V4m6 0v5h5M4 15h5v5m11-5h-5v5"/>
       </svg>
     </button>
+    <span id="shift-timer" role="timer" aria-label="До конца смены" hidden></span>
     <button id="quality-toggle" type="button" title="Настройки" aria-expanded="false" aria-controls="quality-panel" aria-label="Настройки">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 3-.7 2.3-2 .9-2.2-.5-2.5 4.2 1.6 1.8v2.6l-1.6 1.8 2.5 4.2 2.2-.5 2 .9.7 2.3h5l.7-2.3 2-.9 2.2.5 2.5-4.2-1.6-1.8v-2.6l1.6-1.8-2.5-4.2-2.2.5-2-.9L14.5 3z" transform="translate(0 -1) scale(1 .95)"/><circle cx="12" cy="12" r="3.2"/></svg>
     </button>
@@ -91,6 +98,6 @@
   <div id="loading" role="status" hidden><span class="cup-mark">☕</span><p>Открываем твою кофейню…</p></div>
   <noscript>Для кофейни нужно включить JavaScript.</noscript>
   </div>
-  <script type="module">import('./menu.js?v=20261130-fullscreen').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
+  <script type="module">import('./menu.js?v=20261130-shift-timer').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
 </body>
 </html>

@@ -97,6 +97,11 @@ export class CoffeeAudio {
     this._noise(0.035, 0.055, 1800, 'highpass');
   }
 
+  radioOn() {
+    this._tone(440, 0.28, 0.14, 'triangle');
+    this._tone(660, 0.34, 0.10, 'sine', 0.15);
+  }
+
   power() {
     this.click();
     this._tone(330, 0.22, 0.035, 'sine', 0.08, 440);

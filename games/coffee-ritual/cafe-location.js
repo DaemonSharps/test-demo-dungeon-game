@@ -1,8 +1,8 @@
-import {createModels} from './models.js?v=20261130-perf';
-import {createCafeRoom} from './cafe-room.js?v=20261130-perf';
-import {createCafeCameraController,createFacadeVisibility} from './cafe-camera.js?v=20261130-perf';
-import {createVisitors} from './visitors.js?v=20261130-perf';
-import {createStreet} from './street.js?v=20261130-warmup';
+import {createModels} from './models.js?v=20261130-recipes-hud';
+import {createCafeRoom} from './cafe-room.js?v=20261130-wall-menu';
+import {createCafeCameraController,createFacadeVisibility} from './cafe-camera.js?v=20261130-wall-menu';
+import {createVisitors} from './visitors.js?v=20261130-order-overlay';
+import {createStreet} from './street.js?v=20261130-geometry';
 import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';
 import {createCafeLighting} from './lighting.js?v=20261130-warmup';
 import {batchStaticMeshes,freezeStaticTransforms,batchStaticShadowCasters} from './render-quality.js?v=20261130-warmup';
@@ -13,12 +13,10 @@ export function createCafeLocation(T,{renderer,profile,onLeave,reduced=false,loa
   // The simulation has one fixed pool, independent of graphics quality or device.
   // Changing quality must never restart a guest, replace a cup, or cancel a gesture.
   const worldProfile={compact:true,canvas:profile.canvas};
-  const street=createStreet(T,{...worldProfile,loadingManager});scene.add(street.root);
+  const street=createStreet(T,{...worldProfile,facadeCulling:!profile.canvas,loadingManager});scene.add(street.root);
   const cafe=createCafeRoom(T,{canvas:profile.canvas});scene.add(cafe.root);
-  const cameraController=createCafeCameraController(T,camera,cafe.roomBounds);
+  const cameraController=createCafeCameraController(T,camera,cafe.roomBounds,cafe.menuCard);
   const facadeView=profile.canvas?null:createFacadeVisibility(T,cafe.facadeZ,cafe.openings);
-  const boardHome={position:cafe.statusBoard.position.clone(),quaternion:cafe.statusBoard.quaternion.clone()};
-  cafe.statusBoard.userData.action='board';
   const visitors=createVisitors(T,{...worldProfile,open:false,onLeave});visitors.root.renderOrder=-1500;scene.add(visitors.root);
   const lighting=createCafeLighting(T,renderer,scene,profile,loadingManager);
   const atmosphere=createCafeAtmosphere(T,{...worldProfile,reduced});scene.add(atmosphere.root);
@@ -62,7 +60,7 @@ export function createCafeLocation(T,{renderer,profile,onLeave,reduced=false,loa
   const waterStream=new T.Mesh(new T.CylinderGeometry(.019,.014,1,10),new T.MeshStandardMaterial({color:0xb9dde8,roughness:.16,transparent:true,opacity:.78}));waterStream.visible=false;scene.add(waterStream);
   cafe.setSound(false);
   return {
-    scene,camera,models,cafe,cameraController,facadeView,boardHome,visitors,street,lighting,atmosphere,savedDraws,
+    scene,camera,models,cafe,cameraController,facadeView,visitors,street,lighting,atmosphere,savedDraws,
     homes,mount,mountTarget,freshCupSpot,steamDock,steamTip,activeCup,liquid,cupFoam,cupTemplate,cremaMap,movable,
     grainPositions,grainGeometry,grains,streams,steamPositions,steamGeometry,steam,
     frotherPositions,frotherGeometry,frotherSteam,milkStream,waterStream

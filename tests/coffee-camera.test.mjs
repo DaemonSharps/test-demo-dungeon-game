@@ -66,3 +66,22 @@ test('zoom remains monotonic inside the enclosure and invalid controls cannot po
   assert.ok(camera.projectionMatrix.elements.every(Number.isFinite));
   assert.ok(camera.position.y<=8.25&&camera.position.z<=9.9);
 });
+
+test('the in-scene menu close-up fits the original frame through live viewport changes',()=>{
+  const menu=new T.Mesh(new T.BoxGeometry(5.65,7,.17));menu.position.set(2,2.2,-19.88);
+  const camera=new T.PerspectiveCamera(43,1,.1,180),controller=createCafeCameraController(T,camera,undefined,menu);
+  const orbit={x:1.5,yaw:.1,pitch:.39,zoom:1.3};
+  for(const [width,height] of [[360,720],[568,300],[800,600],[1707,825]]){
+    controller.update(orbit,width,height);
+    const before=camera.position.clone(),lens=camera.fov;
+    controller.update(orbit,width,height,1);
+    assert.ok(camera.position.z<before.z);
+    for(const x of [-2.825,2.825])for(const y of [-3.5,3.5]){
+      const corner=menu.localToWorld(new T.Vector3(x,y,.085)).project(camera);
+      assert.ok(Math.abs(corner.x)<=.881&&Math.abs(corner.y)<=.881);
+    }
+    controller.update(orbit,width,height,0);
+    assert.ok(camera.position.equals(before));assert.equal(camera.fov,lens);
+  }
+  assert.deepEqual(menu.position.toArray(),[2,2.2,-19.88]);
+});

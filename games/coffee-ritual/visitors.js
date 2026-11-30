@@ -1,6 +1,6 @@
 /* Café guests keep their scene nodes between visits and shifts. */
 import { DRINKS } from './recipes.js?v=20261129-shifts';
-import { createCustomerLibrary } from './customer-model.js?v=20261130-refined';
+import { createCustomerLibrary } from './customer-model.js?v=20261130-geometry';
 
 export const PATIENCE_SECONDS = 40;
 
@@ -52,11 +52,16 @@ export function createVisitors(T, options = {}) {
     object.castShadow = true; object.receiveShadow = true;
     parent.add(object); return object;
   }
+  // Keep the guest's UI above the room, including transparent signs and glass.
+  const orderOverlay=new T.Group();
+  orderOverlay.name='customer-order-overlay';orderOverlay.renderOrder=100;root.add(orderOverlay);
+  const overlayMaterial={side:T.DoubleSide,transparent:true,depthTest:false,depthWrite:false,forceSinglePass:true};
   function label() {
     const canvas = document.createElement('canvas'); canvas.width=768;canvas.height=224;
     const map = new T.CanvasTexture(canvas); map.colorSpace=T.SRGBColorSpace;
-    const material = new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide});
+    const material = new T.MeshBasicMaterial({...overlayMaterial,map});
     const object = new T.Mesh(plane,material); object.scale.set(3.85,1.12,1);
+    object.name='customer-order-bubble';object.renderOrder=orderOverlay.renderOrder+2;
     object.position.set(0,10,.25);object.rotation.x=-.08;object.visible=false;
     let message='';
     const set = value => {
@@ -70,15 +75,17 @@ export function createVisitors(T, options = {}) {
     };
     return {object,set,dispose(){map.dispose();material.dispose();}};
   }
-  const sharedBubble = label();root.add(sharedBubble.object);
-  const patienceBar = new T.Group();patienceBar.name='customer-patience';patienceBar.position.set(0,9.28,.29);patienceBar.rotation.x=-.08;patienceBar.visible=false;root.add(patienceBar);
-  const patienceTrackMaterial=new T.MeshBasicMaterial({color:'#624f53',side:T.DoubleSide,depthWrite:false});
-  const patienceFillMaterial=new T.MeshBasicMaterial({color:'#73b488',side:T.DoubleSide,depthWrite:false});
+  const sharedBubble = label();orderOverlay.add(sharedBubble.object);
+  // Object3D keeps the bar aligned without overriding the WebGL group order.
+  const patienceBar = new T.Object3D();patienceBar.name='customer-patience';patienceBar.position.set(0,9.28,.29);patienceBar.rotation.x=-.08;patienceBar.visible=false;orderOverlay.add(patienceBar);
+  const patienceTrackMaterial=new T.MeshBasicMaterial({...overlayMaterial,color:'#624f53'});
+  const patienceFillMaterial=new T.MeshBasicMaterial({...overlayMaterial,color:'#73b488'});
   const patienceTrack=mesh(plane,patienceTrackMaterial,patienceBar,0,0,0,3.65,.22,1);
   const patienceFill=mesh(plane,patienceFillMaterial,patienceBar,0,0,.012,3.53,.12,1);
   patienceTrack.name='customer-patience-track';patienceFill.name='customer-patience-fill';
   for(const part of [patienceTrack,patienceFill]){part.userData.noBatch=true;part.castShadow=false;part.receiveShadow=false;}
-  patienceTrack.renderOrder=-1499;patienceFill.renderOrder=-1498;
+  // The Canvas fallback sorts the meshes by their individual orders.
+  patienceTrack.renderOrder=orderOverlay.renderOrder;patienceFill.renderOrder=patienceTrack.renderOrder+1;
   const patientGreen=new T.Color('#73b488'),patientOrange=new T.Color('#eda44f'),patientRed=new T.Color('#db6772');
   function updatePatience(guest){
     const ratio=Math.max(0,Math.min(1,1-guest.waited/PATIENCE_SECONDS));
@@ -130,21 +137,23 @@ export function createVisitors(T, options = {}) {
     if(typeof cb==='function')cb();
   }
   function startPassing(guest, x, direction=guest.direction) {
+    guest.rig.setDistant(true);
     guest.direction=direction;guest.phase='passing';guest.age=0;guest.sit=0;guest.order=null;guest.seatIndex=-1;guest.waited=0;guest.angry=false;guest.leftReported=false;
     guest.group.userData.orderId=null;guest.group.userData.orderToken=null;guest.group.userData.cafeRole='passerby';guest.group.userData.patienceRemaining=0;
     guest.group.position.set(x,floorY,direction>0?sidewalkNear:sidewalkFar);
     guest.group.rotation.y=direction>0?Math.PI/2:-Math.PI/2;
-    if(sharedBubble.object.parent===guest.group)sharedBubble.object.visible=false;
-    if(patienceBar.parent===guest.group)patienceBar.visible=false;
+    if(orderOverlay.parent===guest.group){sharedBubble.object.visible=false;patienceBar.visible=false;}
     makePath(guest,[[direction*streetEdge,guest.group.position.z]]);
   }
   function promote(guest) {
     // The same figure, clothing, skeleton and scene node continue from pavement to counter.
+    guest.rig.setDistant(false);
     guest.order=nextOrder();guest.phase='arriving';guest.age=0;guest.visitSerial=serial++;guest.visits++;guest.waited=0;guest.angry=false;guest.leftReported=false;
     guest.group.userData.orderId=guest.order.id;guest.group.userData.orderToken=`order-${guest.visitSerial}`;guest.group.userData.cafeRole='customer';
     guest.seatIndex=guests.some(other=>other!==guest&&!other.ambient&&other.seatIndex===0)?1:0;
-    guest.group.add(sharedBubble.object);sharedBubble.object.position.y=guest.profile.height+1.02;sharedBubble.object.visible=false;
-    guest.group.add(patienceBar);patienceBar.position.y=guest.profile.height+.24;patienceBar.visible=false;
+    guest.group.add(orderOverlay);
+    sharedBubble.object.position.y=guest.profile.height+1.02;sharedBubble.object.visible=false;
+    patienceBar.position.y=guest.profile.height+.24;patienceBar.visible=false;
     makePath(guest,[[doorX,guest.group.position.z],[doorX,sidewalkNear],[doorX,-21.7],[entry.x,entry.z],[3.3,-15.5],[3.3,-8],[queue.x,queue.z]]);
     active=guest;
   }
@@ -340,7 +349,7 @@ export function createVisitors(T, options = {}) {
             makePath(guest,guest.seatIndex===0?[[11.4,-14.8],[doorX,-17.4],[doorX,-21.7],[doorX,sidewalkNear],[streetEdge,sidewalkNear]]:[[3.3,-14.8],[doorX,-17.4],[doorX,-21.7],[doorX,sidewalkNear],[streetEdge,sidewalkNear]]);
           }
         }else if(guest.phase==='leaving'){
-          if(guest.angry&&guest.age>2&&sharedBubble.object.parent===guest.group)sharedBubble.object.visible=false;
+          if(guest.angry&&guest.age>2&&orderOverlay.parent===guest.group)sharedBubble.object.visible=false;
           if(pathMove(guest,dt,3)){
             finishCup(guest);startPassing(guest,-streetEdge,1);
             if(active===guest)active=null;
@@ -376,7 +385,7 @@ export function createVisitors(T, options = {}) {
       if(disposed)return false;
       open=!!nextOpen;active=null;doorOpen=false;spawnAfter=.45;clock=0;
       sharedBubble.object.visible=false;patienceBar.visible=false;
-      root.add(sharedBubble.object,patienceBar);
+      root.add(orderOverlay);
       for(const guest of guests){
         if(guest.ambient)continue;
         finishCup(guest);guest.taken=false;guest.walk=0;guest.visits=0;
@@ -400,8 +409,8 @@ export function createVisitors(T, options = {}) {
     dispose(){
       if(disposed)return;disposed=true;
       for(const guest of guests){finishCup(guest);guest.group.removeFromParent();}
-      guests.length=0;active=null;doorOpen=false;sharedBubble.object.removeFromParent();sharedBubble.dispose();
-      patienceBar.removeFromParent();patienceTrackMaterial.dispose();patienceFillMaterial.dispose();
+      guests.length=0;active=null;doorOpen=false;orderOverlay.removeFromParent();sharedBubble.dispose();
+      patienceTrackMaterial.dispose();patienceFillMaterial.dispose();
       characters.dispose();
       for(const geometry of geometries)geometry.dispose();for(const material of materials.values())material.dispose();
       root.removeFromParent();

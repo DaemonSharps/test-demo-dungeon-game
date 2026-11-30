@@ -39,6 +39,18 @@ test('pendant light moves with its fixture while mobile adds no lamp shadow pass
   assert.ok(Math.abs(fixtures[0].light.intensity/fixtures[0].baseIntensity-1)<.025);
 });
 
+test('static facade culling retains scenery inside an opening and restores hidden groups',()=>{
+  const street=createStreet(T,{compact:true,facadeCulling:true});
+  const left=street.root.getObjectByName('street-building-1'),right=street.root.getObjectByName('street-building-5');
+  street.update(0,(center,half)=>center.x-half.x<=0);
+  assert.equal(left.visible,true);
+  assert.equal(right.visible,false);
+  assert.equal(right.castShadow,false);
+  street.update(0);
+  assert.equal(right.visible,true);
+  street.dispose();
+});
+
 test('street traffic keeps a fixed scene and moves continuously on both lanes',()=>{
   const street=createStreet(T,{mobile:true});
   const count=()=>{let n=0;street.root.traverse(()=>n++);return n;};

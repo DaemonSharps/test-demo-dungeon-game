@@ -38,7 +38,7 @@ export function createModels(T) {
     if (parent) parent.add(m);
     return m;
   }
-  function roundedGeometry(w, h, d, r = .08) {
+  function roundedGeometry(w, h, d, r = .08, bevelSegments = 3) {
     r = Math.min(r, w / 2 - .001, h / 2 - .001);
     const s = new T.Shape(); const x = -w / 2, y = -h / 2;
     s.moveTo(x+r,y); s.lineTo(x+w-r,y); s.quadraticCurveTo(x+w,y,x+w,y+r);
@@ -46,7 +46,7 @@ export function createModels(T) {
     s.lineTo(x+r,y+h); s.quadraticCurveTo(x,y+h,x,y+h-r);
     s.lineTo(x,y+r); s.quadraticCurveTo(x,y,x+r,y);
     const b = Math.min(.045, d*.24, r*.38);
-    const g = new T.ExtrudeGeometry(s,{depth:Math.max(.001,d-2*b),bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:b,bevelThickness:b,curveSegments:8});
+    const g = new T.ExtrudeGeometry(s,{depth:Math.max(.001,d-2*b),bevelEnabled:true,bevelSegments,steps:1,bevelSize:b,bevelThickness:b,curveSegments:8});
     g.translate(0,0,-d/2+b);
     g.computeVertexNormals();
     return g;
@@ -85,7 +85,8 @@ export function createModels(T) {
   box(machine,2.35,.18,1.58,.12,taupe,0,2.48,.025);
   box(machine,2.28,.055,1.57,.1,darkTaupe,0,3.985,-.04);
   box(machine,2.25,.045,1.54,.1,ivory,0,4.02,-.04);
-  for(let i=0;i<10;i++)box(machine,1.59,.012,.025,.01,darkTaupe,0,4.052,-.64+i*.13);
+  const warmerSlat=roundedGeometry(1.59,.012,.025,.01,1);
+  for(let i=0;i<10;i++)mesh(warmerSlat,darkTaupe,machine,0,4.052,-.64+i*.13);
   box(machine,2.11,1.065,.075,.135,darkTaupe,0,3.27,.928);
   box(machine,2.075,1.03,.036,.12,fascia,0,3.27,.973);
   decal(machine,2.05,1.04,0,3.28,1.001,(c,w,h)=>{
@@ -135,7 +136,8 @@ export function createModels(T) {
   // Drip tray: dark gaps and gently rounded parallel slats.
   box(machine,2.30,.10,1.60,.16,taupe,0,.30,.28);
   box(machine,2.09,.015,1.39,.13,black,0,.36,.28);
-  for(let i=0;i<13;i++)box(machine,2.0,.04,.046,.018,satin,0,.383,-.34+i*.103);
+  const traySlat=roundedGeometry(2.0,.04,.046,.018,1);
+  for(let i=0;i<13;i++)mesh(traySlat,satin,machine,0,.383,-.34+i*.103);
   // The power rocker is on the right side, as on the reference machine.
   const powerSwitch=new T.Group();powerSwitch.position.set(1.25,.72,.42);powerSwitch.rotation.y=1.25;powerSwitch.scale.setScalar(1.2);powerSwitch.name='power-switch';powerSwitch.userData.action='power';machine.add(powerSwitch);
   box(powerSwitch,.25,.34,.055,.045,black);
@@ -178,21 +180,22 @@ export function createModels(T) {
 
   // A compact porcelain water pot: carry it and tip the forward spout over a cup.
   const waterKettle=new T.Group();waterKettle.name='water-kettle';waterKettle.position.set(7.8,.04,1.65);waterKettle.userData.action='water';root.add(waterKettle);
+  const kettleBody=new T.Group();kettleBody.rotation.y=Math.PI;waterKettle.add(kettleBody);
   const waterPorcelain=mat('#fff0f4',.23,.03),waterRose=mat('#cc8fa5',.30,.04),waterTrim=mat('#c798a1',.31,.35);
   waterPorcelain.userData.screenReflection=true;waterPorcelain.userData.surface='ceramic';waterRose.userData.surface='ceramic';waterTrim.userData.surface='brass';
   const waterProfile=[new T.Vector2(0,.018),new T.Vector2(.21,.018),new T.Vector2(.28,.065),new T.Vector2(.32,.22),new T.Vector2(.315,.43),new T.Vector2(.285,.56),new T.Vector2(.245,.65),new T.Vector2(.235,.69),new T.Vector2(0,.69)];
-  mesh(new T.LatheGeometry(waterProfile,56),waterPorcelain,waterKettle);
-  const waterFoot=torus(waterKettle,.224,.014,waterTrim,0,.031,0);waterFoot.rotation.x=Math.PI/2;
-  cylinder(waterKettle,.246,.246,.027,waterRose,0,.701,0,48);
+  mesh(new T.LatheGeometry(waterProfile,56),waterPorcelain,kettleBody);
+  const waterFoot=torus(kettleBody,.224,.014,waterTrim,0,.031,0);waterFoot.rotation.x=Math.PI/2;
+  cylinder(kettleBody,.246,.246,.027,waterRose,0,.701,0,48);
   const waterLidProfile=[new T.Vector2(.245,.710),new T.Vector2(.23,.717),new T.Vector2(.16,.739),new T.Vector2(.07,.75),new T.Vector2(0,.75)];
-  mesh(new T.LatheGeometry(waterLidProfile,48),waterRose,waterKettle);
-  cylinder(waterKettle,.035,.047,.055,waterTrim,0,.775,0,28);
-  const lidKnob=mesh(new T.SphereGeometry(.064,20,12),waterPorcelain,waterKettle,0,.813,0);lidKnob.scale.y=.66;
-  tube(waterKettle,[[.285,.59,0],[.51,.61,0],[.60,.44,0],[.55,.25,0],[.29,.21,0]],.049,waterPorcelain,28);
-  tube(waterKettle,[[0,.36,.255],[0,.46,.37],[0,.65,.455],[0,.82,.48]],.049,waterPorcelain,28);
-  const waterSpoutRim=torus(waterKettle,.043,.009,waterTrim,0,.82,.48);waterSpoutRim.rotation.x=-Math.PI/2+.12;
-  const waterSpoutOpening=mesh(new T.CircleGeometry(.034,28),mat('#733f59',.9),waterKettle,0,.818,.4797);waterSpoutOpening.rotation.x=-Math.PI/2+.12;
-  waterKettle.userData.spout=new T.Vector3(0,.82,.48);
+  mesh(new T.LatheGeometry(waterLidProfile,48),waterRose,kettleBody);
+  cylinder(kettleBody,.035,.047,.055,waterTrim,0,.775,0,28);
+  const lidKnob=mesh(new T.SphereGeometry(.064,20,12),waterPorcelain,kettleBody,0,.813,0);lidKnob.scale.y=.66;
+  tube(kettleBody,[[.285,.59,0],[.51,.61,0],[.60,.44,0],[.55,.25,0],[.29,.21,0]],.049,waterPorcelain,28);
+  tube(kettleBody,[[0,.36,.255],[0,.46,.37],[0,.65,.455],[0,.82,.48]],.049,waterPorcelain,28);
+  const waterSpoutRim=torus(kettleBody,.043,.009,waterTrim,0,.82,.48);waterSpoutRim.rotation.x=-Math.PI/2+.12;
+  const waterSpoutOpening=mesh(new T.CircleGeometry(.034,28),mat('#733f59',.9),kettleBody,0,.818,.4797);waterSpoutOpening.rotation.x=-Math.PI/2+.12;
+  waterKettle.userData.spout=new T.Vector3(0,.82,.48).applyEuler(kettleBody.rotation);
   const waterLabel=decal(waterKettle,.45,.22,0,.36,.325,(c,w,h)=>{c.fillStyle='#cc8fa5';c.fillRect(0,0,w,h);c.fillStyle='#4e2d3c';c.font='bold 120px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('ВОДА',w/2,h*.53);},512,256);waterLabel.name='water-label';waterLabel.renderOrder=.1;
 
   // Movable portafilter. Its origin is the top of the basket.
