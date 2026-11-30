@@ -29,6 +29,37 @@ function renderCareer(snapshot){
   host.setAttribute('data-shift-phase',snapshot.phase);
   updateFps();
 }
+
+function setupFullscreen(){
+  const screen=document.getElementById('game-screen');
+  const button=document.getElementById('fullscreen-toggle');
+  if(!document.fullscreenEnabled||!screen.requestFullscreen||!document.exitFullscreen)return;
+  let switching=false;
+  const isFullscreen=()=>document.fullscreenElement===screen;
+  function syncButton(){
+    const active=isFullscreen();
+    button.setAttribute('aria-pressed',String(active));
+    button.title=active?'Выйти из полноэкранного режима':'На весь экран';
+  }
+  document.addEventListener('fullscreenchange',syncButton);
+  button.addEventListener('click',async()=>{
+    if(switching)return;
+    switching=true;
+    try{
+      if(isFullscreen())await document.exitFullscreen();
+      else await screen.requestFullscreen({navigationUI:'hide'});
+    }catch{
+      document.getElementById('status-text').textContent='Не удалось переключить полноэкранный режим.';
+    }finally{
+      switching=false;
+      syncButton();
+    }
+  });
+  syncButton();
+  button.hidden=false;
+}
+
+setupFullscreen();
 createQualitySettings({
   level:graphics,
   onChange(level){
