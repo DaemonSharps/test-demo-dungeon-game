@@ -4,10 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#733f59">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Пауза на кофе">
   <meta name="description" content="Твоя маленькая кофейня. Готовь кофе своими руками, встречай гостей и покупай продукты в соседнем магазине.">
   <title>Пауза на кофе — маленькая кофейня</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23733f59'/%3E%3Cpath d='M25 35h43v30a17 17 0 0 1-17 17h-9a17 17 0 0 1-17-17zm43 5h6a12 12 0 0 1 0 24h-6M39 14v10m14-10v10' fill='none' stroke='%23fff0f4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=20261130-shift-timer">
+  <link rel="manifest" href="./app.webmanifest">
+  <link rel="stylesheet" href="./style.css?v=20261201-mobile-fullscreen">
 </head>
 <body>
   <div id="game-screen">
@@ -77,6 +80,7 @@
     </button>
     <section id="quality-panel" aria-labelledby="quality-title" hidden>
       <h2 id="quality-title">Настройки</h2>
+      <p id="fullscreen-help" tabindex="-1" hidden>Для игры без панелей Safari нажмите «Поделиться», затем «На экран „Домой“». Если есть переключатель «Открыть как веб-приложение», включите его. Запустите игру с иконки на экране «Домой».</p>
       <div class="settings-section-heading"><h3>Качество графики</h3><span id="quality-value" aria-live="polite">Среднее</span></div>
       <fieldset>
         <legend class="sr-only">Выбери качество изображения</legend>
@@ -98,6 +102,6 @@
   <div id="loading" role="status" hidden><span class="cup-mark">☕</span><p>Открываем твою кофейню…</p></div>
   <noscript>Для кофейни нужно включить JavaScript.</noscript>
   </div>
-  <script type="module">import('./menu.js?v=20261130-shift-timer').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
+  <script type="module">import('./menu.js?v=20261201-mobile-fullscreen').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
 </body>
 </html>
