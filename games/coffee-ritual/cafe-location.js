@@ -1,4 +1,4 @@
-import {createModels} from './models.js?v=20261201-water-level';
+import {createModels} from './models.js?v=20261201-menu-scene';
 import {createCafeRoom} from './cafe-room.js?v=20261201-controls-guide';
 import {createCafeCameraController,createFacadeVisibility} from './cafe-camera.js?v=20261130-wall-menu';
 import {createVisitors} from './visitors.js?v=20261201-frame-budget';

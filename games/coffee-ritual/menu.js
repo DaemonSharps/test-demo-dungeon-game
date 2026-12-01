@@ -8,13 +8,15 @@ const host=document.getElementById('scene');
 const loading=document.getElementById('loading');
 const loadingText=loading.querySelector('p');
 const menu=document.getElementById('career-overlay');
+const notebook=document.getElementById('career-menu');
+const stage=document.getElementById('menu-stage');
 const settings=document.getElementById('quality-controls');
 const menuTitle=document.getElementById('career-title');
 const launchError=document.getElementById('launch-error');
 const fpsCounter=document.getElementById('fps-counter');
 const controlsGuide=document.getElementById('controls-guide');
 let graphics=readQuality(),showFps=false,fps=null;
-let runtime=null,cafeFactory=null,shopFactory=null,busy=false;
+let runtime=null,cafeFactory=null,shopFactory=null,demoScene=null,busy=false;
 const afterPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 const reportProgress=message=>{loadingText.textContent=message;};
 
@@ -37,7 +39,8 @@ function updateFps(){
 }
 function renderCareer(snapshot){
   const inMenu=snapshot.phase==='menu';
-  if(inMenu)setLoading('Открываем кофейню…');
+  if(inMenu)setLoading('Готовим главное меню…');
+  stage.hidden=!inMenu;
   ui.render(snapshot);
   host.setAttribute('data-shift-phase',snapshot.phase);
   updateFps();
@@ -68,8 +71,8 @@ renderCareer(savedCareer);
 
 async function loadLocation(cafe){
   const [app,sceneModule]=await Promise.all([
-    runtime??import('./app.js?v=20261201-cafe-loader'),
-    cafe?(cafeFactory?null:import('./cafe-location.js?v=20261201-controls-guide')):
+    runtime??import('./app.js?v=20261201-menu-scene'),
+    cafe?(cafeFactory?null:import('./cafe-location.js?v=20261201-menu-scene')):
       (shopFactory?null:import('./shop-experience.js?v=20261201-controls-guide'))
   ]);
   if(!runtime){
@@ -83,14 +86,15 @@ async function loadLocation(cafe){
 async function showMenu(){
   try{
     await afterPaint();
-    await loadLocation(true);
-    const opened=await runtime.showMenuPreview(cafeFactory,graphics,reportProgress);
-    if(!opened)throw new Error('Café preview did not render');
+    const {createMenuScene}=await import('./menu-scene.js?v=20261201-menu-scene');
+    demoScene=createMenuScene(stage,notebook,settings);
+    await demoScene.show();
+  }catch(error){
+    demoScene?.dispose();demoScene=null;
+    console.warn('Could not render the menu scene',error);
+  }finally{
     setLoading();
     menuTitle.focus({preventScroll:true});
-  }catch(error){
-    console.error(error);
-    reportProgress('Не удалось открыть кофейню. Обновите страницу.');
   }
 }
 
@@ -101,11 +105,10 @@ async function openScene(location){
   const needsLoading=!runtime||(cafe?!cafeFactory:!shopFactory);
   const showLoading=needsLoading||level==='ultra';
   busy=true;launchError.hidden=true;
+  if(showLoading)setLoading(cafe?'Открываем кофейню…':'Открываем магазин…');
+  demoScene?.dispose();demoScene=null;
   try{
-    if(showLoading){
-      setLoading(cafe?'Открываем кофейню…':'Открываем магазин…');
-      await afterPaint();
-    }
+    if(showLoading)await afterPaint();
     if(needsLoading)await loadLocation(cafe);
     const opened=await runtime.openLocation(location,cafe?cafeFactory:shopFactory,level,reportProgress);
     if(!opened)throw new Error(`Could not activate ${location}`);
@@ -113,6 +116,7 @@ async function openScene(location){
     console.error(error);
     launchError.textContent='Не удалось открыть сцену. Попробуйте ещё раз или обновите страницу.';
     launchError.hidden=false;
+    await showMenu();
   }finally{
     setLoading();
     busy=false;

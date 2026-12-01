@@ -12,7 +12,7 @@ import {qualityProfile,createRenderBudget,batchStaticMeshes,sortOpaqueInteriorFi
 
 const host=document.getElementById('scene'),statusText=document.getElementById('status-text');
 const taskHud=document.getElementById('cafe-task'),taskTitle=document.getElementById('cafe-task-title'),taskDetail=document.getElementById('cafe-task-detail');
-const focusOutline=document.getElementById('cafe-focus'),notebook=document.getElementById('career-menu');
+const focusOutline=document.getElementById('cafe-focus');
 const menuBack=document.getElementById('cafe-menu-back'),menuDescription=document.getElementById('cafe-menu-description');
 const pauseToggle=document.getElementById('pause-toggle'),pausePanel=document.getElementById('shift-pause'),resumeButton=document.getElementById('resume-shift');
 const controlsGuide=document.getElementById('controls-guide');
@@ -62,7 +62,6 @@ function prepareCafe(createCafeLocation){
 }
 
 let width=1,height=1,elapsed=0,previousTime=performance.now(),hintUntil=0,drag=null,ready=true;
-let menuPreview=false,previewFrame=null;
 const initialNarrow=host.clientWidth<750;
 const orbit={yaw:.10,pitch:.39,zoom:initialNarrow?1.5:1,x:initialNarrow?-.8:0,targetYaw:.10,targetPitch:.39,targetZoom:initialNarrow?1.5:1,targetX:initialNarrow?-.8:0};
 function resize(){
@@ -72,7 +71,6 @@ function resize(){
   if(camera){camera.aspect=width/height;camera.updateProjectionMatrix();}
   shop?.resize(width,height);
   if(shiftPaused)scheduleFrame();
-  if(menuPreview)scheduleMenuPreview();
 }
 
 export function applyQuality(level,location=shop?.active?'shop':'cafe'){
@@ -607,50 +605,15 @@ function prepareLocationView(inCafe){
 export async function openLocation(location,factory,level=profile.quality,onProgress=()=>{}){
   const inCafe=location==='cafe';
   if(!ready||(inCafe?!career.canStart:career.phase!=='menu'))return false;
-  menuPreview=false;
-  camera?.clearViewOffset();
+  const firstVisit=inCafe?!scene:!shop;
   if(inCafe)prepareCafe(factory);else prepareShop(factory);
   if(inCafe)resetWorktop();
   applyQuality(level,location);
-  if(profile.quality==='ultra'){
+  if(firstVisit||profile.quality==='ultra'){
     const warmed=await warmScene(inCafe?scene:shop.scene,inCafe?camera:shop.camera,()=>prepareLocationView(inCafe),onProgress);
     if(!warmed)return false;
   }
   return inCafe?startShift():enterShop();
-}
-
-export async function showMenuPreview(factory,level,onProgress){
-  if(!ready||career?.phase!=='menu')return false;
-  prepareCafe(factory);
-  // A single backdrop reuses the worktop without running the shift or its frame loop.
-  resetWorktop();
-  applyQuality(level,'cafe');
-  cafe.setOrder('Кофейня закрыта','');
-  const warmed=await warmScene(scene,camera,prepareMenuView,onProgress);
-  if(!warmed||career.phase!=='menu')return false;
-  menuPreview=true;
-  renderer.domElement.setAttribute('aria-hidden','true');
-  host.appendChild(renderer.domElement);
-  return true;
-}
-function prepareMenuView(){
-  renderBudget.resize(width,height);
-  cameraController.update({yaw:.10,pitch:.30,zoom:1.13,focusY:1.18,x:0},width,height);
-  const stacked=width<=575&&width<height;
-  const offsetX=stacked?0:-Math.min(notebook.getBoundingClientRect().right*.47,width*.24);
-  camera.setViewOffset(width,height,offsetX,stacked?height*.24:0,width,height);
-  facadeView?.setEye(camera.position);
-  if(facadeView)visitors.cullPassers(facadeView.intersects);
-  street.update(0,facadeView?.intersects);
-}
-function scheduleMenuPreview(){
-  if(!menuPreview||previewFrame!==null||document.hidden)return;
-  previewFrame=requestAnimationFrame(()=>{
-    previewFrame=null;
-    if(!menuPreview||!ready||career.phase!=='menu')return;
-    prepareMenuView();
-    antialiasing.render(scene,camera);
-  });
 }
 function startShift(){
   if(!career.startShift())return false;
@@ -760,7 +723,6 @@ function showScene(location,label){
   host.setAttribute('data-location',location);
   if(taskHud)taskHud.hidden=location!=='cafe';
   renderer.domElement.setAttribute('aria-label',label);
-  renderer.domElement.removeAttribute('aria-hidden');
   host.appendChild(renderer.domElement);
   resize();resetFrameClock();scheduleFrame();
   host.focus({preventScroll:true});
@@ -781,7 +743,7 @@ function suspendScene(){
   stopFrames();
   career?.save();
 }
-function resumeScene(){resetFrameClock();scheduleFrame();scheduleMenuPreview();}
+function resumeScene(){resetFrameClock();scheduleFrame();}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendScene();else resumeScene();});
 window.addEventListener?.('pagehide',suspendScene);
 window.addEventListener?.('pageshow',resumeScene);

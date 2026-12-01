@@ -35,13 +35,13 @@ function element(){
 }
 const host=element(),status=element(),loading=element(),docEvents=element();
 const taskHud={...element(),hidden:true},taskTitle=element(),taskDetail=element();
-const focusOutline={...element(),hidden:true},notebook=element();
+const focusOutline={...element(),hidden:true};
 const menuBack={...element(),hidden:true},menuDescription={...element(),hidden:true};
 const pauseToggle=element(),pausePanel={...element(),hidden:true},resumeButton=element();
 const controlsGuide={open:false};
 const interfaceElements=new Map([['scene',host],['status-text',status],['loading',loading],
   ['cafe-task',taskHud],['cafe-task-title',taskTitle],['cafe-task-detail',taskDetail],
-  ['cafe-focus',focusOutline],['career-menu',notebook],
+  ['cafe-focus',focusOutline],
   ['cafe-menu-back',menuBack],['cafe-menu-description',menuDescription],
   ['pause-toggle',pauseToggle],['shift-pause',pausePanel],['resume-shift',resumeButton],['controls-guide',controlsGuide]]);
 const context2d=()=>new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),font:'16px Arial',measureText(text){return {width:String(text).length*Number(this.font.match(/(\d+)px/)?.[1]||16)*.55};},createLinearGradient(){return {addColorStop:noop};},createRadialGradient(){return {addColorStop:noop};}}, {get(o,k){return k in o?o[k]:noop;},set(o,k,v){o[k]=v;return true;}});
@@ -85,13 +85,21 @@ function cancelPourChecks(kind){
 function awaitOrder(id){for(let i=0;i<1500;i++){if(run(`visitors.canReceive()&&visitors.order?.id==='${id}'`))return;step(.04);}throw new Error(`No waiting order ${id}`);}
 const results=[];
 
-test('the shop can open while the café preview is still being loaded',async()=>{
+test('the first shop frame is prepared without loading the café',async()=>{
   assert.equal(run('scene'),null);
   assert.equal(run('shop'),null);
   assert.equal(host.child,undefined);
   step(.12);
   assert.equal(run('elapsed'),0);
-  assert.equal(await openShop(),true);
+  const pending=[];
+  scope.requestAnimationFrame=callback=>{pending.push(callback);};
+  const opening=openShop();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(pending.length,1);
+  assert.equal(host.child,undefined);
+  pending.shift()();
+  assert.equal(await opening,true);
+  scope.requestAnimationFrame=noop;
   assert.equal(run('scene'),null);
   assert.equal(host.child,canvas);
   assert.equal(run('leaveShop()'),true);
@@ -99,35 +107,11 @@ test('the shop can open while the café preview is still being loaded',async()=>
   assert.equal(run('scene'),null);
 });
 
-test('the menu waits for the selected quality and first cafe frame without starting a shift',async()=>{
-  const pending=[],messages=[];
-  scope.onPreviewProgress=message=>messages.push(message);
-  scope.requestAnimationFrame=callback=>pending.push(callback);
-  try{
-    run('loadingManager.itemStart("menu-texture")');
-    const opening=run('showMenuPreview(createCafeLocation,"high",onPreviewProgress)');
-    assert.equal(run('profile.quality'),'high');
-    assert.deepEqual(messages,['Загружаем текстуры…']);
-    assert.equal(pending.length,0);
-    assert.equal(host.child,null);
-
-    run('loadingManager.itemEnd("menu-texture")');
-    await new Promise(resolve=>setImmediate(resolve));
-    assert.equal(pending.length,1);
-    assert.equal(messages.at(-1),'Готовим первый кадр…');
-    assert.equal(host.child,null);
-    pending.shift()();
-    assert.equal(await opening,true);
-    assert.equal(host.child,canvas);
-    assert.equal(pending.length,0);
-    assert.equal(run('career.phase'),'menu');
-    assert.equal(run('visitors.order'),null);
-    assert.equal(run('animationFrame'),null);
-    assert.equal(run('camera.view.enabled'),true);
-  }finally{
-    scope.requestAnimationFrame=noop;
-    run('applyQuality("medium","cafe")');
-  }
+test('the menu asset set builds four display objects with the grinder assembled',()=>{
+  const {root,machine,grinder,milkBottle,portafilter}=createModels(T,{menuOnly:true});
+  assert.deepEqual(new Set(root.children),new Set([machine,grinder,milkBottle,portafilter]));
+  assert.equal(grinder.getObjectByName('grinder-removable-bowl').parent,grinder);
+  assert.equal(run('scene'),null);
 });
 
 test('scene integration: all three drinks, dial gestures, pouring cancellation, and street customer handoff',async()=>{
@@ -141,7 +125,6 @@ assert.equal(run('career.phase'),'menu');assert.equal(run('visitors.order'),null
 run('clickAction("power")');assert.equal(run('game.power'),false,'preparation cannot begin in the menu');
 step(2);assert.equal(run('career.snapshot().totals.shifts'),0);
 assert.equal(await openCafe(),true);
-assert.equal(run('camera.view.enabled'),false,'the menu framing does not carry into the shift');
 assert.equal(taskHud.hidden,false);
 assert.equal(taskTitle.textContent,'Включи кофемашину');
 assert.equal(taskDetail.hidden,true);

@@ -2,7 +2,7 @@
 import {createReferenceGrinder} from './models/reference-grinder.js?v=20261130-perf';
 import {createReferencePitcher} from './models/reference-pitcher.js?v=20261130-refined';
 import {createCoffeeGrounds} from './coffee-grounds.js?v=20261129-room-materials';
-export function createModels(T) {
+export function createModels(T,{menuOnly=false}={}) {
   const root = new T.Group();
   root.name = 'coffee-corner';
   const mat = (color, roughness = .5, metalness = 0, extra = {}) => new T.MeshPhysicalMaterial({color, roughness, metalness, ...extra});
@@ -69,7 +69,7 @@ export function createModels(T) {
     const m=mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map,transparent:true,roughness:.5,depthWrite:false}),parent,x,y,z);
     m.castShadow=false;return m;
   }
-  const coffeeTexture=texture((c,w,h)=>{
+  const coffeeTexture=menuOnly?null:texture((c,w,h)=>{
     c.fillStyle='#493024';c.fillRect(0,0,w,h);
     for(let i=0;i<7000;i++){const v=35+Math.floor(rand()*65);c.fillStyle=`rgb(${v+20},${v},${Math.floor(v*.65)})`;c.fillRect(rand()*w,rand()*h,1+rand()*3,1+rand()*3);}
   },256,256);
@@ -165,7 +165,7 @@ export function createModels(T) {
   const steamTip=new T.Vector3(2.65,.72,-.12),steamDock=new T.Vector3(2.65,.04,-.12);
 
   // The steel pitcher follows the user's photo; its spout metadata drives pouring.
-  const {milkPitcher,pitcherMilk,pitcherFoam,milkWhite,milkFoamMaterial}=createReferencePitcher(T,{root,mat,mesh,cylinder,torus,chrome,satin});
+  const {milkPitcher,pitcherMilk,pitcherFoam,milkWhite,milkFoamMaterial}=menuOnly?{}:createReferencePitcher(T,{root,mat,mesh,cylinder,torus,chrome,satin});
 
   // The refill bottle is part of the worktop, with a clear rose paper label.
   const milkBottle=new T.Group();milkBottle.name='milk-bottle';milkBottle.position.set(5.1,.03,-1.0);milkBottle.userData.action='milk';root.add(milkBottle);
@@ -179,30 +179,33 @@ export function createModels(T) {
     c.fillStyle='#4e2d3c';c.textAlign='center';c.font='bold 65px Georgia';c.fillText('МОЛОКО',w/2,h*.64);c.font='30px Arial';c.fillText('ДЛЯ КОФЕ',w/2,h*.84);
   },512,448);bottleLabel.name='milk-bottle-label';bottleLabel.renderOrder=.1;
 
-  const waterKettle=new T.Group();waterKettle.name='water-kettle';waterKettle.position.set(7.8,.04,1.65);waterKettle.userData.action='water';root.add(waterKettle);
-  const waterPorcelain=mat('#fff0f4',.23,.03),waterRose=mat('#cc8fa5',.30,.04),waterTrim=mat('#c798a1',.31,.35);
-  waterPorcelain.userData.screenReflection=true;waterPorcelain.userData.surface='ceramic';waterRose.userData.surface='ceramic';waterTrim.userData.surface='brass';
-  const waterProfile=[new T.Vector2(0,.018),new T.Vector2(.21,.018),new T.Vector2(.28,.065),new T.Vector2(.32,.22),new T.Vector2(.315,.43),new T.Vector2(.285,.56),new T.Vector2(.245,.65),new T.Vector2(.235,.69),new T.Vector2(0,.69)];
-  mesh(new T.LatheGeometry(waterProfile,56),waterPorcelain,waterKettle);
-  const waterFoot=torus(waterKettle,.224,.014,waterTrim,0,.031,0);waterFoot.rotation.x=Math.PI/2;
-  cylinder(waterKettle,.246,.246,.027,waterRose,0,.701,0,48);
-  const waterLidProfile=[new T.Vector2(.245,.710),new T.Vector2(.23,.717),new T.Vector2(.16,.739),new T.Vector2(.07,.75),new T.Vector2(0,.75)];
-  mesh(new T.LatheGeometry(waterLidProfile,48),waterRose,waterKettle);
-  cylinder(waterKettle,.035,.047,.055,waterTrim,0,.775,0,28);
-  const lidKnob=mesh(new T.SphereGeometry(.064,20,12),waterPorcelain,waterKettle,0,.813,0);lidKnob.scale.y=.66;
-  const waterHandle=tube(waterKettle,[[-.265,.57,.07],[-.48,.65,.08],[-.59,.52,.085],[-.51,.27,.09],[-.29,.25,.075]],.049,waterPorcelain,24);
-  waterHandle.name='water-kettle-handle';
-  const spoutTip=new T.Vector3(.58,.82,.055);
-  const spout=tube(waterKettle,[[.272,.33,.06],[.415,.45,.06],[.53,.65,.055],spoutTip.toArray()],.049,waterPorcelain,24);
-  const spoutDirection=spout.geometry.parameters.path.getTangent(1);
-  const waterSpoutRim=mesh(new T.TorusGeometry(.043,.008,8,24),waterTrim,waterKettle,...spoutTip.toArray());
-  waterSpoutRim.name='water-kettle-spout';
-  waterSpoutRim.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),spoutDirection);
-  const waterSpoutOpening=mesh(new T.CircleGeometry(.034,24),mat('#733f59',.9),waterKettle);
-  waterSpoutOpening.position.copy(spoutTip).addScaledVector(spoutDirection,.002);
-  waterSpoutOpening.quaternion.copy(waterSpoutRim.quaternion);
-  waterKettle.userData.spout=spoutTip;
-  const waterLabel=decal(waterKettle,.45,.22,0,.36,.325,(c,w,h)=>{c.fillStyle='#cc8fa5';c.fillRect(0,0,w,h);c.fillStyle='#4e2d3c';c.font='bold 120px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('ВОДА',w/2,h*.53);},512,256);waterLabel.name='water-label';waterLabel.renderOrder=.1;
+  let waterKettle;
+  if(!menuOnly){
+    waterKettle=new T.Group();waterKettle.name='water-kettle';waterKettle.position.set(7.8,.04,1.65);waterKettle.userData.action='water';root.add(waterKettle);
+    const waterPorcelain=mat('#fff0f4',.23,.03),waterRose=mat('#cc8fa5',.30,.04),waterTrim=mat('#c798a1',.31,.35);
+    waterPorcelain.userData.screenReflection=true;waterPorcelain.userData.surface='ceramic';waterRose.userData.surface='ceramic';waterTrim.userData.surface='brass';
+    const waterProfile=[new T.Vector2(0,.018),new T.Vector2(.21,.018),new T.Vector2(.28,.065),new T.Vector2(.32,.22),new T.Vector2(.315,.43),new T.Vector2(.285,.56),new T.Vector2(.245,.65),new T.Vector2(.235,.69),new T.Vector2(0,.69)];
+    mesh(new T.LatheGeometry(waterProfile,56),waterPorcelain,waterKettle);
+    const waterFoot=torus(waterKettle,.224,.014,waterTrim,0,.031,0);waterFoot.rotation.x=Math.PI/2;
+    cylinder(waterKettle,.246,.246,.027,waterRose,0,.701,0,48);
+    const waterLidProfile=[new T.Vector2(.245,.710),new T.Vector2(.23,.717),new T.Vector2(.16,.739),new T.Vector2(.07,.75),new T.Vector2(0,.75)];
+    mesh(new T.LatheGeometry(waterLidProfile,48),waterRose,waterKettle);
+    cylinder(waterKettle,.035,.047,.055,waterTrim,0,.775,0,28);
+    const lidKnob=mesh(new T.SphereGeometry(.064,20,12),waterPorcelain,waterKettle,0,.813,0);lidKnob.scale.y=.66;
+    const waterHandle=tube(waterKettle,[[-.265,.57,.07],[-.48,.65,.08],[-.59,.52,.085],[-.51,.27,.09],[-.29,.25,.075]],.049,waterPorcelain,24);
+    waterHandle.name='water-kettle-handle';
+    const spoutTip=new T.Vector3(.58,.82,.055);
+    const spout=tube(waterKettle,[[.272,.33,.06],[.415,.45,.06],[.53,.65,.055],spoutTip.toArray()],.049,waterPorcelain,24);
+    const spoutDirection=spout.geometry.parameters.path.getTangent(1);
+    const waterSpoutRim=mesh(new T.TorusGeometry(.043,.008,8,24),waterTrim,waterKettle,...spoutTip.toArray());
+    waterSpoutRim.name='water-kettle-spout';
+    waterSpoutRim.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),spoutDirection);
+    const waterSpoutOpening=mesh(new T.CircleGeometry(.034,24),mat('#733f59',.9),waterKettle);
+    waterSpoutOpening.position.copy(spoutTip).addScaledVector(spoutDirection,.002);
+    waterSpoutOpening.quaternion.copy(waterSpoutRim.quaternion);
+    waterKettle.userData.spout=spoutTip;
+    const waterLabel=decal(waterKettle,.45,.22,0,.36,.325,(c,w,h)=>{c.fillStyle='#cc8fa5';c.fillRect(0,0,w,h);c.fillStyle='#4e2d3c';c.font='bold 120px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('ВОДА',w/2,h*.53);},512,256);waterLabel.name='water-label';waterLabel.renderOrder=.1;
+  }
 
   // Movable portafilter. Its origin is the top of the basket.
   const portafilter=new T.Group();portafilter.name='portafilter';portafilter.position.set(2.75,.46,1.0);portafilter.userData.action='dose';root.add(portafilter);
@@ -221,6 +224,12 @@ export function createModels(T) {
   for(let i=0;i<48;i++){const row=i%12,a=Math.floor(i/12)*Math.PI/2;dummy.position.set(Math.sin(a)*.13,-.12+Math.cos(a)*.13,.62+row*.069);dummy.rotation.set(0,0,0);dummy.scale.set(1,.5,1);dummy.updateMatrix();handleDots.setMatrixAt(i,dummy.matrix);}portafilter.add(handleDots);
   // A symmetrical double spout gives two visible streams during extraction.
   tube(portafilter,[[-.16,-.30,.015],[-.13,-.235,.015],[.13,-.235,.015],[.16,-.30,.015]],.041,chrome,20);
+  const buildGrinder=()=>createReferenceGrinder(T,{root,mat,mesh,box,cylinder,torus,tube,decal,texture,rand,coffeeMat,beanMaterial,satin,chrome,black});
+  if(menuOnly){
+    const {grinder,doseCup}=buildGrinder();
+    grinder.attach(doseCup);
+    return {root,machine,grinder,portafilter,milkBottle};
+  }
   const {grounds,updateGrounds}=createCoffeeGrounds(T,coffeeMat);portafilter.add(grounds);
 
   // Silicone preparation mat under the portafilter and tamper.
@@ -263,7 +272,7 @@ export function createModels(T) {
   const cupFoam=cylinder(cup,.391,.391,.020,mat('#fffdf9',.71,0,{map:foamTexture}),0,.18,0,72);cupFoam.name='milk-foam';cupFoam.visible=false;cupFoam.userData.emptyY=.16;cupFoam.userData.fullY=.74;
 
   // The cylindrical black grinder and removable top bowl follow the supplied photo.
-  const {grinder,grinderRotor,grindLever,doseCup,doseGrounds,beans}=createReferenceGrinder(T,{root,mat,mesh,box,cylinder,torus,tube,decal,texture,rand,coffeeMat,beanMaterial,satin,chrome,black});
+  const {grinder,grinderRotor,grindLever,doseCup,doseGrounds,beans}=buildGrinder();
   // A handful of beans left beside the grinder gives the worktop a lived-in feeling.
   const scattered=new T.InstancedMesh(new T.SphereGeometry(1,9,6),beanMaterial,11);scattered.castShadow=true;scattered.receiveShadow=true;
   for(let i=0;i<11;i++){dummy.position.set(-2.7+rand()*.58,.034,.42+rand()*.7);dummy.rotation.set(0,rand()*Math.PI,rand()*.4);dummy.scale.set(.067,.033,.044);dummy.updateMatrix();scattered.setMatrixAt(i,dummy.matrix);}root.add(scattered);

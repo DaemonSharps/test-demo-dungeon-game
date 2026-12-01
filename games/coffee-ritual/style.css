@@ -83,6 +83,8 @@ button { color: inherit; font: inherit; cursor: pointer; touch-action: manipulat
 #scene canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #scene canvas:active { cursor: grabbing; }
 #scene[data-menu-inspecting="true"] canvas { cursor: zoom-out; }
+#menu-stage { position: absolute; inset: 0; overflow: hidden; background: #fff; pointer-events: none; }
+#menu-stage canvas { position: absolute; display: block; }
 #loading, noscript {
   position: absolute;
   z-index: 8;
@@ -106,11 +108,7 @@ button { color: inherit; font: inherit; cursor: pointer; touch-action: manipulat
   padding: calc(var(--screen-top) + 23px) var(--screen-right) var(--screen-bottom) max(20px, var(--screen-left), 2.6vw);
   overflow: hidden;
 }
-.career-overlay[data-phase="menu"] {
-  align-items: center;
-  background: linear-gradient(90deg, #311b194d, #2c180a0a 48%, transparent 65%),
-    linear-gradient(0deg, #2b190a26, transparent 35%);
-}
+.career-overlay[data-phase="menu"] { align-items: center; }
 .career-shell {
   position: relative;
   display: flex;
@@ -578,7 +576,6 @@ button { color: inherit; font: inherit; cursor: pointer; touch-action: manipulat
     align-items: flex-end;
     padding-top: calc(var(--screen-top) + var(--hud-strip-height) + 18px);
     padding-left: max(16px, var(--screen-left));
-    background: linear-gradient(0deg, #3c231a5c, transparent 68%);
   }
   .career-shell { width: min(365px, 100%); max-height: min(100% - 7px, 66%); }
   .career-pages { padding-top: 8px; }

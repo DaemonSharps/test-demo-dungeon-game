@@ -10,11 +10,12 @@
   <title>Пауза на кофе</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2381372d'/%3E%3Cpath d='M25 35h43v30a17 17 0 0 1-17 17h-9a17 17 0 0 1-17-17zm43 5h6a12 12 0 0 1 0 24h-6M39 14v10m14-10v10' fill='none' stroke='%23fff4dd' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="manifest" href="./app.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=20261201-cafe-loader">
+  <link rel="stylesheet" href="./style.css?v=20261201-menu-scene">
 </head>
 <body>
   <div id="game-screen">
   <main id="scene" data-location="menu" tabindex="0" aria-label="Интерактивная кофейня"></main>
+  <div id="menu-stage" aria-hidden="true" hidden></div>
   <div id="cafe-focus" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>
   <section id="cafe-task" aria-label="Текущее задание" hidden>
     <p id="cafe-task-title"></p>
@@ -147,9 +148,9 @@
     </div>
   </section>
   <p id="status-text" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
-  <div id="loading" role="status"><p>Открываем кофейню…</p></div>
+  <div id="loading" role="status"><p>Готовим главное меню…</p></div>
   <noscript>Для кофейни нужно включить JavaScript.</noscript>
   </div>
-  <script type="module">import('./menu.js?v=20261201-cafe-loader').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
+  <script type="module">import('./menu.js?v=20261201-menu-scene').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
 </body>
 </html>
