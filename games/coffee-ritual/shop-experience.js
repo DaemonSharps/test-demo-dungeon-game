@@ -1,4 +1,4 @@
-import {createShopScene} from './shop-scene.js?v=20261130-wood-joints';
+import {createShopScene} from './shop-scene.js?v=20261201-controls-guide';
 import {createStreet} from './street.js?v=20261130-warmup';
 import {captureRoomProbe} from './reflection-probe.js?v=20261130-session';
 import {productById,quoteCart} from './shop-catalog.js?v=20261129-shop';
@@ -66,7 +66,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
   // Quoting creates receipt rows; do that only when a product changes, never
   // once per animation frame while a shopper is merely walking around.
   const quote=()=>basketQuote;
-  function announce(text,physical=text){message=text;world.setMessage(physical);onStatus(text);}
+  function announce(text){message=text;world.setMessage(text);onStatus(text);}
   const canLook=()=>active&&mode==='browse'&&!settingsOpen()&&!documentRef?.hidden;
   const locked=()=>documentRef?.pointerLockElement===host;
   function syncControls(){
@@ -157,7 +157,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     returnPose={position:camera.position.clone(),yaw,pitch};mode=next;
     suspendInput();
     world.basket.visible=false;world.showCheckout(next==='checkout');world.showExit(next==='exit',{unpaidCount:quote().count});
-    if(next==='checkout'){receipt=null;refreshCheckout();announce('Касса самообслуживания. Проверь корзину и нажми «Оплатить».');}
+    if(next==='checkout'){receipt=null;refreshCheckout();announce('Касса самообслуживания.');}
     else announce(quote().count?'Точно выйти? Неоплаченные товары останутся в магазине.':'Точно выйти в кофейню?');
     framePanel();syncControls();setData();
   }
@@ -167,7 +167,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     mode='browse';receipt=null;camera.fov=57;camera.updateProjectionMatrix();
     if(returnPose){camera.position.copy(returnPose.position);yaw=returnPose.yaw;pitch=returnPose.pitch;returnPose=null;applyLook();}
     syncControls();setData();
-    announce('Товары на полках — в корзину. Покупки оплачиваются на кассе у выхода.');
+    announce('');
   }
   function pick(clientX,clientY){
     const rect=host.getBoundingClientRect();
@@ -205,10 +205,10 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     }
     if(action==='pay'&&mode==='checkout'&&!receipt){
       const q=quote();
-      if(!q.count){refreshCheckout('Корзина пока пуста. Выбери товары на полках.');announce('Корзина пока пуста.');return false;}
+      if(!q.count){refreshCheckout();announce('Корзина пуста.');return false;}
       const result=career.purchase(cartItems(),`${visitToken}:${++purchaseNumber}`);
       if(!result.ok){
-        const text=result.reason==='insufficient-funds'?'Недостаточно денег. Убери часть товаров кнопкой «−».':'Оплата не прошла. Корзина сохранена.';
+        const text=result.reason==='insufficient-funds'?'Недостаточно денег. Убери часть товаров.':'Оплата не прошла. Корзина сохранена.';
         refreshCheckout(text);announce(text);return false;
       }
       receipt=q;cart.clear();refreshBasket();
@@ -322,9 +322,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     purchaseNumber=0;walkAmount=0;resetView();
     world.basket.visible=true;world.showCheckout(false);world.showExit(false);refreshBasket();refreshCheckout();
     settingsWasOpen=settingsOpen();syncControls();
-    if(desktopMouse)announce('WASD — ходьба, мышь — обзор. ЛКМ или E — взять товар. Esc — освободить курсор.',
-      'WASD — ходьба · мышь — обзор. ЛКМ / E — взять товар · Esc — курсор.');
-    else announce('Стик — ходьба, свайп — обзор. Нажми на товар, чтобы взять его.');
+    announce('');
     setData();return true;
   }
   function leave(){

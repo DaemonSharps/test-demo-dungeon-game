@@ -1,9 +1,9 @@
 /* Quality is selected by the player. Viewport, pointer type and frame timings
    never select a preset or lower it while the player is making coffee. */
 const QUALITY_PRESETS={
-  low:{pixelRatio:1,maxPixels:900000,shadowSize:512,targetFps:30,canvasPixelRatio:1,canvasPixels:800000},
-  medium:{pixelRatio:2,maxPixels:2400000,shadowSize:1024,targetFps:30,canvasPixelRatio:1.5,canvasPixels:1500000},
-  high:{pixelRatio:3,maxPixels:4000000,shadowSize:2048,targetFps:60,canvasPixelRatio:2.5,canvasPixels:3000000},
+  low:{pixelRatio:.75,maxPixels:550000,shadowSize:0,targetFps:null,canvasPixelRatio:.65,canvasPixels:420000},
+  medium:{pixelRatio:1.25,maxPixels:1450000,shadowSize:768,targetFps:null,canvasPixelRatio:1,canvasPixels:950000},
+  high:{pixelRatio:2,maxPixels:2400000,shadowSize:1536,targetFps:60,canvasPixelRatio:2.5,canvasPixels:3000000},
   ultra:{pixelRatio:1.5,maxPixels:2400000,shadowSize:2048,targetFps:60,canvasPixelRatio:2.5,canvasPixels:3000000}
 };
 
@@ -12,14 +12,14 @@ export function qualityProfile({quality='medium',pixelRatio=1,canvas=false}={}) 
   const nativeRatio=Number.isFinite(pixelRatio)&&pixelRatio>0?pixelRatio:1;
   const multisample=level==='high';
   return {quality:level,detail:level,compact:level!=='high'&&level!=='ultra',canvas:!!canvas,
-    antialias:multisample?'msaa-fxaa':'fxaa',maxSamples:multisample?4:0,
-    targetFps:canvas?20:preset.targetFps,
+    antialias:multisample?'msaa-fxaa':level==='low'?'direct':'fxaa',maxSamples:multisample?4:0,
+    targetFps:preset.targetFps,
     maxPixelRatio:Math.min(nativeRatio,canvas?preset.canvasPixelRatio:preset.pixelRatio),
     maxPixels:canvas?preset.canvasPixels:preset.maxPixels,shadowSize:preset.shadowSize};
 }
 
 export function createRenderBudget(renderer,profile) {
-  let interval=1000/profile.targetFps,width=1,height=1,scale=profile.maxPixelRatio,nextFrame=null,lastIdle=false;
+  let width=1,height=1,scale=profile.maxPixelRatio,nextFrame=null,lastFrame=null,lastIdle=false;
   let bufferWidth,bufferHeight,bufferScale;
   function apply(){
     // The chosen preset's fixed pixel ceiling also bounds large desktop screens.
@@ -30,23 +30,27 @@ export function createRenderBudget(renderer,profile) {
     renderer.setSize(width,height,false);
     bufferWidth=width;bufferHeight=height;bufferScale=scale;
   }
+  function reset(){nextFrame=lastFrame=null;}
   return {
     get profile(){return profile;},
     resize(w,h){width=Number.isFinite(w)?Math.max(1,w):1;height=Number.isFinite(h)?Math.max(1,h):1;apply();},
-    setProfile(next){profile=next;interval=1000/profile.targetFps;nextFrame=null;apply();},
+    setProfile(next){profile=next;reset();apply();},
     shouldRender(time,idle=false){
-      const frameInterval=idle?Math.max(interval,1000/15):interval;
+      if(lastFrame!==null&&time<=lastFrame)return false;
+      if(!idle&&profile.targetFps===null){lastFrame=time;lastIdle=false;return true;}
+      const frameInterval=1000/(idle?15:profile.targetFps);
       // Carry the fractional display refresh forward and drop missed slots
       // after a long interruption instead of trying to draw them all.
       if(nextFrame===null||idle!==lastIdle||time>=nextFrame+frameInterval){
-        nextFrame=time+frameInterval;lastIdle=idle;
+        nextFrame=time+frameInterval;lastIdle=idle;lastFrame=time;
         return true;
       }
       if(time+.8<nextFrame)return false;
       nextFrame=Math.max(nextFrame+frameInterval,time+frameInterval*.6);
+      lastFrame=time;
       return true;
     },
-    reset(){nextFrame=null;},
+    reset,
     get pixelRatio(){return scale;}
   };
 }

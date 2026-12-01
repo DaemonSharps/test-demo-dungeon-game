@@ -31,7 +31,7 @@ function environment({secondContext='ok',firstContext='ok'}={}) {
   camera.position.z=4;
   scene.add(new T.Mesh(new T.PlaneGeometry(2,1),new T.MeshBasicMaterial({color:0xdeadbb})));
   return {canvases,scene,camera,
-    frame(renderer){now+=50;renderer.render(scene,camera);},
+    frame(renderer,dt=50){now+=dt;renderer.render(scene,camera);},
     restore(){globalThis.document=previousDocument;globalThis.performance=previousPerformance;}
   };
 }
@@ -61,6 +61,16 @@ test('medium Canvas quality supersamples paths and presents one filtered image o
     assert.equal(renderer.domElement,visible,'pointer listeners keep their original target');
     assert.equal(visible.context.calls.filter(call=>call.name==='drawImage').length,3);
     renderer.dispose();assert.deepEqual([source.width,source.height],[1,1]);
+  } finally {e.restore();}
+});
+
+test('direct Canvas paints every frame requested by the shared scheduler',()=>{
+  const e=environment();
+  try {
+    const renderer=new CanvasRenderer(T);
+    renderer.setQuality('low');renderer.setSize(200,100);
+    for(let i=0;i<60;i++)e.frame(renderer,1000/60);
+    assert.equal(renderer.domElement.context.calls.filter(call=>call.name==='clearRect').length,60);
   } finally {e.restore();}
 });
 

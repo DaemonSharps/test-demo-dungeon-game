@@ -24,7 +24,7 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
   const overlay=documentRef?.getElementById('career-overlay');
   if(!overlay?.querySelector)return {render(){},dispose(){}};
   const get=id=>documentRef.getElementById(id),menu=get('career-menu'),results=get('career-results');
-  const start=get('start-shift'),settings=get('settings-shift'),scene=get('scene'),timer=get('shift-timer');
+  const start=get('start-shift'),settings=get('settings-shift'),scene=get('scene'),timer=get('shift-timer'),pause=get('pause-toggle');
   const listeners=[];let snapshot=null,previousPhase=null;
   function listen(target,type,handler){if(!target)return;target.addEventListener(type,handler);listeners.push(()=>target.removeEventListener(type,handler));}
   function text(id,value){const element=get(id);if(element&&element.textContent!==String(value))element.textContent=String(value);}
@@ -46,26 +46,26 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
     text('career-revenue',money(totals.revenue));text('career-shifts',finite(totals.shifts));text('career-profit',money(totals.profit));
     for(const key of resources)text(`career-${key}`,quantity(key,stock[key]));
     start.disabled=!value.canStart;
-    text('career-start-note',value.canStart?'Гость ждёт заказ 40 секунд. Правильный напиток приносит оплату.':'Для новой смены нужны зёрна, вода и молоко. Пополните запасы в магазине.');
-    text('career-stock-note',finite(totals.purchaseSpent)>0?'Оплаченные покупки уже на складе. При открытии смены запасы не пополняются.':finite(totals.shifts)===0?'Стартовые запасы уже на месте. Остатки сохраняются между сменами.':'Это остатки после прошлых смен. Пополните их в магазине перед открытием.');
+    text('career-start-note',value.canStart?'Гость ждёт заказ 40 секунд.':'Для новой смены нужны зёрна, вода и молоко. Пополните запасы в магазине.');
+    text('career-stock-note',finite(totals.purchaseSpent)>0?'Покупки уже на складе. Запасы сохраняются между сменами.':'Запасы сохраняются между сменами.');
   }
   function renderShift(value){
     const shift=value.shift||{},stock=value.stock||{};
     const remaining=duration(shift.remaining,true);
-    text('shift-timer',remaining);text('settings-shift-time',remaining);
+    text('shift-timer',remaining);
     text('settings-shift-title',`Смена ${finite(shift.number)}`);
-    text('settings-shift-sales',`${cups(shift.sold)} · ${money(shift.revenue)}`);
+    text('settings-shift-sales',`${cups(shift.sold)} на сумму ${money(shift.revenue)}`);
     for(const key of resources)text(`settings-${key}`,quantity(key,stock[key]));
   }
   function renderReport(value){
     const report=value.report||{},used=report.used||{},costs=report.costs||{},byDrink=report.byDrink||{};
-    text('report-eyebrow',`СМЕНА ${finite(report.number)}`);
+    text('report-title',`Смена ${finite(report.number)} завершена`);
     const reason=report.reason==='resources'?(depleted[report.exhaustedResource]||'Запасы закончились.'):
-      report.reason==='manual'?'Вы закрыли кофейню раньше. Всё использованное учтено.':
-      report.reason==='interrupted'?'Смена прервалась. Сохранённые продажи и расходы учтены.':'Четыре минуты прошли. Время закрывать кофейню.';
+      report.reason==='manual'?'Вы завершили смену досрочно.':
+      report.reason==='interrupted'?'Смена прервалась. Продажи и расходы учтены.':'Время смены истекло.';
     text('report-reason',reason);text('report-profit',money(report.profit));
     get('report-profit')?.setAttribute('data-result',finite(report.profit)<0?'negative':'positive');
-    text('report-overview',`${cups(report.sold)} · ${duration(report.elapsed)} за стойкой`);
+    text('report-overview',`${cups(report.sold)} за ${duration(report.elapsed)}`);
     for(const drink of DRINKS){const count=finite(byDrink[drink.id]);text(`sold-${drink.id}`,`${count} × ${money(drink.price)}`);text(`income-${drink.id}`,money(count*drink.price));}
     for(const key of resources){text(`used-${key}`,quantity(key,used[key]));text(`cost-${key}`,money(costs[key]));}
     text('cost-rent',money(costs.rent));text('cost-electricity',money(costs.electricity));
@@ -84,11 +84,12 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
       overlay.hidden=inScene;menu.hidden=phase!=='menu';results.hidden=phase!=='results';
       if(settings)settings.hidden=phase!=='shift';
       if(timer)timer.hidden=phase!=='shift';
+      if(pause)pause.hidden=phase!=='shift';
       overlay.setAttribute('data-phase',phase);
       if(scene){
         scene.setAttribute('aria-hidden',String(!inScene));
         if(inScene)scene.removeAttribute('inert');else scene.setAttribute('inert','');
-        scene.setAttribute('aria-label',phase==='shop'?'Продуктовый магазин. На ПК ходьба — WASD, обзор — мышь, Esc освобождает курсор. На сенсорном экране — стик и свайп. Касса и выход находятся у входа.':'Интерактивная кофейня. Нажимайте на выключатели и перетаскивайте предметы. Подсказка задания — слева вверху. Нажмите M или выберите настенное меню, чтобы рассмотреть его вблизи.');
+        scene.setAttribute('aria-label',phase==='shop'?'Продуктовый магазин':'Интерактивная кофейня');
       }
       if(phase==='menu')renderMenu(value);else if(phase==='results')renderReport(value);else if(phase==='shift')renderShift(value);
       if(changed){
@@ -102,6 +103,6 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
         previousPhase=phase;
       }
     },
-    dispose(){for(const remove of listeners)remove();overlay.hidden=true;if(settings)settings.hidden=true;if(timer)timer.hidden=true;if(scene){scene.removeAttribute('inert');scene.removeAttribute('aria-hidden');}}
+    dispose(){for(const remove of listeners)remove();overlay.hidden=true;if(settings)settings.hidden=true;if(timer)timer.hidden=true;if(pause)pause.hidden=true;if(scene){scene.removeAttribute('inert');scene.removeAttribute('aria-hidden');}}
   };
 }

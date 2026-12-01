@@ -19,11 +19,11 @@ function element(properties={}){
   };
 }
 function fixture(storage){
-  const toggle=element(),panel=element({hidden:true}),value=element(),fps=element(),inputs=['low','medium','high','ultra'].map(value=>element({value}));
-  const root=element({hidden:true,querySelector(selector){return {'#quality-toggle':toggle,'#quality-panel':panel,'#quality-value':value,'#show-fps':fps}[selector];},querySelectorAll(){return inputs;},contains(target){return [root,toggle,panel,value,fps,...inputs].includes(target);}});
+  const toggle=element(),panel=element({hidden:true}),fps=element(),inputs=['low','medium','high','ultra'].map(value=>element({value}));
+  const root=element({hidden:true,querySelector(selector){return {'#quality-toggle':toggle,'#quality-panel':panel,'#show-fps':fps}[selector];},querySelectorAll(){return inputs;},contains(target){return [root,toggle,panel,fps,...inputs].includes(target);}});
   const documentRef=element({getElementById(){return root;}}),changes=[],fpsChanges=[];
   const controller=createQualitySettings({level:'medium',documentRef,storage,onChange:level=>changes.push(level),onFpsChange:enabled=>fpsChanges.push(enabled)});
-  return {toggle,panel,value,fps,inputs,root,documentRef,changes,fpsChanges,controller};
+  return {toggle,panel,fps,inputs,root,documentRef,changes,fpsChanges,controller};
 }
 
 test('the FPS overlay defaults to hidden and restores its independent saved choice',()=>{
@@ -43,12 +43,12 @@ test('the FPS overlay defaults to hidden and restores its independent saved choi
 
 test('manual changes apply and persist immediately without consuming scene gestures',()=>{
   const writes=[],ui=fixture({setItem:(...args)=>writes.push(args)});
-  assert.equal(ui.root.hidden,false);assert.equal(ui.inputs[1].checked,true);assert.equal(ui.value.textContent,'Среднее');
+  assert.equal(ui.root.hidden,false);assert.equal(ui.inputs[1].checked,true);
   assert.equal(ui.toggle.attributes['aria-label'],'Настройки');
   ui.toggle.emit('click');assert.equal(ui.panel.hidden,false);assert.equal(ui.inputs[1].focused,true);
   ui.inputs[2].checked=true;ui.inputs[2].emit('change');
   assert.deepEqual(ui.changes,['high']);assert.deepEqual(writes,[['coffee-ritual:graphics-quality','high']]);
-  assert.equal(ui.value.textContent,'Высокое');assert.equal(ui.inputs[1].checked,false);
+  assert.equal(ui.inputs[2].checked,true);assert.equal(ui.inputs[1].checked,false);
   let stopped=false;ui.root.emit('pointerdown',{stopPropagation(){stopped=true;}});assert.equal(stopped,true);
   ui.documentRef.emit('pointerdown',{target:{}});assert.equal(ui.panel.hidden,true);
   ui.toggle.emit('click');ui.root.emit('keydown',{key:'Escape'});
@@ -60,7 +60,7 @@ test('manual changes apply and persist immediately without consuming scene gestu
 test('blocked persistence still allows session quality changes',()=>{
   const ui=fixture({setItem(){throw new Error('Storage is blocked');}});
   ui.inputs[0].checked=true;ui.inputs[0].emit('change');
-  assert.deepEqual(ui.changes,['low']);assert.equal(ui.value.textContent,'Низкое');
+  assert.deepEqual(ui.changes,['low']);assert.equal(ui.inputs[0].checked,true);
   ui.controller.dispose();
 });
 
@@ -72,5 +72,6 @@ test('the settings trigger is icon-only and the selected quality lives inside th
   assert.match(button,/<svg\b/);
   assert.equal(button.includes('quality-value'),false);
   assert.equal(button.includes('Графика'),false);
-  assert.match(html,/<section id="quality-panel"[\s\S]*?<h2 id="quality-title">Настройки<\/h2>[\s\S]*?id="quality-value"/);
+  assert.match(html,/<section id="quality-panel"[\s\S]*?<h2 id="quality-title">Настройки<\/h2>[\s\S]*?name="graphics-quality" value="medium" checked/);
+  assert.doesNotMatch(html,/id="quality-value"/);
 });

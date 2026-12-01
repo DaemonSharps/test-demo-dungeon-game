@@ -1,7 +1,7 @@
 const FPS_STORAGE_KEY='coffee-ritual:show-fps';
 const STORAGE_KEY='coffee-ritual:graphics-quality';
-const LABELS={low:'Низкое',medium:'Среднее',high:'Высокое',ultra:'Ультра'};
-const valid=level=>Object.hasOwn(LABELS,level);
+const LEVELS=new Set(['low','medium','high','ultra']);
+const valid=level=>LEVELS.has(level);
 
 // Storage can be blocked in a private tab or an embedded browser. The game still
 // starts at Medium and the controls continue to work for the current session.
@@ -17,13 +17,12 @@ export function createQualitySettings({level='medium',onChange=()=>{},onFpsChang
   if(!root?.querySelector)return {setLevel(){},dispose(){}};
   const toggle=root.querySelector('#quality-toggle'),panel=root.querySelector('#quality-panel');
   const fpsInput=root.querySelector('#show-fps');
-  const value=root.querySelector('#quality-value'),inputs=[...root.querySelectorAll('input[name="graphics-quality"]')];
+  const inputs=[...root.querySelectorAll('input[name="graphics-quality"]')];
   let current=valid(level)?level:'medium',open=false;
   const listeners=[];
   function listen(target,type,handler){target.addEventListener(type,handler);listeners.push(()=>target.removeEventListener(type,handler));}
   function setLevel(next){
     current=valid(next)?next:'medium';
-    value.textContent=LABELS[current];
     toggle.setAttribute('aria-label','Настройки');
     for(const input of inputs)input.checked=input.value===current;
   }

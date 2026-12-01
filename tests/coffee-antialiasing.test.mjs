@@ -98,6 +98,21 @@ test('high quality uses only sample counts supported by both HDR color and depth
   }
 });
 
+test('low renders straight to the display and returning to medium restores FXAA',()=>{
+  const renderer=fakeRenderer(),pipeline=createSceneAntialiasing(T,renderer,{quality:'low'});
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera();
+  pipeline.render(scene,camera);
+  assert.equal(pipeline.mode,'direct');
+  assert.equal(renderer.calls.length,1);
+  assert.equal(renderer.calls[0].scene,scene);
+  assert.equal(renderer.calls[0].target,null);
+  assert.equal(renderer.info.render.triangles,200);
+  pipeline.setQuality('medium');
+  assert.equal(pipeline.mode,'fxaa');
+  assert.equal(draw(pipeline,renderer).passes.length,3);
+  pipeline.dispose();
+});
+
 test('stable frames reuse resources and quality changes only retire the scene framebuffer',()=>{
   const renderer=fakeRenderer(),pipeline=createSceneAntialiasing(T,renderer);
   const {passes}=draw(pipeline,renderer);

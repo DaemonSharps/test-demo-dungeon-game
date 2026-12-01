@@ -126,7 +126,8 @@ test('only stocked supplies and the physical checkout/door can be selected while
     if(object.userData.shopAction==='product')assert.ok(allowed.has(object.userData.sku));
     object.traverse(child=>assert.equal(child.userData.noBatch,true,'actions survive static batching'));
   }
-  for(const name of ['produce-island','white-brick-column','pantry-shelf','shop-entrance-instructions',
+  assert.equal(shop.root.getObjectByName('shop-entrance-instructions'),undefined);
+  for(const name of ['produce-island','white-brick-column','pantry-shelf',
     'shop-plant-foliage','hanging-pothos','hanging-herbs-left','large-door-plant','checkout-herbs']){
     shop.root.getObjectByName(name).traverse(object=>assert.equal(object.userData.shopAction,undefined,`${name} remains decorative`));
   }

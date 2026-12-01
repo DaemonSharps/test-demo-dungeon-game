@@ -7,24 +7,24 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Пауза на кофе">
   <meta name="description" content="Твоя маленькая кофейня. Готовь кофе своими руками, встречай гостей и покупай продукты в соседнем магазине.">
-  <title>Пауза на кофе — маленькая кофейня</title>
+  <title>Пауза на кофе</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23733f59'/%3E%3Cpath d='M25 35h43v30a17 17 0 0 1-17 17h-9a17 17 0 0 1-17-17zm43 5h6a12 12 0 0 1 0 24h-6M39 14v10m14-10v10' fill='none' stroke='%23fff0f4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="manifest" href="./app.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=20261201-mobile-fullscreen">
+  <link rel="stylesheet" href="./style.css?v=20261201-controls-guide">
 </head>
 <body>
   <div id="game-screen">
-  <main id="scene" data-location="menu" tabindex="0" aria-label="Интерактивная кофейня. Нажимай на выключатели и перетаскивай предметы. Подсказка задания в левом верхнем углу."></main>
+  <main id="scene" data-location="menu" tabindex="0" aria-label="Интерактивная кофейня"></main>
   <section id="cafe-task" aria-label="Текущее задание" hidden>
     <p id="cafe-task-title"></p>
     <p id="cafe-task-detail"></p>
   </section>
-  <button id="cafe-menu-back" type="button" aria-label="Назад к стойке" aria-describedby="cafe-menu-description" hidden>‹ Назад</button>
+  <button id="cafe-menu-back" type="button" aria-label="Назад к стойке" aria-describedby="cafe-menu-description" hidden>Назад</button>
   <p id="cafe-menu-description" class="sr-only" hidden></p>
   <div id="shop-controls" aria-label="Управление в магазине" hidden>
     <div id="shop-crosshair" aria-hidden="true"></div>
     <button id="shop-resume-look" type="button" hidden>Включить обзор мышью</button>
-    <div id="shop-stick" role="group" aria-label="Сенсорный стик: перемещайте палец для ходьбы">
+    <div id="shop-stick" role="group" aria-label="Ходьба">
       <span class="shop-stick-arrows" aria-hidden="true">⌃</span><span id="shop-stick-knob" aria-hidden="true"></span>
     </div>
   </div>
@@ -32,9 +32,7 @@
   <section id="career-overlay" class="career-overlay" aria-label="Меню кофейни" hidden>
     <div id="career-menu" class="career-shell" hidden>
       <div class="career-main">
-        <div class="career-brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 13h20v10a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8zm20 2h2a5 5 0 0 1 0 10h-3M13 4v5m7-5v5M5 33h25" stroke-linecap="round"/></svg><span>ВАША МАЛЕНЬКАЯ КОФЕЙНЯ</span></div>
-        <h1 id="career-title" tabindex="-1">Пауза<br>на кофе</h1>
-        <p class="career-lead">Четыре минуты за стойкой.<br>Знакомый ритуал, новый заказ.</p>
+        <h1 id="career-title" tabindex="-1">Пауза<br> на кофе</h1>
         <dl class="career-stats" aria-label="Общая статистика">
           <div><dt>Продано чашек</dt><dd id="career-sold">0</dd></div>
           <div><dt>Общая выручка</dt><dd id="career-revenue">0 ₽</dd></div>
@@ -43,20 +41,21 @@
         </dl>
         <button id="start-shift" class="career-button career-primary" type="button"><span>Начать смену</span><span class="button-meta">4:00</span></button>
         <p id="launch-error" class="career-caption" role="status" hidden></p>
-        <p id="career-start-note" class="career-caption">Гость ждёт заказ 40 секунд. Правильный напиток приносит оплату.</p>
+        <p id="career-start-note" class="career-caption">Гость ждёт заказ 40 секунд.</p>
+        <button id="menu-controls-guide" class="controls-link" type="button" aria-haspopup="dialog" aria-controls="controls-guide">Управление</button>
       </div>
       <aside class="career-sidebar" aria-label="Состояние кофейни">
         <div class="career-balance"><span>Баланс кофейни</span><strong id="career-balance">3 000 ₽</strong></div>
-        <section class="career-stock"><h2>На полках</h2><dl><div><dt>Зёрна</dt><dd id="career-beans">500 г</dd></div><div><dt>Вода</dt><dd id="career-water">5 л</dd></div><div><dt>Молоко</dt><dd id="career-milk">3 л</dd></div></dl><p id="career-stock-note" class="career-caption">Стартовые запасы уже на месте. Остатки сохраняются между сменами.</p></section>
-        <button id="shop-button" class="career-button career-shop" type="button" aria-describedby="shop-note"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 9 4-6 4 6M3 9h18l-2 11H5L3 9Zm6 4v3m6-3v3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Магазин</span><span class="shop-arrow" aria-hidden="true">↗</span></button>
-        <p id="shop-note" class="career-caption">Прогуляйтесь за зёрнами, водой и молоком. Покупки оплачиваются на кассе.</p>
+        <section class="career-stock"><h2>На полках</h2><dl><div><dt>Зёрна</dt><dd id="career-beans">500 г</dd></div><div><dt>Вода</dt><dd id="career-water">5 л</dd></div><div><dt>Молоко</dt><dd id="career-milk">3 л</dd></div></dl><p id="career-stock-note" class="career-caption">Запасы сохраняются между сменами.</p></section>
+        <button id="shop-button" class="career-button career-shop" type="button" aria-describedby="shop-note">Магазин</button>
+        <p id="shop-note" class="career-caption">Касса у выхода.</p>
         <section class="career-price-list"><h2>Наше меню</h2><dl><div><dt>Эспрессо</dt><dd id="price-espresso">200 ₽</dd></div><div><dt>Американо</dt><dd id="price-americano">250 ₽</dd></div><div><dt>Капучино</dt><dd id="price-cappuccino">350 ₽</dd></div></dl></section>
-        <details class="career-rates"><summary>Расходы кофейни</summary><p class="career-caption">Игровые тарифы стартовых запасов. Покупки учитываются по цене упаковки.</p><dl><div><dt>Зёрна, 1 кг</dt><dd id="rate-beans">1 200 ₽</dd></div><div><dt>Вода, 1 л</dt><dd id="rate-water">20 ₽</dd></div><div><dt>Молоко, 1 л</dt><dd id="rate-milk">100 ₽</dd></div><div><dt>Аренда за смену</dt><dd id="rate-rent">150 ₽</dd></div><div><dt>Свет за 4 минуты</dt><dd id="rate-electricity">15 ₽</dd></div></dl><p class="career-caption">Ингредиенты расходуются при использовании. Покупки оплачиваются в магазине и повторно не списываются. Стартовые запасы, аренда и свет оплачиваются при закрытии смены.</p></details>
+        <details class="career-rates"><summary>Расходы кофейни</summary><p class="career-caption">Тарифы для стартовых запасов.</p><dl><div><dt>Зёрна, 1 кг</dt><dd id="rate-beans">1 200 ₽</dd></div><div><dt>Вода, 1 л</dt><dd id="rate-water">20 ₽</dd></div><div><dt>Молоко, 1 л</dt><dd id="rate-milk">100 ₽</dd></div><div><dt>Аренда за смену</dt><dd id="rate-rent">150 ₽</dd></div><div><dt>Свет за 4 минуты</dt><dd id="rate-electricity">15 ₽</dd></div></dl><p class="career-caption">Покупки оплачиваются в магазине и повторно не списываются. Стартовые запасы, аренда и свет оплачиваются при закрытии смены.</p></details>
       </aside>
     </div>
     <div id="career-results" class="career-receipt" hidden>
-      <header class="receipt-header"><p id="report-eyebrow" class="career-eyebrow">СМЕНА 1</p><h1 id="report-title" tabindex="-1">Смена завершена</h1><p id="report-reason" class="career-lead">Время закрывать кофейню.</p></header>
-      <div class="receipt-highlight"><span>Результат смены</span><strong id="report-profit">0 ₽</strong><p id="report-overview">0 чашек · 4:00 за стойкой</p></div>
+      <header class="receipt-header"><h1 id="report-title" tabindex="-1">Смена 1 завершена</h1><p id="report-reason">Время смены истекло.</p></header>
+      <div class="receipt-highlight"><span>Результат смены</span><strong id="report-profit">0 ₽</strong><p id="report-overview">0 чашек за 4:00</p></div>
       <div class="receipt-columns">
         <section><h2>Продажи</h2><dl class="receipt-lines"><div><dt>Эспрессо <span id="sold-espresso" class="receipt-quantity">0 × 200 ₽</span></dt><dd id="income-espresso">0 ₽</dd></div><div><dt>Американо <span id="sold-americano" class="receipt-quantity">0 × 250 ₽</span></dt><dd id="income-americano">0 ₽</dd></div><div><dt>Капучино <span id="sold-cappuccino" class="receipt-quantity">0 × 350 ₽</span></dt><dd id="income-cappuccino">0 ₽</dd></div><div class="receipt-total"><dt>Выручка</dt><dd id="report-revenue">0 ₽</dd></div></dl><p id="report-guests" class="career-caption">Ушли без заказа: 0. Неверный напиток: 0.</p></section>
         <section><h2>Расходы</h2><dl class="receipt-lines"><div><dt>Зёрна <span id="used-beans" class="receipt-quantity">0 г</span></dt><dd id="cost-beans">0 ₽</dd></div><div><dt>Вода <span id="used-water" class="receipt-quantity">0 мл</span></dt><dd id="cost-water">0 ₽</dd></div><div><dt>Молоко <span id="used-milk" class="receipt-quantity">0 мл</span></dt><dd id="cost-milk">0 ₽</dd></div><div><dt>Аренда</dt><dd id="cost-rent">0 ₽</dd></div><div><dt>Электричество</dt><dd id="cost-electricity">0 ₽</dd></div><div class="receipt-total"><dt>Всего расходов</dt><dd id="report-expenses">0 ₽</dd></div></dl></section>
@@ -78,30 +77,70 @@
     <button id="quality-toggle" type="button" title="Настройки" aria-expanded="false" aria-controls="quality-panel" aria-label="Настройки">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 3-.7 2.3-2 .9-2.2-.5-2.5 4.2 1.6 1.8v2.6l-1.6 1.8 2.5 4.2 2.2-.5 2 .9.7 2.3h5l.7-2.3 2-.9 2.2.5 2.5-4.2-1.6-1.8v-2.6l1.6-1.8-2.5-4.2-2.2.5-2-.9L14.5 3z" transform="translate(0 -1) scale(1 .95)"/><circle cx="12" cy="12" r="3.2"/></svg>
     </button>
+    <button id="pause-toggle" type="button" title="Пауза смены" aria-label="Пауза смены" aria-pressed="false" aria-controls="shift-pause" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path class="pause-icon" d="M7 5h3v14H7zM14 5h3v14h-3z"/>
+        <path class="resume-icon" d="m9 5 11 7-11 7z"/>
+      </svg>
+    </button>
     <section id="quality-panel" aria-labelledby="quality-title" hidden>
       <h2 id="quality-title">Настройки</h2>
       <p id="fullscreen-help" tabindex="-1" hidden>Для игры без панелей Safari нажмите «Поделиться», затем «На экран „Домой“». Если есть переключатель «Открыть как веб-приложение», включите его. Запустите игру с иконки на экране «Домой».</p>
-      <div class="settings-section-heading"><h3>Качество графики</h3><span id="quality-value" aria-live="polite">Среднее</span></div>
+      <h3 class="settings-section-heading">Качество графики</h3>
       <fieldset>
         <legend class="sr-only">Выбери качество изображения</legend>
-        <label class="quality-option"><input type="radio" name="graphics-quality" value="low"><span><strong>Низкое</strong><small>Меньше нагрузка</small></span></label>
-        <label class="quality-option"><input type="radio" name="graphics-quality" value="medium" checked><span><strong>Среднее</strong><small>Баланс чёткости и скорости</small></span></label>
-        <label class="quality-option"><input type="radio" name="graphics-quality" value="high"><span><strong>Высокое</strong><small>Больше деталей и сглаживания</small></span></label>
+        <label class="quality-option"><input type="radio" name="graphics-quality" value="low"><strong>Низкое</strong></label>
+        <label class="quality-option"><input type="radio" name="graphics-quality" value="medium" checked><strong>Среднее</strong></label>
+        <label class="quality-option"><input type="radio" name="graphics-quality" value="high"><strong>Высокое</strong></label>
         <label class="quality-option"><input type="radio" name="graphics-quality" value="ultra"><span><strong>Ультра</strong><small id="ultra-description">Фактуры и отражения в реальном времени</small></span></label>
       </fieldset>
       <label class="quality-option fps-option"><input type="checkbox" id="show-fps"><span><strong>Показывать FPS</strong></span></label>
+      <button id="settings-controls-guide" class="controls-link" type="button" aria-haspopup="dialog" aria-controls="controls-guide">Управление</button>
       <section id="settings-shift" class="settings-shift" aria-label="Текущая смена" hidden>
-        <div class="settings-shift-heading"><h3 id="settings-shift-title">Смена 1</h3><strong id="settings-shift-time">4:00</strong></div>
-        <p id="settings-shift-sales">0 чашек · 0 ₽</p>
+        <h3 id="settings-shift-title">Смена 1</h3>
+        <p id="settings-shift-sales">0 чашек на сумму 0 ₽</p>
         <dl><div><dt>Зёрна</dt><dd id="settings-beans">500 г</dd></div><div><dt>Вода</dt><dd id="settings-water">5 л</dd></div><div><dt>Молоко</dt><dd id="settings-milk">3 л</dd></div></dl>
         <button id="end-shift" type="button">Завершить смену</button><p class="career-caption">Выручка и расходы войдут в итоговый расчёт.</p>
       </section>
     </section>
+    <dialog id="controls-guide" aria-labelledby="controls-title">
+      <header class="controls-heading">
+        <h2 id="controls-title">Управление</h2>
+        <form method="dialog"><button type="submit" autofocus>Закрыть</button></form>
+      </header>
+      <div class="controls-content" tabindex="0" aria-label="Инструкция по управлению">
+        <section aria-labelledby="controls-cafe-title">
+          <h3 id="controls-cafe-title">Кофейня</h3>
+          <dl>
+            <dt>Предметы и выключатели</dt><dd>Перетаскивай предметы мышью или пальцем. Для выключателей достаточно нажатия. Радио включает и выключает звук.</dd>
+            <dt>Камера</dt><dd>Потяни свободное место, чтобы изменить ракурс. Колесо мыши, клавиши <kbd>+</kbd> и <kbd>−</kbd> или жест двумя пальцами меняют масштаб. <kbd>Home</kbd> или двойное нажатие по свободному месту возвращает исходный ракурс.</dd>
+            <dt>Кофемашина</dt><dd>Выключатель справа внизу. Поверни регулятор или нажми с нужной стороны. Слева пар, по центру нагрев, справа пролив кофе. После подачи ручка сама вернётся в центр.</dd>
+            <dt>Помол и рожок</dt><dd>Чёрная клавиша кофемолки запускает и останавливает помол. Задержи чашу над рожком, чтобы пересыпать кофе. Потяни темпер вниз над рожком. Для фиксации рожка потяни ручку вправо, для снятия влево.</dd>
+            <dt>Молоко и вода</dt><dd>Нажми бутылку молока, когда питчер рядом с ней или на своём месте. Для взбивания поставь питчер под паровую трубку. Поднеси чайник или питчер к чашке и отпусти, чтобы долить воду или вспененное молоко.</dd>
+            <dt>Рецепты и пауза</dt><dd>Открой рецепты нажатием на меню или клавишей <kbd>M</kbd>. Кнопка паузы и <kbd>Esc</kbd> останавливают смену.</dd>
+          </dl>
+        </section>
+        <section aria-labelledby="controls-shop-title">
+          <h3 id="controls-shop-title">Магазин</h3>
+          <dl>
+            <dt>Клавиатура и мышь</dt><dd>Ходи с помощью <kbd>WASD</kbd> или стрелок, осматривайся мышью. Для действия наведи прицел и нажми левую кнопку мыши, <kbd>E</kbd> или <kbd>Enter</kbd>. <kbd>Esc</kbd> освобождает курсор или закрывает кассу и окно выхода.</dd>
+            <dt>Сенсорный экран</dt><dd>Двигайся стиком, осматривайся свайпом. Коснись товара, кассы или двери, чтобы взаимодействовать.</dd>
+            <dt>Оплата</dt><dd>Касса у выхода. В корзине кнопка <kbd>−</kbd> убирает одну упаковку.</dd>
+          </dl>
+        </section>
+      </div>
+    </dialog>
   </aside>
+  <section id="shift-pause" aria-labelledby="pause-title" hidden>
+    <div class="pause-card">
+      <h2 id="pause-title">Пауза</h2>
+      <button id="resume-shift" class="career-button career-primary" type="button">Продолжить смену</button>
+    </div>
+  </section>
   <p id="status-text" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
-  <div id="loading" role="status" hidden><span class="cup-mark">☕</span><p>Открываем твою кофейню…</p></div>
+  <div id="loading" role="status" hidden><p>Открываем кофейню…</p></div>
   <noscript>Для кофейни нужно включить JavaScript.</noscript>
   </div>
-  <script type="module">import('./menu.js?v=20261201-mobile-fullscreen').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
+  <script type="module">import('./menu.js?v=20261201-controls-guide').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
 </body>
 </html>

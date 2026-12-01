@@ -1,11 +1,11 @@
-import {createModels} from './models.js?v=20261130-recipes-hud';
-import {createCafeRoom} from './cafe-room.js?v=20261130-wall-menu';
+import {createModels} from './models.js?v=20261201-water-level';
+import {createCafeRoom} from './cafe-room.js?v=20261201-controls-guide';
 import {createCafeCameraController,createFacadeVisibility} from './cafe-camera.js?v=20261130-wall-menu';
-import {createVisitors} from './visitors.js?v=20261130-order-overlay';
+import {createVisitors} from './visitors.js?v=20261201-frame-budget';
 import {createStreet} from './street.js?v=20261130-geometry';
 import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';
-import {createCafeLighting} from './lighting.js?v=20261130-warmup';
-import {batchStaticMeshes,freezeStaticTransforms,batchStaticShadowCasters} from './render-quality.js?v=20261130-warmup';
+import {createCafeLighting} from './lighting.js?v=20261201-frame-budget';
+import {batchStaticMeshes,freezeStaticTransforms,batchStaticShadowCasters} from './render-quality.js?v=20261201-frame-budget';
 
 export function createCafeLocation(T,{renderer,profile,onLeave,reduced=false,loadingManager}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,180);
@@ -24,7 +24,7 @@ export function createCafeLocation(T,{renderer,profile,onLeave,reduced=false,loa
   // Keep original tool geometry on phones too. Resolution and AA are user choices.
   if(!profile.canvas){
     const preserve=new Set(Object.values(models).filter(o=>o?.isObject3D));
-    preserve.add(models.powerSwitch.userData.rocker);preserve.add(models.steamKnob.userData.dial);
+    preserve.add(models.powerSwitch.userData.rocker);
     for(const root of [models.root,cafe.root])savedDraws+=batchStaticMeshes(T,root,preserve,{nested:true}).savedDraws;
     savedDraws+=batchStaticMeshes(T,visitors.root,preserve).savedDraws;
     for(const root of [models.root,cafe.root]){
@@ -44,7 +44,7 @@ export function createCafeLocation(T,{renderer,profile,onLeave,reduced=false,loa
   const movable={dose:models.doseCup,filter:models.portafilter,tamper:models.tamper,pitcher:models.milkPitcher,water:models.waterKettle};
   const mountTarget=new T.Mesh(new T.CylinderGeometry(.47,.47,.19,20),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));mountTarget.position.copy(mount);mountTarget.userData.action='group';scene.add(mountTarget);
   // Small transparent hit volumes enlarge physical switches without adding screen controls.
-  for(const [object,radius] of [[models.powerSwitch,.22],[models.grindLever,.24],[models.steamKnob,.23]]){const hit=new T.Mesh(new T.SphereGeometry(radius,8,6),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));object.add(hit);}
+  for(const [object,radius] of [[models.powerSwitch,.22],[models.grindLever,.24]]){const hit=new T.Mesh(new T.SphereGeometry(radius,8,6),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));object.add(hit);}
 
   // Coffee grains, two espresso streams, and steam belong to the scene too.
   const grainPositions=new Float32Array(120*3),grainGeometry=new T.BufferGeometry();grainGeometry.setAttribute('position',new T.BufferAttribute(grainPositions,3));

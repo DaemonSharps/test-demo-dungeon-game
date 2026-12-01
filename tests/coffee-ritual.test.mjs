@@ -21,25 +21,23 @@ function prepareBasket(state) {
   assert.equal(state.install(), true);
   assert.equal(state.lock(), true);
 }
-function brewBase(state, returnToHeat = true) {
+function brewBase(state) {
   prepareBasket(state);
   assert.equal(startCoffee(state).ok, true);
   advance(state, 3);
   assert.equal(state.brewing, false);
-  assert.equal(state.mode, 'brew', 'automatic portion limit does not move the dial');
+  assert.equal(state.mode, 'heat', 'the completed portion returns the dial to its center');
   near(state.cupCoffee, .30);
   assert.equal(state.coffeeReady, true);
   assert.equal(state.cupRecipe, 'espresso');
-  if (returnToHeat) heat(state);
 }
-function frothMilk(state, returnToHeat = true) {
+function frothMilk(state) {
   assert.equal(state.fillPitcher(true).ok, true);
   assert.equal(startSteam(state).ok, true);
   advance(state, 4.1, { pitcherDocked: true });
   assert.equal(state.froth, 1);
   assert.equal(state.steaming, false);
-  assert.equal(state.mode, 'steam', 'automatic froth limit does not move the dial');
-  if (returnToHeat) heat(state);
+  assert.equal(state.mode, 'heat', 'the completed foam returns the dial to its center');
 }
 
 test('three recipes share one espresso base and contain separate additions', () => {
@@ -53,18 +51,18 @@ test('three recipes share one espresso base and contain separate additions', () 
   assert.deepEqual(DRINKS.map(recipe => recipe.foam), [0, 0, .23]);
 });
 
-test('the physical dial has three modes and moves even when a start is rejected', () => {
+test('the physical dial returns to center when a requested action cannot start', () => {
   const state = new CafeState();
   assert.equal(state.mode, 'heat');
   assert.equal(state.cupRecipe, null);
   assert.equal(state.recipe.id, 'espresso');
   assert.equal(startCoffee(state).ok, false);
-  assert.equal(state.mode, 'brew');
+  assert.equal(state.mode, 'heat');
   assert.equal(startSteam(state).ok, false);
-  assert.equal(state.mode, 'steam');
+  assert.equal(state.mode, 'heat');
   for (const id of ['espresso', 'americano', 'cappuccino', 'unknown', '', null]) {
     assert.equal(state.setMode(id).ok, false, 'drink names cannot control the machine');
-    assert.equal(state.mode, 'steam');
+    assert.equal(state.mode, 'heat');
   }
   heat(state);
   assert.equal(state.mode, 'heat');
@@ -86,7 +84,7 @@ test('coffee start requires power, heat, a cup and a locked prepared filter', ()
   state.locked = false;
   assert.equal(startCoffee(state).ok, false);
   state.lock();
-  assert.equal(startCoffee(state).ok, true, 'reselecting the same physical position retries the start');
+  assert.equal(startCoffee(state).ok, true, 'the dial can start the pump once the filter is locked');
   assert.equal(state.brewing, true);
 });
 
@@ -97,7 +95,7 @@ test('the cup is unnamed before the first drop and dial changes cannot rename it
   state.update(.05);
   assert.equal(state.cupRecipe, 'espresso');
   assert.equal(startSteam(state).ok, false, 'the empty pitcher prevents steam');
-  assert.equal(state.mode, 'steam');
+  assert.equal(state.mode, 'heat');
   assert.equal(state.brewing, false);
   assert.equal(state.cupRecipe, 'espresso');
   heat(state);
@@ -138,17 +136,17 @@ test('the center position pauses coffee and right resumes to the fixed portion l
   assert.equal(state.canServe, false);
   assert.equal(startCoffee(state).ok, true);
   advance(state, 8); near(state.cupCoffee, .30);
-  assert.equal(state.brewing, false); assert.equal(state.mode, 'brew');
-  assert.equal(state.canServe, false, 'turn back to center before serving');
+  assert.equal(state.brewing, false); assert.equal(state.mode, 'heat');
+  assert.ok(state.canServe, 'the finished espresso can be served right away');
   assert.equal(startCoffee(state).ok, false, 'the game limits coffee to one espresso portion');
-  heat(state); assert.equal(state.canServe, true);
+  assert.equal(state.canServe, true);
 });
 
 test('cup pickup stops coffee, and docking alone does not restart it', () => {
   const state = readyMachine(); prepareBasket(state); startCoffee(state);
   advance(state, 1.1); const coffee = state.cupCoffee;
   state.update(.1, { cupDocked: false });
-  assert.equal(state.brewing, false); assert.equal(state.mode, 'brew');
+  assert.equal(state.brewing, false); assert.equal(state.mode, 'heat');
   advance(state, .5, { cupDocked: true }); near(state.cupCoffee, coffee);
   assert.equal(startCoffee(state).ok, true);
   advance(state, 3); near(state.cupCoffee, .30);
@@ -178,16 +176,16 @@ test('steam pauses at center and on pickup or power off without an automatic res
   heat(state); advance(state, 1); near(state.froth, .25);
   startSteam(state); advance(state, 1); near(state.froth, .5);
   state.update(.1, { pitcherDocked: false });
-  assert.equal(state.steaming, false); assert.equal(state.mode, 'steam');
+  assert.equal(state.steaming, false); assert.equal(state.mode, 'heat');
   advance(state, 1); near(state.froth, .5);
   assert.equal(startSteam(state).ok, true);
   state.togglePower();
   assert.equal(state.steaming, false); assert.equal(state.brewing, false);
-  assert.equal(state.mode, 'steam');
+  assert.equal(state.mode, 'heat');
   state.togglePower(); advance(state, 3); near(state.froth, .5);
   assert.equal(state.steaming, false);
   startSteam(state); advance(state, 3);
-  near(state.froth, 1); assert.equal(state.steaming, false); assert.equal(state.mode, 'steam');
+  near(state.froth, 1); assert.equal(state.steaming, false); assert.equal(state.mode, 'heat');
 });
 
 for (const recipe of DRINKS) {
@@ -236,9 +234,7 @@ test('water is an explicit addition that pauses, resumes and never exceeds the a
   assert.equal(state.canServe, false); assert.equal(state.claimCup('americano'), false);
   advance(state, 3); near(state.cupWater, .15);
   assert.equal(startCoffee(state).ok, false, 'coffee cannot be added after another ingredient');
-  assert.equal(state.mode, 'brew'); assert.equal(state.canPourWater, false);
-  assert.equal(state.pourWater(.1), 0);
-  heat(state);
+  assert.equal(state.mode, 'heat'); assert.equal(state.canPourWater, true);
   near(state.pourWater(.10), .10); near(state.pourWater(9), .17);
   near(state.cupWater, .42); near(state.cupFill, .72);
   assert.equal(state.pourWater(.1), 0); assert.equal(state.needsWater, false); assert.equal(state.canServe, true);
@@ -266,18 +262,14 @@ test('raw milk cannot turn espresso into cappuccino', () => {
   assert.equal(state.cupRecipe, 'cappuccino');
 });
 
-test('automatic stops still require center before ingredients or serving', () => {
-  const state = readyMachine(); brewBase(state, false);
-  assert.equal(state.brewing, false); assert.equal(state.mode, 'brew');
-  assert.equal(state.canServe, false); assert.equal(state.claimCup('espresso'), false);
-  assert.equal(state.canPourWater, false); assert.equal(state.pourWater(.1), 0);
-  assert.equal(startSteam(state).ok, false, 'even a rejected steam start physically moves the dial');
-  assert.equal(state.mode, 'steam'); assert.equal(state.canServe, false); assert.equal(state.canPourWater, false);
-  frothMilk(state, false);
-  assert.equal(state.steaming, false); assert.equal(state.mode, 'steam');
-  assert.equal(state.canPourMilk, false); assert.equal(state.pourMilk(.1), 0); assert.equal(state.canServe, false);
-  heat(state);
-  assert.equal(state.canPourWater, true); assert.equal(state.canPourMilk, true); assert.equal(state.canServe, true);
+test('automatic return to center unlocks pouring and serving as soon as the action finishes', () => {
+  const state = readyMachine(); brewBase(state);
+  assert.ok(state.canServe); assert.ok(state.canPourWater);
+  state.fillPitcher(); assert.equal(startSteam(state).ok, true);
+  advance(state, 3.9);
+  assert.equal(state.mode, 'steam'); assert.equal(state.canServe, false); assert.equal(state.canPourMilk, false);
+  advance(state, .1);
+  assert.equal(state.mode, 'heat'); assert.ok(state.canServe); assert.ok(state.canPourMilk);
 });
 
 test('neither water nor frothed milk can be added to an empty or incomplete espresso', () => {
@@ -315,7 +307,7 @@ test('orders affect claiming only and cannot commit or rename the cup', () => {
 test('discard stops coffee, clears every ingredient and requires the used puck to be emptied', () => {
   const state = readyMachine(); prepareBasket(state); startCoffee(state); advance(state, .7);
   state.discardCup();
-  assert.equal(state.brewing, false); assert.equal(state.mode, 'brew'); assert.equal(state.spent, true);
+  assert.equal(state.brewing, false); assert.equal(state.mode, 'heat'); assert.equal(state.spent, true);
   assert.equal(state.served, 0); assert.equal(state.cupRecipe, null); assert.equal(state.cupFill, 0);
   assert.equal(startCoffee(state).ok, false);
   brewBase(state); state.pourWater(.2); state.discardCup();

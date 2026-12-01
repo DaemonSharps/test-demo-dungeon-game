@@ -5,17 +5,17 @@ export function createCafeLighting(T,renderer,scene,profile,loadingManager) {
   let shadowPending=false,wasMoving=false;
   const sky=new T.HemisphereLight(0xdce9f4,0xa98e7a,1.05);scene.add(sky);
   const sun=new T.DirectionalLight(0xffe4c1,3.1);sun.name='afternoon-window-sun';
-  sun.position.set(-22,22,-42);sun.target.position.set(0,-2,-10);sun.castShadow=!profile.canvas;
+  sun.position.set(-22,22,-42);sun.target.position.set(0,-2,-10);sun.castShadow=!profile.canvas&&profile.shadowSize>0;
   Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:105});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(profile.shadowSize,profile.shadowSize);
   sun.shadow.normalBias=.045;sun.shadow.bias=-.00015;sun.shadow.radius=2;
-  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
+  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=sun.castShadow;
   scene.add(sun,sun.target);
   const bounce=new T.DirectionalLight(0xffeee3,.42);bounce.position.set(6,8,12);scene.add(bounce);
   scene.fog=new T.Fog(0xc6d7da,65,165);
-  renderer.shadowMap.enabled=!profile.canvas;renderer.shadowMap.type=T.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  renderer.shadowMap.enabled=sun.castShadow;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=sun.castShadow;
   renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.05;renderer.setClearColor(0xc6d7da,1);
 
@@ -92,6 +92,7 @@ export function createCafeLighting(T,renderer,scene,profile,loadingManager) {
 
   return {sun,sky,environment,setQuality(next){
     quality=next.quality;
+    sun.castShadow=!next.canvas&&next.shadowSize>0;
     const ultra=quality==='ultra'&&!next.canvas;
     setWindowLight(ultra);
     if(ultra){
@@ -110,8 +111,10 @@ export function createCafeLighting(T,renderer,scene,profile,loadingManager) {
       sun.shadow.mapPass?.dispose();sun.shadow.mapPass=null;
       sun.shadow.mapSize.set(next.shadowSize,next.shadowSize);
     }
-    sun.shadow.needsUpdate=true;
-    renderer.shadowMap.needsUpdate=true;
+    sun.shadow.needsUpdate=sun.castShadow;
+    renderer.shadowMap.needsUpdate=sun.castShadow;
+    shadowPending=wasMoving=false;
+    shadowTime=-Infinity;
     if(!next.canvas){
       if(ultra&&!roomProbe&&hdrSupported){
         roomProbe=captureRoomProbe(T,renderer,[.9,2.15,1.55],{
@@ -124,12 +127,12 @@ export function createCafeLighting(T,renderer,scene,profile,loadingManager) {
       scene.environmentIntensity=ultra?.76:.82;
     }
   },update(time,moving=true){
-    if(profile.canvas)return;
+    if(!sun.castShadow)return;
     // Include a final update after a moving object settles. A quiet room
     // keeps its directional depth map instead of redrawing it on a timer.
     shadowPending||=moving||wasMoving;
     wasMoving=moving;
-    const interval=quality==='ultra'?.14:quality==='high'?.05:quality==='low'?.25:.14;
+    const interval=quality==='ultra'?.14:quality==='high'?.10:.20;
     if(shadowPending&&time-shadowTime>interval){
       sun.shadow.needsUpdate=true;
       renderer.shadowMap.needsUpdate=true;

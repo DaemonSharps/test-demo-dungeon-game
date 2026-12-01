@@ -67,9 +67,16 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
   const size=new T.Vector2();
   let toneMapping=null,colorSpace=null,disposed=false;
 
-  let reflections=null;
+  let reflections=null,direct=false;
   function setQuality(level){
     if(disposed)return;
+    const nextDirect=level==='low';
+    if(nextDirect&&!direct){
+      sceneTarget.setSize(1,1);
+      displayTarget.setSize(1,1);
+      fxaaMaterial.uniforms.resolution.value.set(1,1);
+    }
+    direct=nextDirect;
     if(level==='ultra'&&!reflections){
       reflections=createScreenReflections(T);
       sceneTarget.setSize(1,1);
@@ -94,9 +101,10 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
   return {
     setQuality,
     get reflections(){return !!reflections;},
-    get mode(){return sceneTarget.samples?'msaa-fxaa':'fxaa';},
+    get mode(){return direct?'direct':sceneTarget.samples?'msaa-fxaa':'fxaa';},
     get samples(){return sceneTarget.samples;},
     compile(scene,camera){
+      if(direct)return renderer.compileAsync(scene,camera);
       renderer.getDrawingBufferSize(size);
       const previousTarget=renderer.getRenderTarget();
       // The shader hooks and linear target must match the real world pass.
@@ -107,6 +115,7 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
     },
     render(scene,camera){
       if(disposed)return;
+      if(direct){renderer.render(scene,camera);return;}
       renderer.getDrawingBufferSize(size);
       const width=Math.max(1,size.x),height=Math.max(1,size.y);
       if(!reflections)sceneTarget.setSize(width,height);

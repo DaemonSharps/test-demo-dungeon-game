@@ -51,7 +51,7 @@ export function createCustomerLibrary(T,{canvas=false}={}){
   const scarfGeo=keep(new T.TorusGeometry(.32,.10,6,20));
 
   function bodyGeometry(profile,detailed=false,distant=false){
-    const key=detailed?profile.id+(distant?'-distant':'-detailed'):profile.id;
+    const key=profile.id+(detailed?(distant?'-distant':'-detailed'):distant?'-compact':'');
     if(geometryCache.has(key))return geometryCache.get(key);
     const shapes=[],w=profile.width,h=profile.headScale;
     const ellipsoid=(cx,cy,cz,rx,ry,rz,kind,bone)=>shapes.push({type:0,cx,cy,cz,rx,ry,rz,kind,bone});
@@ -91,9 +91,9 @@ export function createCustomerLibrary(T,{canvas=false}={}){
     function field(x,y,z){let d=100;for(const shape of shapes)d=smoothMin(d,distance(shape,x,y,z));return d;}
     // Marching tetrahedra uses a single edge cache across cells: shoulder,
     // crotch and joint vertices are shared, rather than overlapping primitives.
-    const fine=detailed&&!distant;
-    const step=fine?.20:.26,minX=-2.95,minY=-.10,minZ=-.95;
-    const nx=fine?31:24,ny=fine?43:detailed?34:39,nz=fine?11:9;
+    const fine=detailed&&!distant,compact=!detailed&&distant;
+    const step=fine?.20:compact?.34:.26,minX=-2.95,minY=-.10,minZ=-.95;
+    const nx=fine?31:compact?19:24,ny=fine?43:compact?30:detailed?34:39,nz=fine?11:compact?7:9;
     const total=nx*ny*nz,values=new Float32Array(total),coords=new Float32Array(total*3);
     const gid=(x,y,z)=>(z*ny+y)*nx+x;
     for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
@@ -251,33 +251,40 @@ export function createCustomerLibrary(T,{canvas=false}={}){
     }
     function getHandPoint(side,target){return target.copy(side<0?wristL:wristR).multiplyScalar(profile.heightScale).add(root.position);}
     const standardHead=[...head.children];
-    let detailedHead=null,detailed=false,distant=false;
+    let detailedHead=null,level='high',distant=false;
+    function selectBody(){
+      const detailed=level==='ultra'&&!canvas;
+      const compact=level==='low'||((level==='medium'||detailed)&&distant);
+      mesh.geometry=bodyGeometry(profile,detailed,compact);
+    }
     function setDistant(value){
       if(value===distant)return;
       distant=value;
-      if(detailed)mesh.geometry=bodyGeometry(profile,true,distant);
+      selectBody();
     }
-    function setDetailed(value){
-      if(value===detailed)return;
-      if(value&&!detailedHead){
+    function setQuality(next){
+      if(next===level)return;
+      level=next;
+      const detailed=next==='ultra'&&!canvas;
+      if(detailed&&!detailedHead){
         if(!faces.has(profile.id))faces.set(profile.id,createCustomerFace(T,profile,keep,material));
         detailedHead=faces.get(profile.id).clone(true);head.add(detailedHead);
         detailedHead.traverse(object=>{object.userData.noBatch=true;});
       }
-      for(const part of standardHead)part.visible=!value;
-      if(detailedHead)detailedHead.visible=value;
-      const full=bodyGeometry(profile,value);
-      // Prepare both meshes during Ultra setup. Taking an order can then swap
-      // the body without rebuilding the rig, face, materials or pose.
-      const far=value?bodyGeometry(profile,true,true):null;
-      mesh.geometry=distant&&far?far:full;
-      mesh.material=value?[cloth,exposedSkin]:bodyMaterial;
-      if(value&&!mesh.boundingSphere)mesh.boundingSphere=new T.Sphere(new T.Vector3(0,4.4,0),5.85);
-      mesh.frustumCulled=value;
-      detailed=value;
+      for(const part of standardHead)part.visible=!detailed;
+      if(detailedHead)detailedHead.visible=detailed;
+      // Cache both street and counter meshes before the guest starts walking.
+      if(detailed||next==='medium'){
+        bodyGeometry(profile,detailed);
+        bodyGeometry(profile,detailed,true);
+      }
+      selectBody();
+      mesh.material=detailed?[cloth,exposedSkin]:bodyMaterial;
+      if(detailed&&!mesh.boundingSphere)mesh.boundingSphere=new T.Sphere(new T.Vector3(0,4.4,0),5.85);
+      mesh.frustumCulled=detailed;
     }
-    const actor={root,mesh,bones:boneByName,head,profile,setPose,getHandPoint,setDetailed,setDistant};instances.add(actor);setPose();return actor;
+    const actor={root,mesh,bones:boneByName,head,profile,setPose,getHandPoint,setQuality,setDistant};instances.add(actor);setPose();return actor;
   }
   function dispose(){if(disposed)return;disposed=true;for(const actor of instances){actor.mesh.skeleton.dispose();actor.root.removeFromParent();}instances.clear();for(const g of geometries)g.dispose();for(const m of materials.values())m.dispose();geometryCache.clear();faces.clear();geometries.clear();materials.clear();}
-  return {create,dispose,setQuality(level){for(const actor of instances)actor.setDetailed(level==='ultra'&&!canvas);}};
+  return {create,dispose,setQuality(level){for(const actor of instances)actor.setQuality(level);}};
 }

@@ -32,8 +32,8 @@ function firstHit(ray,root) {
 test('manual presets default to medium and never infer quality from viewport or pointer',()=>{
   const medium=qualityProfile({pixelRatio:3});
   assert.equal(medium.quality,'medium');assert.equal(medium.detail,'medium');
-  assert.equal(medium.compact,true);assert.equal(medium.maxPixelRatio,2);
-  assert.equal(medium.maxPixels,2400000);assert.equal(medium.shadowSize,1024);
+  assert.equal(medium.compact,true);assert.equal(medium.maxPixelRatio,1.25);
+  assert.equal(medium.maxPixels,1450000);assert.equal(medium.shadowSize,768);
   assert.equal(medium.antialias,'fxaa');assert.equal(medium.maxSamples,0);
   for(const input of [
     {width:390,coarse:true}, {width:1920,coarse:false},
@@ -46,9 +46,9 @@ test('manual presets default to medium and never infer quality from viewport or 
 
 test('the four manual levels have explicit WebGL and Canvas budgets',()=>{
   const expected={
-    low:{ratio:1,pixels:900000,shadow:512,fps:30,canvasRatio:1,canvasPixels:800000},
-    medium:{ratio:2,pixels:2400000,shadow:1024,fps:30,canvasRatio:1.5,canvasPixels:1500000},
-    high:{ratio:3,pixels:4000000,shadow:2048,fps:60,canvasRatio:2.5,canvasPixels:3000000},
+    low:{ratio:.75,pixels:550000,shadow:0,fps:null,canvasRatio:.65,canvasPixels:420000},
+    medium:{ratio:1.25,pixels:1450000,shadow:768,fps:null,canvasRatio:1,canvasPixels:950000},
+    high:{ratio:2,pixels:2400000,shadow:1536,fps:60,canvasRatio:2.5,canvasPixels:3000000},
     ultra:{ratio:1.5,pixels:2400000,shadow:2048,fps:60,canvasRatio:2.5,canvasPixels:3000000}
   };
   for(const [quality,settings] of Object.entries(expected))for(const canvas of [false,true]){
@@ -57,9 +57,9 @@ test('the four manual levels have explicit WebGL and Canvas budgets',()=>{
     assert.equal(profile.compact,quality==='low'||quality==='medium');assert.equal(profile.canvas,canvas);
     assert.equal(profile.maxPixelRatio,canvas?settings.canvasRatio:settings.ratio);
     assert.equal(profile.maxPixels,canvas?settings.canvasPixels:settings.pixels);
-    assert.equal(profile.shadowSize,settings.shadow);assert.equal(profile.targetFps,canvas?20:settings.fps);
+    assert.equal(profile.shadowSize,settings.shadow);assert.equal(profile.targetFps,settings.fps);
     assert.equal(profile.maxSamples,quality==='high'?4:0);
-    assert.equal(profile.antialias,quality==='high'?'msaa-fxaa':'fxaa');
+    assert.equal(profile.antialias,quality==='high'?'msaa-fxaa':quality==='low'?'direct':'fxaa');
     const renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);
     for(const [width,height] of [[390,844],[844,390],[1920,1080],[3840,2160]]){
       budget.resize(width,height);assertBudget(renderer,profile);
@@ -99,15 +99,23 @@ test('Canvas fallback applies a sub-unit ratio instead of exceeding the chosen 4
   } finally {globalThis.document=previousDocument;}
 });
 
-test('each manual preset gates frames and reset immediately permits a resumed frame',()=>{
-  for(const quality of ['low','medium','high'])for(const canvas of [false,true]){
+test('every preset permits 60 FPS and reset immediately permits a resumed frame',()=>{
+  for(const quality of ['low','medium','high','ultra'])for(const canvas of [false,true]){
     const profile=qualityProfile({quality,pixelRatio:3,canvas}),budget=createRenderBudget(recordingRenderer(),profile);
     let renders=0;
     for(let i=0;i<60;i++)if(budget.shouldRender(i*1000/60))renders++;
-    assert.equal(renders,profile.targetFps);
+    assert.equal(renders,60,`${quality} on ${canvas?'Canvas':'WebGL'}`);
     assert.equal(budget.shouldRender(20000),true,'resume after a long pause');
-    assert.equal(budget.shouldRender(20000.1),false,'do not render duplicate callbacks');
-    budget.reset();assert.equal(budget.shouldRender(20000.1),true);
+    assert.equal(budget.shouldRender(20000),false,'do not render duplicate callbacks');
+    budget.reset();assert.equal(budget.shouldRender(20000),true);
+  }
+});
+
+test('low and medium follow a fast display without coupling frame rate to quality',()=>{
+  for(const quality of ['low','medium'])for(const canvas of [false,true]){
+    const budget=createRenderBudget(recordingRenderer(),qualityProfile({quality,canvas}));
+    const intervals=Array.from({length:144},(_,i)=>budget.shouldRender(i*1000/144));
+    assert.equal(intervals.filter(Boolean).length,144);
   }
 });
 
@@ -137,29 +145,29 @@ test('slow callbacks and long pauses never lower the manually selected resolutio
 test('manual profile switching applies resolution and frame pacing without reloading',()=>{
   const renderer=recordingRenderer(),medium=qualityProfile({pixelRatio:3});
   const budget=createRenderBudget(renderer,medium);budget.resize(390,844);
-  assert.equal(budget.pixelRatio,2);assert.equal(budget.profile,medium);
-  assert.equal(budget.shouldRender(0),true);assert.equal(budget.shouldRender(1000/60),false);
+  assert.equal(budget.pixelRatio,1.25);assert.equal(budget.profile,medium);
+  assert.equal(budget.shouldRender(0),true);assert.equal(budget.shouldRender(1000/60),true);
   const high=qualityProfile({quality:'high',pixelRatio:3});budget.setProfile(high);
-  assert.equal(budget.profile,high);assert.equal(budget.pixelRatio,3);
+  assert.equal(budget.profile,high);assert.equal(budget.pixelRatio,2);
   assert.equal(budget.shouldRender(1000/60),true,'a manual change draws immediately');
   assert.equal(budget.shouldRender(2000/60),true,'high permits 60 Hz callbacks');
   const low=qualityProfile({quality:'low',pixelRatio:3});budget.setProfile(low);
-  assert.equal(budget.profile,low);assert.equal(budget.pixelRatio,1);
-  assert.equal(budget.shouldRender(100),true);assert.equal(budget.shouldRender(100+1000/60),false);
+  assert.equal(budget.profile,low);assert.equal(budget.pixelRatio,.75);
+  assert.equal(budget.shouldRender(100),true);assert.equal(budget.shouldRender(100+1000/60),true);
   assert.equal(budget.shouldRender(100+2000/60),true);
   assert.equal(renderer.width,390);assert.equal(renderer.height,844);assertBudget(renderer,low);
 });
 
 test('viewport and profile changes always recompute the selected fixed pixel budget',()=>{
   const high=qualityProfile({quality:'high',pixelRatio:3}),renderer=recordingRenderer(),budget=createRenderBudget(renderer,high);
-  budget.resize(390,844);assert.equal(budget.pixelRatio,3);
+  budget.resize(390,844);assert.equal(budget.pixelRatio,2);
   budget.resize(3840,2160);assert.ok(budget.pixelRatio<1);assertBudget(renderer,high);
   const medium=qualityProfile({quality:'medium',pixelRatio:3});budget.setProfile(medium);
   assertBudget(renderer,medium);
-  assert.equal(budget.pixelRatio,Math.sqrt(2400000/(3840*2160)));
-  budget.resize(844,390);assert.equal(budget.pixelRatio,2);
-  budget.setProfile(high);assert.equal(budget.pixelRatio,3);
-  budget.resize(390,844);assert.equal(budget.pixelRatio,3);
+  assert.equal(budget.pixelRatio,Math.sqrt(medium.maxPixels/(3840*2160)));
+  budget.resize(844,390);assert.equal(budget.pixelRatio,1.25);
+  budget.setProfile(high);assert.equal(budget.pixelRatio,2);
+  budget.resize(390,844);assert.equal(budget.pixelRatio,2);
   assert.equal(budget.profile.quality,'high');assertBudget(renderer,high);
 });
 

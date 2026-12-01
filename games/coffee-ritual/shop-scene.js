@@ -50,6 +50,7 @@ export function createShopScene(T,{canvas=false}={}){
   const stemGeometry=ownedGeometry(new T.CylinderGeometry(1,1,1,5));
   const sphereGeometry=ownedGeometry(new T.SphereGeometry(1,12,8));
   const produceGeometry=ownedGeometry(new T.SphereGeometry(1,8,6));
+  const lowProduceGeometry=ownedGeometry(new T.SphereGeometry(1,6,4));
   const bowlGeometry=ownedGeometry(new T.CylinderGeometry(1,.75,1,16));
   const archGeometry=ownedGeometry(new T.TorusGeometry(1,.07,6,24,Math.PI));
   let disposed=false,checkoutOpen=false,exitOpen=false,message='',previousCheckout='',previousBasket='';
@@ -421,7 +422,7 @@ export function createShopScene(T,{canvas=false}={}){
   const marketSign=group('produce-sign',0,0,-1.55);
   for(const x of [-1.1,1.1])box(marketSign,charcoal,x,1.73,0,.025,1.05,.025);
   box(marketSign,oakDark,0,2.2,0,2.58,.53,.07);
-  sign(marketSign,'СВЕЖЕЕ РЯДОМ','маленькие радости каждый день',2.47,.43,0,2.2,.044,{background:'#315746',color:'#f4ecd5'});
+  sign(marketSign,'ФРУКТЫ И ОВОЩИ','',2.47,.43,0,2.2,.044,{background:'#315746',color:'#f4ecd5'});
   collider(-1.64,1.64,-3.36,.02,'produce island');
 
   const plantings=[];
@@ -462,15 +463,6 @@ export function createShopScene(T,{canvas=false}={}){
   const welcome=group('welcome-wall',-5.94,0,5.18,Math.PI/2);
   box(welcome,oakDark,0,1.94,0,1.62,1.58,.06);
   sign(welcome,'ЛИСТ','соседский магазин',1.46,1.42,0,1.94,.04,{background:'#315746',color:'#efe8d2',border:true});
-  const instructions=group('shop-entrance-instructions',-1.9,0,6.91,Math.PI);
-  box(instructions,oakDark,0,1.63,0,1.65,1.17,.07);
-  const instructionMap=texture('shopping-instructions',768,540,(c,w,h)=>{
-    c.fillStyle='#e8e4d5';c.fillRect(0,0,w,h);c.textAlign='left';c.textBaseline='middle';c.fillStyle='#315746';
-    c.font='600 43px Georgia, serif';c.fillText('Устраивайтесь поудобнее',37,66);
-    c.font='34px Arial, sans-serif';
-    for(const [index,text] of ['WASD / стик — ходить','Мышь / свайп — обзор','ЛКМ / E — взять товар','Оплата — на кассе','Выход — через дверь'].entries())c.fillText(text,37,157+index*73);
-  });
-  flat(instructions,instructionMap.map,1.55,1.09,0,1.63,.041);
 
   // Simple warm pendants and a small fixed light budget. No shadow map per lamp.
   const lamps=[],fixtures=[];
@@ -511,7 +503,7 @@ export function createShopScene(T,{canvas=false}={}){
   box(checkout,charcoal,.32,1.16,.1,.12,.22,.15);
   const smallScreen=group('checkout-idle-screen',.32,1.46,-.02,Math.PI,checkout);
   box(smallScreen,charcoal,0,0,0,.73,.54,.07);
-  sign(smallScreen,'МОЯ КОРЗИНА','Коснитесь, чтобы оплатить',.67,.48,0,0,.043,{background:'#dbe4d5',color:'#315746'});
+  sign(smallScreen,'КОРЗИНА','',.67,.48,0,0,.043,{background:'#dbe4d5',color:'#315746'});
   action(checkout,'checkout');
   collider(2.94,4.68,3.99,5.31,'self checkout');
   sign(checkout,'КАССА','самообслуживания',1.12,.36,0,.62,-.568,{background:'#315746',color:'#e5dfc8'}).rotation.y=Math.PI;
@@ -596,8 +588,7 @@ export function createShopScene(T,{canvas=false}={}){
     if(!force&&key===previousCheckout)return;previousCheckout=key;
     const c=checkoutTexture.context,{width:w,height:h,wide,rows,pay,back}=checkoutLayout;
     c.fillStyle='#f1ede2';c.fillRect(0,0,w,h);c.fillStyle='#315746';c.fillRect(0,0,w,wide?96:130);
-    c.textAlign='left';c.textBaseline='middle';c.fillStyle='#f4ecdb';c.font=`600 ${wide?60:68}px Georgia, serif`;c.fillText(wide?'ЛИСТ · КАССА':'ЛИСТ',40,wide?50:51);
-    if(!wide){c.font='36px Arial, sans-serif';c.fillText('ВАША КОРЗИНА',40,105);}
+    c.textAlign='left';c.textBaseline='middle';c.fillStyle='#f4ecdb';c.font=`600 ${wide?60:68}px Georgia, serif`;c.fillText('Корзина',40,wide?50:65);
     const count=state.count||[...counts.values()].reduce((a,b)=>a+b,0);
     c.textAlign='right';c.font=`${wide?44:36}px Arial, sans-serif`;c.fillText(`${count} ${itemNoun(count)}`,w-(wide?200:40),wide?50:54);
     rows.forEach((row,index)=>{
@@ -612,11 +603,13 @@ export function createShopScene(T,{canvas=false}={}){
       c.fillStyle=canRemove?'#d4ddca':'#e3e5db';c.fillRect(minusX-40,y-41,80,82);c.fillStyle=canRemove?'#315746':'#a2ab97';c.font='52px Arial, sans-serif';c.textAlign='center';c.fillText('−',minusX,y-1);
       minusButtons.get(sku).visible=count>0&&!state.paid;
     });
-    const note=state.message||(state.paid?'Оплачено. Продукты уже в кофейне.':'Покупки пополнят запасы вашей кофейни');
+    const note=state.message||(state.paid?'Оплачено. Продукты уже в кофейне.':count?'':'Корзина пуста.');
     if(wide){
-      c.fillStyle=state.paid?'#dce5d3':'#e2e5d8';c.fillRect(792,403,720,94);
-      c.textAlign='center';c.fillStyle=state.paid?'#315746':'#6f705a';c.font='38px Arial, sans-serif';
-      const lines=wrappedLines(c,note,670,2);lines.forEach((line,index)=>c.fillText(line,1152,lines.length===1?450:427+index*45));
+      if(note){
+        c.fillStyle=state.paid?'#dce5d3':'#e2e5d8';c.fillRect(792,403,720,94);
+        c.textAlign='center';c.fillStyle=state.paid?'#315746':'#6f705a';c.font='38px Arial, sans-serif';
+        const lines=wrappedLines(c,note,670,2);lines.forEach((line,index)=>c.fillText(line,1152,lines.length===1?450:427+index*45));
+      }
       c.fillStyle='#354c36';c.textAlign='left';c.font='600 48px Arial, sans-serif';c.fillText('Итого',40,540);c.textAlign='right';c.fillText(money(state.total),724,540);
       c.textAlign='left';c.fillStyle='#65735d';c.font='44px Arial, sans-serif';c.fillText('Баланс',806,540);c.textAlign='right';c.fillText(money(state.balance),1496,540);
     }else{
@@ -657,15 +650,13 @@ export function createShopScene(T,{canvas=false}={}){
   screenButton(exitPanel,'exit-no',744,639,416,110,exitSize,exitPixels,null,'exit');
   function drawExit(unpaidCount=0){
     const c=exitTexture.context;c.fillStyle='#efeade';c.fillRect(0,0,1024,816);c.fillStyle='#315746';c.fillRect(0,0,1024,164);
-    c.textAlign='center';c.textBaseline='middle';c.fillStyle='#f1ead7';c.font='58px Georgia, serif';c.fillText('До встречи в «Листе»',512,83);
-    c.fillStyle='#315746';c.font='600 54px Arial, sans-serif';c.fillText('Точно выйти?',512,260);
-    c.font='34px Arial, sans-serif';c.fillText('Вы вернётесь в свою кофейню.',512,344);
+    c.textAlign='center';c.textBaseline='middle';c.fillStyle='#f1ead7';c.font='58px Georgia, serif';c.fillText('Вернуться в кофейню?',512,83);
     c.fillStyle='#796e58';c.font='32px Arial, sans-serif';
     if(unpaidCount>0){c.fillText(`В корзине неоплаченных товаров: ${unpaidCount}`,512,430);c.fillText('Они останутся в магазине.',512,481);}
-    else c.fillText('Все оплаченные покупки уже в запасах.',512,446);
-    c.fillStyle='#315746';c.fillRect(72,584,416,110);c.fillStyle='#faf3e4';c.font='600 42px Arial, sans-serif';c.fillText('Да, выйти',280,640);
-    c.fillStyle='#d6deca';c.fillRect(536,584,416,110);c.fillStyle='#315746';c.fillText('Нет, остаться',744,640);
-    c.fillStyle='#8a8c7d';c.font='27px Arial, sans-serif';c.fillText('Спасибо, что заглянули к нам',512,752);exitTexture.map.needsUpdate=true;
+    else c.fillText('Неоплаченных товаров нет.',512,446);
+    c.fillStyle='#315746';c.fillRect(72,584,416,110);c.fillStyle='#faf3e4';c.font='600 42px Arial, sans-serif';c.fillText('В кофейню',280,640);
+    c.fillStyle='#d6deca';c.fillRect(536,584,416,110);c.fillStyle='#315746';c.fillText('Остаться',744,640);
+    exitTexture.map.needsUpdate=true;
   }
 
   // Camera-local shopping basket. Its fixed slots are reused for the whole visit.
@@ -720,7 +711,7 @@ export function createShopScene(T,{canvas=false}={}){
     if(disposed)return;message=String(value||'');const c=basketLabel.context,{width,height}=basketLabel.image;
     c.fillStyle='#e6e9d9';c.fillRect(0,0,width,height);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#315746';
     c.font='600 34px Arial, sans-serif';
-    const words=(message||'ЛИСТ · корзина для покупок').split(/\s+/),lines=[];let line='';
+    const words=(message||'Корзина').split(/\s+/),lines=[];let line='';
     for(const word of words){
       const candidate=line?line+' '+word:word;
       if(c.measureText(candidate).width>706&&line){lines.push(line);line=word;}else line=candidate;
@@ -731,7 +722,7 @@ export function createShopScene(T,{canvas=false}={}){
   }
   setMessage('');
 
-  const fruitBatches=[];
+  const produceBatches=[],fruitBatches=[];
   for(const {geometry,material,matrices} of pools.values()){
     if(!matrices.length)continue;const object=new T.InstancedMesh(geometry,material,matrices.length);object.name='shop-static-pool-'+material.name;
     matrices.forEach((matrix,index)=>object.setMatrixAt(index,matrix));object.instanceMatrix.needsUpdate=true;object.castShadow=true;object.receiveShadow=true;object.computeBoundingBox();object.computeBoundingSphere();
@@ -740,7 +731,7 @@ export function createShopScene(T,{canvas=false}={}){
         center:object.boundingBox.getCenter(new T.Vector3()),
         half:object.boundingBox.getSize(new T.Vector3()).multiplyScalar(.5),
         radius:matrices.reduce((max,matrix)=>Math.max(max,matrix.getMaxScaleOnAxis()),0)});
-    }
+    }else if(geometry===produceGeometry)produceBatches.push(object);
     if(canvas&&geometry===boxGeometry&&[oakDark,oakLight,cream].includes(material))object.renderOrder=-999;
     root.add(object);
   }
@@ -804,11 +795,17 @@ export function createShopScene(T,{canvas=false}={}){
     daylight.target.position.set(0,0,ultra?-2.8:0);
     daylight.shadow.needsUpdate=ultra;
     if(ultra)basket.traverse(object=>{if(object.isMesh)object.castShadow=false;});
-    if(detailed)for(const {object,material} of fruitBatches){
-      const skin=detailed.produceSkin.get(material);
-      object.geometry=ultra?skin.full:produceGeometry;
-      object.material=ultra?skin.peel:material;
+    const baseProduce=level==='low'?lowProduceGeometry:produceGeometry;
+    for(const object of produceBatches){
+      if(object.geometry===baseProduce)continue;
+      object.geometry=baseProduce;
       object.computeBoundingSphere();
+    }
+    for(const {object,material} of fruitBatches){
+      const skin=ultra?detailed.produceSkin.get(material):null;
+      const geometry=skin?.full??baseProduce;
+      if(object.geometry!==geometry){object.geometry=geometry;object.computeBoundingSphere();}
+      object.material=skin?.peel??material;
     }
     for(const fixture of fixtures){
       fixture.shade.visible=fixture.bulb.visible=!ultra;

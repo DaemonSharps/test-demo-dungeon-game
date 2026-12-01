@@ -55,17 +55,15 @@ export class CafeState {
     this.power = !this.power;
     if (!this.power) {
       this.heat = 0;
-      this.brewing = false;
-      this.steaming = false;
+      this.setMode('heat');
     }
     return this.power;
   }
 
   setMode(mode, { cupDocked = false, pitcherDocked = false } = {}) {
     if (!MACHINE_MODES.includes(mode)) return { ok: false, message: 'У ручки три положения: нагрев, кофе и пар' };
-    // The physical dial moves even when the selected operation cannot start.
-    // Only an explicit selection starts a process; update() never restarts it.
-    this.mode = mode;
+    // The dial rests at heat unless an explicitly selected operation is running.
+    this.mode = 'heat';
     this.brewing = false;
     this.steaming = false;
     if (mode === 'heat') return { ok: true };
@@ -74,18 +72,20 @@ export class CafeState {
 
     if (mode === 'brew') {
       if (!cupDocked || this.cupClaimed) return { ok: false, message: 'Поставь чашку под рожок' };
-      if (this.cupWater > 0 || this.cupMilk > 0 || this.cupFoam > 0) return { ok: false, message: 'В чашке уже есть добавки — верни ручку в центр' };
-      if (this.cupCoffee >= this.targetFill - EPSILON) return { ok: false, message: 'Порция эспрессо готова — верни ручку в центр' };
-      if (!this.mounted || !this.locked) return { ok: false, message: 'Вставь рожок и поверни его ручку вправо' };
+      if (this.cupWater > 0 || this.cupMilk > 0 || this.cupFoam > 0) return { ok: false, message: 'В чашке уже есть добавки' };
+      if (this.cupCoffee >= this.targetFill - EPSILON) return { ok: false, message: 'Порция эспрессо уже готова' };
+      if (!this.mounted || !this.locked) return { ok: false, message: 'Установи и закрепи рожок' };
       if (this.spent) return { ok: false, message: 'Освободи рожок от использованного кофе' };
       if (this.basket < .28 || this.tamped < .86) return { ok: false, message: 'Наполни рожок и утрамбуй кофе' };
+      this.mode = 'brew';
       this.brewing = true;
       return { ok: true };
     }
 
     if (this.pitcherMilk <= EPSILON) return { ok: false, message: 'Сначала налей молоко в питчер' };
     if (!pitcherDocked) return { ok: false, message: 'Поднеси питчер под трубку пара' };
-    if (this.froth >= 1 - EPSILON) return { ok: false, message: 'Молоко уже взбито — верни ручку в центр' };
+    if (this.froth >= 1 - EPSILON) return { ok: false, message: 'Молоко уже взбито' };
+    this.mode = 'steam';
     this.steaming = true;
     return { ok: true };
   }
@@ -236,7 +236,7 @@ export class CafeState {
   }
 
   newCup() {
-    this.brewing = false;
+    if (this.brewing) this.setMode('heat');
     this.cupCoffee = 0;
     this.cupWater = 0;
     this.cupMilk = 0;
@@ -247,7 +247,7 @@ export class CafeState {
 
   discardCup() {
     if (this.cupCoffee > EPSILON) this.spent = true;
-    this.brewing = false;
+    if (this.brewing) this.setMode('heat');
     this.cupCoffee = 0;
     this.cupWater = 0;
     this.cupMilk = 0;
@@ -286,5 +286,6 @@ export class CafeState {
         if (this.froth >= 1 - EPSILON) { this.froth = 1; this.steaming = false; }
       }
     }
+    if (!this.brewing && !this.steaming) this.mode = 'heat';
   }
 }

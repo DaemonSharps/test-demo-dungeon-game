@@ -34,7 +34,6 @@ export class CanvasRenderer {
     this._width = this._height = 1;
     this._alpha = 0;
     this._clear = '#f3f0e8';
-    this._lastTime = -Infinity;
     this._geometryCache = new WeakMap();
     // A shared bind-pose geometry can be worn by several independently posed
     // people. Their deformed projection buffers therefore belong to each mesh.
@@ -67,7 +66,7 @@ export class CanvasRenderer {
     }
   }
 
-  setPixelRatio(ratio) { this._ratio = Math.min(3, Math.max(.25, ratio || 1)); }
+  setPixelRatio(ratio) { this._ratio = Number.isFinite(ratio) && ratio > 0 ? Math.min(3, ratio) : 1; }
   setQuality(level) {
     const quality = Object.hasOwn(CANVAS_QUALITY, level) ? level : 'medium';
     if (quality !== this._quality) { this._quality = quality; this._clearGeometryCaches(); }
@@ -99,7 +98,6 @@ export class CanvasRenderer {
       if (this._bufferActive) this._supersamplingRatio = Math.min(sampleWidth / outputWidth, sampleHeight / outputHeight);
     }
     if (updateStyle) { this.domElement.style.width = width + 'px'; this.domElement.style.height = height + 'px'; }
-    this._lastTime = -Infinity;
   }
   setClearColor(color, alpha = 1) {
     const c = color && color.isColor ? color : new this.THREE.Color(color);
@@ -468,8 +466,6 @@ export class CanvasRenderer {
   }
 
   render(scene,camera) {
-    const now=performance.now();if(now-this._lastTime<49)return;
-    this._lastTime=now;
     if(!this.context)return;
     scene.updateMatrixWorld();camera.updateMatrixWorld();
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();

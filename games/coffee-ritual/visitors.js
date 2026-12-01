@@ -1,6 +1,6 @@
 /* Café guests keep their scene nodes between visits and shifts. */
 import { DRINKS } from './recipes.js?v=20261129-shifts';
-import { createCustomerLibrary } from './customer-model.js?v=20261130-geometry';
+import { createCustomerLibrary } from './customer-model.js?v=20261201-frame-budget';
 
 export const PATIENCE_SECONDS = 40;
 

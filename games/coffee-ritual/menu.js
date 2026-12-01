@@ -1,6 +1,6 @@
 import {CafeCareer} from './cafe-shift.js?v=20261129-shop';
-import {createQualitySettings,readQuality} from './quality-settings.js?v=20261130-session';
-import {createShiftUI} from './shift-ui.js?v=20261130-shift-timer';
+import {createQualitySettings,readQuality} from './quality-settings.js?v=20261201-ui-copy';
+import {createShiftUI} from './shift-ui.js?v=20261201-controls-guide';
 import {setupFullscreen} from './fullscreen.js?v=20261201-mobile-fullscreen';
 
 const career=new CafeCareer();
@@ -11,6 +11,7 @@ const menu=document.getElementById('career-overlay');
 const settings=document.getElementById('quality-controls');
 const launchError=document.getElementById('launch-error');
 const fpsCounter=document.getElementById('fps-counter');
+const controlsGuide=document.getElementById('controls-guide');
 let graphics=readQuality(),showFps=false,fps=null;
 let runtime=null,cafeFactory=null,shopFactory=null,busy=false;
 
@@ -41,6 +42,14 @@ createQualitySettings({
   onOpenChange(open){runtime?.setSettingsOpen(open);}
 });
 setupFullscreen();
+for(const id of ['menu-controls-guide','settings-controls-guide']){
+  document.getElementById(id).addEventListener('click',()=>{
+    controlsGuide.showModal();
+    controlsGuide.querySelector('.controls-content').scrollTop=0;
+  });
+}
+// Let the native dialog consume Escape without closing settings underneath.
+controlsGuide.addEventListener('keydown',event=>event.stopPropagation());
 renderCareer(career.snapshot());
 
 async function openScene(location){
@@ -60,9 +69,9 @@ async function openScene(location){
     }
     if(needsLoading){
       const [app,sceneModule]=await Promise.all([
-        runtime??import('./app.js?v=20261130-wall-menu'),
-        cafe?(cafeFactory?null:import('./cafe-location.js?v=20261130-wall-menu')):
-          (shopFactory?null:import('./shop-experience.js?v=20261130-warmup'))
+        runtime??import('./app.js?v=20261201-controls-guide'),
+        cafe?(cafeFactory?null:import('./cafe-location.js?v=20261201-controls-guide')):
+          (shopFactory?null:import('./shop-experience.js?v=20261201-controls-guide'))
       ]);
       if(!runtime){
         app.connectMenu({career,onCareerChange:renderCareer,onFpsChange(value){fps=value;updateFps();}});

@@ -132,13 +132,12 @@ export function createCafeRoom(T, options={}) {
   // A framed, physical menu replaces the print between the window and door.
   // Its cup diagrams use the game's recipe proportions, without implying real millilitres.
   const menuDescriptions={
-    espresso:['Эспрессо без добавок','Ручка вправо → затем в центр'],
-    americano:['Эспрессо + вода','Долей воду в готовый эспрессо'],
-    cappuccino:['Эспрессо + молоко + пена','Добавь вспененное молоко']
+    espresso:'Эспрессо без добавок',
+    americano:'Эспрессо + вода',
+    cappuccino:'Эспрессо + молоко + пена'
   };
-  const menuNotes=['Любой эспрессо можно дополнить водой или молоком','ПАР  ←  НАГРЕВ  →  ЭСПРЕССО',
-    'Перед доливом и выдачей верни ручку в центр'];
-  const menuText=[...DRINKS.map(drink=>[`${drink.label}, ${drink.price} ₽`,...menuDescriptions[drink.id]].join('. ')),...menuNotes].join('. ');
+  const menuNote='Любой эспрессо можно дополнить водой или молоком';
+  const menuText=[...DRINKS.map(drink=>`${drink.label}, ${drink.price} ₽. ${menuDescriptions[drink.id]}`),menuNote].join('. ');
   const menuMap=texture(1024,1280,(c,w,h)=>{
     c.fillStyle='#fff0f4';c.fillRect(0,0,w,h);c.strokeStyle='#d39bad';c.lineWidth=3;
     c.beginPath();c.roundRect(28,28,w-56,h-56,22);c.stroke();
@@ -160,13 +159,10 @@ export function createCafeRoom(T, options={}) {
       c.beginPath();c.moveTo(x-12,cupY+cupH+13);c.lineTo(x+cupW+19,cupY+cupH+13);c.stroke();
       c.textAlign='left';c.fillStyle='#4e2d3c';c.font='bold 49px Georgia';c.fillText(drink.label,291,y+49,455);
       c.textAlign='right';c.font='35px Arial';c.fillText(`${drink.price} ₽`,w-86,y+49,170);c.textAlign='left';
-      c.font='31px Arial';c.fillStyle='#733f59';const detail=menuDescriptions[drink.id]||[];
-      detail.forEach((line,j)=>c.fillText(line,291,y+103+j*43,650));
+      c.font='31px Arial';c.fillStyle='#733f59';c.fillText(menuDescriptions[drink.id],291,y+103,650);
       if(i<DRINKS.length-1){const divider=281+(i+1)*rowHeight-12;c.strokeStyle='#e7bdcf';c.lineWidth=2;c.beginPath();c.moveTo(78,divider);c.lineTo(w-78,divider);c.stroke();}
     });
-    c.textAlign='center';c.fillStyle='#733f59';c.font='25px Arial';c.fillText(menuNotes[0],w/2,h-168,884);
-    c.font='bold 29px Arial';c.fillText(menuNotes[1],w/2,h-122,884);
-    c.fillStyle='#9d607c';c.font='25px Arial';c.fillText(menuNotes[2],w/2,h-76,884);
+    c.textAlign='center';c.fillStyle='#733f59';c.font='25px Arial';c.fillText(menuNote,w/2,h-122,884);
   });
   const menuCard=new T.Group();menuCard.name='cafe-drink-menu';menuCard.position.set(2,2.2,-19.88);menuCard.userData.action='menu';root.add(menuCard);
   rounded(5.65,7,.17,.08,walnut,menuCard).renderOrder=-2780;
@@ -253,6 +249,7 @@ export function createCafeRoom(T, options={}) {
     }
     fronts.visible=!ultra;if(fluting)fluting.visible=ultra;
     for(const fixture of lampFixtures){
+      fixture.light.visible=level!=='low'&&!options.canvas&&(!options.mobile||fixture.index!==1);
       fixture.shade.visible=!ultra;if(fixture.diffuserRim)fixture.diffuserRim.visible=ultra;
       if(fixture.ultraShade)fixture.ultraShade.visible=ultra;
     }
@@ -278,7 +275,7 @@ export function createCafeRoom(T, options={}) {
     orderTitle=text;orderSubtitle=subtext;
     const c=orderCtx,w=768,h=384;c.fillStyle='#fff0f4';c.fillRect(0,0,w,h);
     c.strokeStyle='#d39bad';c.lineWidth=2;c.strokeRect(15,15,w-30,h-30);
-    c.fillStyle='#9d607c';c.font='25px Arial';c.textAlign='center';c.fillText('ДЛЯ ГОСТЯ',w/2,60);
+    c.textAlign='center';
     c.fillStyle='#4e2d3c';let size=60,lines=[];
     do{c.font=`bold ${size}px Georgia`;lines=wrap(c,text,680);if(lines.length<=2||size<=38)break;size-=2;}while(size>=38);
     lines=lines.slice(0,2);const firstY=subtext?(lines.length===1?164:139):(lines.length===1?211:177);
@@ -312,7 +309,7 @@ export function createCafeRoom(T, options={}) {
   // A menu booklet gives the player a nearby object to open, clear of the milk tools.
   const helpCard=new T.Group();helpCard.name='little-menu-book';helpCard.position.set(3.65,.03,2.12);helpCard.rotation.y=-.12;helpCard.userData.action='menu';root.add(helpCard);
   rounded(.72,.055,.63,.035,cream,helpCard,0,0,0);
-  const helpMap=texture(512,448,(c,w,h)=>{c.fillStyle='#733f59';c.fillRect(0,0,w,h);c.strokeStyle='#e7bdcf';c.lineWidth=5;c.strokeRect(25,25,w-50,h-50);c.fillStyle='#fff2f7';c.font='bold 81px Georgia';c.textAlign='center';c.fillText('МЕНЮ',w/2,176);c.font='31px Arial';c.fillText('Кофе · вода · молоко',w/2,244);c.fillStyle='#e7bdcf';c.font='25px Arial';c.fillText('Ручка: пар / нагрев / кофе',w/2,294,442);c.font='28px Arial';c.fillText('Нажми, чтобы открыть',w/2,354);});
+  const helpMap=texture(512,448,(c,w,h)=>{c.fillStyle='#733f59';c.fillRect(0,0,w,h);c.strokeStyle='#e7bdcf';c.lineWidth=5;c.strokeRect(25,25,w-50,h-50);c.fillStyle='#fff2f7';c.font='bold 81px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillText('МЕНЮ',w/2,h/2);});
   const helpCover=paper(.70,.61,helpMap,helpCard,0,.031,0);helpCover.rotation.x=-Math.PI/2;
 
   const modePlaque=new T.Group();modePlaque.name='recipe-marker';modePlaque.position.set(2.60,.045,.95);root.add(modePlaque);

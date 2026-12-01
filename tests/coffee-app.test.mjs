@@ -28,7 +28,7 @@ function element(){
   const listeners=new Map();
   return {listeners,style:{},classList:{add:noop,remove:noop},clientWidth:1280,clientHeight:900,textContent:'',hidden:false,
     addEventListener(type,fn){const list=listeners.get(type)||[];list.push(fn);listeners.set(type,list);},
-    emit(type,data={}){for(const fn of listeners.get(type)||[])fn({type,pointerId:1,clientX:0,clientY:0,preventDefault:noop,...data});},
+    emit(type,data={}){for(const fn of listeners.get(type)||[])fn({type,pointerId:1,clientX:0,clientY:0,preventDefault:noop,stopPropagation:noop,...data});},
     appendChild:noop,setAttribute:noop,setPointerCapture:noop,focus:noop,
     getBoundingClientRect(){return {x:0,y:0,left:0,top:0,width:1280,height:900};}
   };
@@ -36,9 +36,12 @@ function element(){
 const host=element(),status=element(),loading=element(),docEvents=element();
 const taskHud={...element(),hidden:true},taskTitle=element(),taskDetail=element();
 const menuBack={...element(),hidden:true},menuDescription={...element(),hidden:true};
+const pauseToggle=element(),pausePanel={...element(),hidden:true},resumeButton=element();
+const controlsGuide={open:false};
 const interfaceElements=new Map([['scene',host],['status-text',status],['loading',loading],
   ['cafe-task',taskHud],['cafe-task-title',taskTitle],['cafe-task-detail',taskDetail],
-  ['cafe-menu-back',menuBack],['cafe-menu-description',menuDescription]]);
+  ['cafe-menu-back',menuBack],['cafe-menu-description',menuDescription],
+  ['pause-toggle',pauseToggle],['shift-pause',pausePanel],['resume-shift',resumeButton],['controls-guide',controlsGuide]]);
 const context2d=()=>new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),font:'16px Arial',measureText(text){return {width:String(text).length*Number(this.font.match(/(\d+)px/)?.[1]||16)*.55};},createLinearGradient(){return {addColorStop:noop};},createRadialGradient(){return {addColorStop:noop};}}, {get(o,k){return k in o?o[k]:noop;},set(o,k,v){o[k]=v;return true;}});
 const document={...docEvents,hidden:false,getElementById:id=>interfaceElements.get(id)??null,createElement(type){const e=element(),ctx=context2d();e.width=1;e.height=1;e.getContext=kind=>kind==='2d'?ctx:null;return e;}};
 globalThis.document=document;globalThis.window={};
@@ -106,24 +109,45 @@ run('clickAction("power")');assert.equal(run('game.power'),false,'preparation ca
 step(2);assert.equal(run('career.snapshot().totals.shifts'),0);
 assert.equal(await openCafe(),true);
 assert.equal(taskHud.hidden,false);
-assert.equal(taskTitle.textContent,'Открой свою кофейню');
-assert.match(taskDetail.textContent,/выключатель/);
+assert.equal(taskTitle.textContent,'Включи кофемашину');
+assert.equal(taskDetail.hidden,true);
+controlsGuide.open=true;
+document.emit('keydown',{key:'Escape'});
+assert.equal(pausePanel.hidden,true,'the guide owns Escape while it is open');
+controlsGuide.open=false;
 assert.equal(run('cafe.root.getObjectByName("counter-instructions")'),undefined);
 const waterLabel=run('models.waterKettle.getObjectByName("water-label")');
 assert.equal(waterLabel.position.z,.325,'the label remains on the original face');
-assert.ok(run('models.waterKettle.userData.spout.z')<0,'the reversed spout is behind the label');
+assert.ok(run('world(models.waterKettle.getObjectByName("water-kettle-spout")).x-world(models.waterKettle).x')>.4,'the nozzle is on the right at rest');
+const kettleHandle=run('models.waterKettle.getObjectByName("water-kettle-handle")');
+assert.ok(new T.Box3().setFromObject(kettleHandle).max.x<run('world(models.waterKettle).x')-.24,'the entire handle remains on the left at rest');
+const tank=run('models.machine.getObjectByName("machine-water-tank")');
+const tankShell=tank.getObjectByName('water-tank-shell'),tankLiquid=tank.getObjectByName('water-tank-liquid');
+assert.ok(tankShell.material.transparent&&tankShell.material.opacity<.4);
+assert.ok(tankLiquid.position.y<0&&tankLiquid.material.opacity>tankShell.material.opacity);
+const tankBounds=new T.Box3().setFromObject(tankShell),liquidBounds=new T.Box3().setFromObject(tankLiquid);
+assert.ok(tankBounds.containsBox(liquidBounds),'the water volume sits inside the clear shell');
 step(.64);
 const beforeMenu=run('camera.position.clone()'),menuMount=run('world(cafe.menuCard)');
 const beforeMenuTime=run('career.remaining');
 host.emit('keydown',{key:'m'});
 assert.equal(menuBack.hidden,false);assert.equal(taskHud.hidden,true);
 assert.match(menuDescription.textContent,/Эспрессо, 200 ₽.*Капучино, 350 ₽/);
+assert.doesNotMatch(menuDescription.textContent,/поверни|регулятор/i);
 run('clickAction("power")');assert.equal(run('game.power'),false,'the close-up blocks preparation input');
 step(.64);
 assert.ok(run('camera.position.distanceTo(world(cafe.menuCard))')<beforeMenu.distanceTo(menuMount));
 assert.ok(run('world(cafe.menuCard)').equals(menuMount),'the original frame stays on the wall');
 assert.ok(run('career.remaining')<beforeMenuTime);
-menuBack.emit('keydown',{key:'Escape'});
+const closeup=run('camera.position.clone()'),pauseTime=run('career.remaining');
+document.emit('keydown',{key:'Escape'});
+assert.equal(pausePanel.hidden,false);assert.equal(menuBack.inert,true);
+document.emit('keydown',{key:'Escape',repeat:true});
+step(.8);
+assert.equal(run('career.remaining'),pauseTime);assert.ok(run('camera.position').equals(closeup));
+resumeButton.emit('click');
+assert.equal(pausePanel.hidden,true);assert.equal(menuBack.inert,false);assert.equal(menuBack.hidden,false);
+menuBack.emit('click');
 assert.equal(menuBack.hidden,true);assert.equal(taskHud.hidden,false);
 step(.64);assert.ok(run('camera.position').distanceTo(beforeMenu)<1e-9);
 host.emit('keydown',{key:'m'});step(.64);tap({x:100,y:100});
@@ -144,30 +168,41 @@ dragDial(70,true);assert.equal(run('game.mode'),'heat');assert.equal(run('game.b
 dragDial(70);assert.equal(run('game.mode'),'brew');assert.equal(run('game.brewing'),true);step(.8);
 const partialCoffee=run('game.cupCoffee');assert(partialCoffee>0&&partialCoffee<.30);
 tapDial(0);assert.equal(run('game.mode'),'heat');assert.equal(run('game.brewing'),false);step(.4);assert.equal(run('game.cupCoffee'),partialCoffee);
-tapDial(.18);assert.equal(run('game.brewing'),true);step(3);assert.equal(run('game.cupCoffee'),.30);assert.equal(run('game.mode'),'brew');assert.equal(run('game.brewing'),false);assert.equal(run('game.canServe'),false);
-tapDial(0);assert.equal(run('game.canServe'),true);assert.equal(run('game.cupRecipe'),'espresso');results.push('dial cancel, drag right, center stop, tap right resume, automatic stop requiring center');
+tapDial(.18);assert.equal(run('game.brewing'),true);step(3);assert.equal(run('game.cupCoffee'),.30);assert.equal(run('game.mode'),'heat');assert.equal(run('game.brewing'),false);
+assert.equal(run('models.knob.rotation.z'),0);assert.equal(run('game.canServe'),true);assert.equal(run('game.cupRecipe'),'espresso');results.push('dial cancel, drag right, center stop, tap right resume, and automatic return to center');
 placeCupAtService();assert.equal(run('game.cupClaimed'),true);step(1.6);assert.equal(run('game.served'),1);results.push('espresso accepted and replacement cup created');
 
-prepare();awaitOrder('americano');tapDial(.18);step(3);tapDial(0);
+prepare();awaitOrder('americano');tapDial(.18);step(3);
 assert.equal(run('game.cupCoffee'),.30);assert.equal(run('career.snapshot().shift.revenue'),200);
 cancelPourChecks('water');results.push('water pointercancel stops held pouring and lifted automatic pouring without restarting');
 startPour('water');step(.36);assert.equal(run('game.cupRecipe'),'americano');assert.equal(run('game.canServe'),false);assert.equal(run('game.cupClaimed'),false);
-assert.ok(run('distanceXZ(models.waterKettle.localToWorld(models.waterKettle.userData.spout.clone()),world(activeCup))')<.06,'the rotated kettle pours from its actual spout');
-host.emit('keydown',{key:'Escape'});assert.equal(run('waterPouring'),false);assert.equal(run('game.mode'),'heat');assert.equal(run('world(models.waterKettle).distanceTo(homes.water)<1e-9'),true);
+assert.ok(run('world(models.waterKettle.getObjectByName("water-kettle-spout")).distanceTo(world(activeCup).add(new T.Vector3(0,.97,0)))')<.001,'the spout points into the cup while pouring');
+const beforePause={time:run('career.remaining'),patience:run('visitors.remainingPatience'),water:run('game.cupWater'),position:run('world(models.waterKettle)')};
+pauseToggle.emit('click');assert.equal(pausePanel.hidden,false);assert.equal(host.inert,true);
+document.hidden=true;document.emit('visibilitychange');step(1);
+document.hidden=false;document.emit('visibilitychange');step(.8);
+assert.equal(run('career.remaining'),beforePause.time);assert.equal(run('visitors.remainingPatience'),beforePause.patience);
+assert.equal(run('game.cupWater'),beforePause.water);assert.ok(run('world(models.waterKettle)').equals(beforePause.position));
+assert.equal(run('waterPouring'),true);
+document.emit('keydown',{key:'Escape'});assert.equal(pausePanel.hidden,true);assert.equal(host.inert,false);
+step(.04);assert.ok(run('career.remaining')<beforePause.time);assert.ok(run('game.cupWater')>beforePause.water);
+tapDial(0);assert.equal(run('waterPouring'),false);assert.equal(run('game.mode'),'heat');assert.equal(run('world(models.waterKettle).distanceTo(homes.water)<1e-9'),true);
 assert.equal(run('models.waterKettle.rotation.y'),0,'the label is back on the front after pouring');
 const partialWater=run('game.cupWater');step(.4);assert.equal(run('game.cupWater'),partialWater);
 placeCupAtService();assert.equal(run('game.cupClaimed'),false);assert.match(status.textContent,/Долей воду/);
-startPour('water');step(2.0);assert.equal(run('waterPouring'),false);assert.equal(run('world(models.waterKettle).distanceTo(homes.water)<1e-9'),true);assert.equal(run('game.canServe'),true);placeCupAtService();assert.equal(run('game.cupClaimed'),true);step(1.6);assert.equal(run('game.served'),2);results.push('partial water blocks serving, Escape stops safely, resumed water returns kettle and completes americano');
+startPour('water');step(2.0);assert.equal(run('waterPouring'),false);assert.equal(run('world(models.waterKettle).distanceTo(homes.water)<1e-9'),true);assert.equal(run('game.canServe'),true);placeCupAtService();assert.equal(run('game.cupClaimed'),true);step(1.6);assert.equal(run('game.served'),2);results.push('paused water pour resumes without losing its progress and completes americano');
 
-prepare();awaitOrder('cappuccino');tapDial(.18);step(3);tapDial(0);
+prepare();awaitOrder('cappuccino');tapDial(.18);step(3);
 assert.equal(run('career.snapshot().shift.revenue'),450);
 run(`setWorld(models.milkPitcher,homes.pitcher);clickAction('milk');setWorld(models.milkPitcher,steamDock);scene.updateMatrixWorld(true);`);
-run(`clickAction('steam')`);assert.equal(run('game.steaming'),false);assert.match(status.textContent,/Главную круглую ручку поверни влево/);
+assert.equal(run('models.machine.getObjectByName("steam-selector")'),undefined);
+assert.equal(run('models.steamWand.userData.action'),'steam');
+run(`clickAction('steam')`);assert.equal(run('game.steaming'),false);assert.match(status.textContent,/Капучинатор/);assert.doesNotMatch(status.textContent,/поверни/i);
 dragDial(-70,true);assert.equal(run('game.mode'),'heat');assert.equal(run('game.steaming'),false);
 tapDial(-.18);assert.equal(run('game.mode'),'steam');assert.equal(run('game.steaming'),true);step(1);
 tapDial(0);assert.equal(run('game.steaming'),false);assert.equal(run('game.mode'),'heat');
-tapDial(-.18);step(4.5);assert.equal(run('game.froth'),1);assert.equal(run('game.mode'),'steam');assert.equal(run('game.steaming'),false);assert.equal(run('game.canPourMilk'),false);
-tapDial(0);assert.equal(run('game.canPourMilk'),true);results.push('side steam only hints; main dial left starts steam, center pauses, auto stop still requires center');
+tapDial(-.18);step(4.5);assert.equal(run('game.froth'),1);assert.equal(run('game.mode'),'heat');assert.equal(run('game.steaming'),false);
+assert.equal(run('models.knob.rotation.z'),0);assert.equal(run('game.canPourMilk'),true);results.push('the main dial starts, pauses, and automatically stops steam');
 cancelPourChecks('pitcher');results.push('milk pointercancel stops held pouring and lifted automatic pouring without restarting');
 startPour('pitcher');step(.36);assert.equal(run('game.cupRecipe'),'cappuccino');assert.equal(run('game.canServe'),false);assert.equal(run('game.cupClaimed'),false);
 docEvents.emit('visibilitychange');
@@ -199,6 +234,11 @@ test('manual graphics changes preserve a live brew, cup, customer and pointer ma
     assert.equal(run('game.cupCoffee'),coffeeBefore);
     assert.equal(run('game.served'),servedBefore);
     assert.equal(run('game.brewing'),true);
+    for(const name of ['cup-area-back-panel','cup-area-base','drip-tray-slat']){
+      const material=run(`models.machine.getObjectByName('${name}').material`);
+      assert.equal(material.metalness,0);assert.equal(material.clearcoat,0);
+      assert.notEqual(material.userData.screenReflection,true);assert.ok(material.roughness>=.8);
+    }
     assert.deepEqual(knobPoint(0),knob);
     assert.equal(run(`pick(${knob.x},${knob.y})?.kind`),'mode');
   }
@@ -333,7 +373,9 @@ test('shift transitions preserve stock, reject wrong drinks without payment and 
   assert.equal(run('career.snapshot().shift.wrong'),1);
   assert.equal(run('career.snapshot().shift.revenue'),0);
   assert.deepEqual(run('career.snapshot().stock'),preparedStock);
+  pauseToggle.emit('click');assert.equal(pausePanel.hidden,false);
   const report=run('finishShift("manual")');assert.equal(report.sold,0);assert.ok(report.expenses>150);
+  assert.equal(pausePanel.hidden,true);assert.equal(run('shiftPaused'),false);
   assert.equal(report.wrong,1);assert.equal(report.lost,1);
 });
 

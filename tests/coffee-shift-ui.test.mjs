@@ -31,6 +31,7 @@ test('career menu shows persistent totals and stocks, starts only when available
   assert.equal(get('career-overlay').hidden,false);assert.equal(get('career-menu').hidden,false);assert.equal(get('career-results').hidden,true);
   assert.equal(get('settings-shift').hidden,true);assert.equal(get('career-title').focusCount,1);
   assert.equal(get('shift-timer').hidden,true);
+  assert.equal(get('pause-toggle').hidden,true);
   assert.equal(normalized(get('career-balance').textContent),'3 000 ₽');
   assert.equal(get('career-beans').textContent,'500 г');assert.equal(get('career-water').textContent,'5 л');
   assert.equal(get('price-cappuccino').textContent,'350 ₽');
@@ -49,27 +50,29 @@ test('the shop reveals the interactive scene without a career overlay or shift c
   assert.equal(get('career-overlay').hidden,true);assert.equal(get('career-menu').hidden,true);assert.equal(get('career-results').hidden,true);
   assert.equal(get('settings-shift').hidden,true);assert.equal(get('quality-panel').hidden,true);
   assert.equal(get('shift-timer').hidden,true);
+  assert.equal(get('pause-toggle').hidden,true);
   assert.equal(get('scene').attributes.inert,undefined);assert.equal(get('scene').attributes['aria-hidden'],'false');
   assert.match(get('scene').attributes['aria-label'],/Продуктовый магазин/);
   get('shop-button').click();get('start-shift').click();assert.deepEqual(events,[],'hidden menu callbacks cannot reopen or start a shift');
   ui.render({...value,balance:2500,stock:{beans:750,water:10000,milk:3000},totals:{...value.totals,purchaseSpent:500}});
   assert.equal(get('career-menu').hidden,false);assert.equal(get('career-beans').textContent,'750 г');assert.equal(get('career-water').textContent,'10 л');
-  assert.equal(normalized(get('career-balance').textContent),'2 500 ₽');assert.match(get('career-stock-note').textContent,/Оплаченные покупки/);
+  assert.equal(normalized(get('career-balance').textContent),'2 500 ₽');assert.match(get('career-stock-note').textContent,/Покупки уже на складе/);
 });
 
-test('active shifts display the same countdown in the HUD and settings',()=>{
+test('active shifts display one countdown in the HUD and keep sales and stock in settings',()=>{
   const {get,events,ui}=fixture(),value=fresh();ui.render(value);
   const shift={number:2,remaining:123.2,sold:3,revenue:800};
   ui.render({...value,phase:'shift',shift,stock:{beans:412.5,water:4320,milk:2400}});
   assert.equal(get('career-overlay').hidden,true);assert.equal(get('settings-shift').hidden,false);
   assert.equal(get('shift-timer').hidden,false);assert.equal(get('shift-timer').textContent,'2:04');
-  assert.equal(get('settings-shift-time').textContent,'2:04');assert.equal(get('settings-beans').textContent,'412,5 г');
-  assert.equal(get('settings-shift-sales').textContent,'3 чашки · 800 ₽');
+  assert.equal(get('pause-toggle').hidden,false);
+  assert.equal(get('settings-shift-time'),undefined);assert.equal(get('settings-beans').textContent,'412,5 г');
+  assert.equal(get('settings-shift-sales').textContent,'3 чашки на сумму 800 ₽');
   assert.equal(get('scene').attributes.inert,undefined);assert.equal(get('scene').attributes['aria-hidden'],'false');
   ui.render({...value,phase:'shift',shift:{...shift,remaining:59.2}});
-  assert.equal(get('shift-timer').textContent,'1:00');assert.equal(get('settings-shift-time').textContent,'1:00');
+  assert.equal(get('shift-timer').textContent,'1:00');
   ui.render({...value,phase:'shift',shift:{...shift,remaining:59}});
-  assert.equal(get('shift-timer').textContent,'0:59');assert.equal(get('settings-shift-time').textContent,'0:59');
+  assert.equal(get('shift-timer').textContent,'0:59');
   get('quality-panel').hidden=false;get('end-shift').click();
   assert.deepEqual(events,['end']);assert.equal(get('quality-panel').hidden,true,'ending closes settings through its own toggle');
   ui.dispose();assert.equal(get('shift-timer').hidden,true);get('end-shift').click();assert.deepEqual(events,['end'],'dispose removes callbacks');
@@ -84,8 +87,10 @@ test('end-of-shift receipt separates revenue, every resource cost, fixed costs, 
   ui.render({...value,phase:'results',report,balance:3605.99});
   assert.equal(get('career-menu').hidden,true);assert.equal(get('career-results').hidden,false);assert.equal(get('settings-shift').hidden,true);
   assert.equal(get('shift-timer').hidden,true);
+  assert.equal(get('pause-toggle').hidden,true);
   assert.equal(get('report-reason').textContent,'Закончилось молоко.');
-  assert.equal(get('report-profit').textContent,'541,19 ₽');assert.equal(get('report-overview').textContent,'3 чашки · 2:25 за стойкой');
+  assert.equal(get('report-title').textContent,'Смена 2 завершена');
+  assert.equal(get('report-profit').textContent,'541,19 ₽');assert.equal(get('report-overview').textContent,'3 чашки за 2:25');
   assert.equal(get('sold-americano').textContent,'1 × 250 ₽');assert.equal(get('income-cappuccino').textContent,'350 ₽');
   assert.equal(get('used-beans').textContent,'54 г');assert.equal(get('cost-beans').textContent,'64,8 ₽');
   assert.equal(get('cost-rent').textContent,'150 ₽');assert.equal(get('cost-electricity').textContent,'9,11 ₽');
@@ -102,7 +107,7 @@ test('minimal non-browser hosts can create and dispose a no-op career interface'
   const ui=createShiftUI({documentRef:{getElementById:()=>null}});
   assert.doesNotThrow(()=>{ui.render(fresh());ui.dispose();});
   assert.doesNotMatch(html,/<button id="shop-button"[^>]*\bdisabled\b/);
-  assert.match(html,/<section id="settings-shift"[\s\S]*?id="settings-shift-time"/);
+  assert.match(html,/<span id="shift-timer" role="timer"/);
 });
 
 test('the career menu shows prices and the café close-up has an accessible return control',()=>{
@@ -111,6 +116,9 @@ test('the career menu shows prices and the café close-up has an accessible retu
     assert.match(get(`price-${drink}`).textContent,/^\d+ ₽$/);
   }
   assert.match(html,/<button id="cafe-menu-back"[^>]*aria-describedby="cafe-menu-description"/);
-  assert.doesNotMatch(html,/<dialog\b/);
+  assert.match(html,/<button id="menu-controls-guide"[^>]*aria-controls="controls-guide"/);
+  assert.match(html,/<section id="quality-panel"[\s\S]*?<button id="settings-controls-guide"[^>]*aria-controls="controls-guide"/);
+  assert.equal((html.match(/<dialog\b[^>]*>/g)||[]).length,1);
+  assert.match(html,/<dialog id="controls-guide" aria-labelledby="controls-title">/);
   ui.dispose();
 });
