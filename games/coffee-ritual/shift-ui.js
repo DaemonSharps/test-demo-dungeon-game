@@ -24,6 +24,7 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
   const overlay=documentRef?.getElementById('career-overlay');
   if(!overlay?.querySelector)return {render(){},dispose(){}};
   const get=id=>documentRef.getElementById(id),menu=get('career-menu'),results=get('career-results');
+  const menuPages=get('career-menu-pages')??menu;
   const start=get('start-shift'),settings=get('settings-shift'),scene=get('scene'),timer=get('shift-timer'),pause=get('pause-toggle');
   const listeners=[];let snapshot=null,previousPhase=null;
   function listen(target,type,handler){if(!target)return;target.addEventListener(type,handler);listeners.push(()=>target.removeEventListener(type,handler));}
@@ -46,8 +47,14 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
     text('career-revenue',money(totals.revenue));text('career-shifts',finite(totals.shifts));text('career-profit',money(totals.profit));
     for(const key of resources)text(`career-${key}`,quantity(key,stock[key]));
     start.disabled=!value.canStart;
-    text('career-start-note',value.canStart?'Гость ждёт заказ 40 секунд.':'Для новой смены нужны зёрна, вода и молоко. Пополните запасы в магазине.');
-    text('career-stock-note',finite(totals.purchaseSpent)>0?'Покупки уже на складе. Запасы сохраняются между сменами.':'Запасы сохраняются между сменами.');
+    const note=get('career-start-note');
+    if(note)note.hidden=value.canStart;
+    if(!value.canStart)text('career-start-note','Для новой смены нужны зёрна, вода и молоко. Пополните запасы в магазине.');
+    const stockNote=get('career-stock-note');
+    if(stockNote){
+      stockNote.hidden=finite(totals.purchaseSpent)<=0;
+      if(!stockNote.hidden)text('career-stock-note','Покупки уже на складе.');
+    }
   }
   function renderShift(value){
     const shift=value.shift||{},stock=value.stock||{};
@@ -97,7 +104,7 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
         if(!inScene){
           overlay.scrollTop=0;
           // Each bounded panel owns its scroll; returning to it starts at the top.
-          (phase==='results'?results:menu).scrollTop=0;
+          (phase==='results'?results:menuPages).scrollTop=0;
           get(phase==='results'?'report-title':'career-title')?.focus({preventScroll:true});
         }
         previousPhase=phase;

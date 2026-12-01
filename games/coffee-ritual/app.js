@@ -12,6 +12,7 @@ import {qualityProfile,createRenderBudget,batchStaticMeshes,sortOpaqueInteriorFi
 
 const host=document.getElementById('scene'),statusText=document.getElementById('status-text');
 const taskHud=document.getElementById('cafe-task'),taskTitle=document.getElementById('cafe-task-title'),taskDetail=document.getElementById('cafe-task-detail');
+const focusOutline=document.getElementById('cafe-focus'),notebook=document.getElementById('career-menu');
 const menuBack=document.getElementById('cafe-menu-back'),menuDescription=document.getElementById('cafe-menu-description');
 const pauseToggle=document.getElementById('pause-toggle'),pausePanel=document.getElementById('shift-pause'),resumeButton=document.getElementById('resume-shift');
 const controlsGuide=document.getElementById('controls-guide');
@@ -21,7 +22,7 @@ let career,onCareerChange=()=>{},onFpsChange=()=>{};
 export function connectMenu({career:currentCareer,onCareerChange:render=()=>{},onFpsChange:fps=()=>{}}){
   career=currentCareer;onCareerChange=render;onFpsChange=fps;
 }
-export function setSettingsOpen(open){shop?.setSettingsOpen(open);}
+export function setSettingsOpen(open){if(open)setCafeFocus(null);shop?.setSettingsOpen(open);}
 const game=new CafeState({consume:(resource,amount)=>career.consume(resource,amount)}),audio=new CoffeeAudio();
 const renderer=createGameRenderer(T,CanvasRenderer);
 renderer.setOpaqueSort?.(sortOpaqueInteriorFirst);
@@ -54,23 +55,25 @@ function prepareCafe(createCafeLocation){
     frotherPositions,frotherGeometry,frotherSteam,milkStream,waterStream}=createCafeLocation(T,{
       renderer,profile,onLeave:visitorLeft,reduced,loadingManager
     }));
-  targetRing=new T.Mesh(new T.TorusGeometry(.48,.022,8,40),new T.MeshBasicMaterial({color:0xf4d68b,transparent:true,opacity:.72,depthTest:false}));
+  targetRing=new T.Mesh(new T.TorusGeometry(.48,.022,8,40),new T.MeshBasicMaterial({color:0xffe6bc,transparent:true,opacity:.72,depthTest:false}));
   targetRing.rotation.x=-Math.PI/2;targetRing.visible=false;targetRing.renderOrder=200;scene.add(targetRing);
   if(menuDescription)menuDescription.textContent=cafe.menuText;
   cameraUpdate();
 }
 
-let width=1,height=1,elapsed=0,previousTime=performance.now(),hintUntil=0,drag=null,hover=null,ready=true;
+let width=1,height=1,elapsed=0,previousTime=performance.now(),hintUntil=0,drag=null,ready=true;
+let menuPreview=false,previewFrame=null;
 const initialNarrow=host.clientWidth<750;
 const orbit={yaw:.10,pitch:.39,zoom:initialNarrow?1.5:1,x:initialNarrow?-.8:0,targetYaw:.10,targetPitch:.39,targetZoom:initialNarrow?1.5:1,targetX:initialNarrow?-.8:0};
 function resize(){
   const rect=host.getBoundingClientRect();width=Math.max(1,rect.width);height=Math.max(1,rect.height);
+  setCafeFocus(null);
   if(career?.active||shop?.active)renderBudget.resize(width,height);
   if(camera){camera.aspect=width/height;camera.updateProjectionMatrix();}
   shop?.resize(width,height);
   if(shiftPaused)scheduleFrame();
+  if(menuPreview)scheduleMenuPreview();
 }
-new ResizeObserver(resize).observe(host);resize();
 
 export function applyQuality(level,location=shop?.active?'shop':'cafe'){
   profile=qualityProfile({quality:level,pixelRatio:devicePixelRatio,canvas});
@@ -210,6 +213,7 @@ async function toggleSound(){
 function setMenuInspection(open,reset=false){
   if(menuInspecting===open&&!reset)return;
   menuInspecting=open;
+  setCafeFocus(null);
   if(reset||reduced)menuBlend=open?1:0;
   host.setAttribute('data-menu-inspecting',String(open));
   if(menuDescription)menuDescription.hidden=!open;
@@ -241,6 +245,48 @@ function pick(x,y){
   if(width<750){let best=null,bestDist=26;const targets=[['power',models.powerSwitch],['mode',models.knob],['grind',models.grindLever],['steam',models.steamWand],['milk',models.milkBottle],['pitcher',models.milkPitcher],['water',models.waterKettle],['dose',models.doseCup],['filter',models.portafilter],['tamper',models.tamper]];if(activeCup&&!game.cupClaimed)targets.push(['cup',activeCup]);for(const [kind,object] of targets){const point=object.userData.pickPoint?object.localToWorld(object.userData.pickPoint.clone()):world(object);if(kind==='cup'||kind==='pitcher'||kind==='water')point.y+=.38;if(kind==='tamper')point.y+=.30;if(kind==='milk')point.y+=.6;const p=screen(point),d=Math.hypot(p.x-x,p.y-y);if(p.z<1&&d<bestDist){best={kind,object,point};bestDist=d;}}return best;}
   return null;
 }
+const draggableKinds=new Set(['dose','filter','tamper','cup','pitcher','water']);
+const focusBounds=new T.Box3(),focusCorner=v();
+const focusCorners=Array.from({length:8},v);
+let focusHit=null,lastFocusRect='';
+function setCafeFocus(hit){
+  if(hit?.object!==focusHit?.object&&hit){
+    focusBounds.setFromObject(hit.object);
+    let index=0;
+    for(const x of [focusBounds.min.x,focusBounds.max.x]){
+      for(const y of [focusBounds.min.y,focusBounds.max.y]){
+        for(const z of [focusBounds.min.z,focusBounds.max.z])focusCorners[index++].set(x,y,z);
+      }
+    }
+  }
+  if(!hit&&!focusHit)return;
+  focusHit=hit;
+  drawCafeFocus();
+}
+function drawCafeFocus(){
+  if(!focusOutline)return;
+  if(!focusHit||focusBounds.isEmpty()||grabBlockReason(focusHit.kind)){
+    focusOutline.hidden=true;
+    return;
+  }
+  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+  for(const corner of focusCorners){
+    focusCorner.copy(corner).project(camera);
+    if(focusCorner.z<=-1||focusCorner.z>=1){focusOutline.hidden=true;return;}
+    const px=(focusCorner.x*.5+.5)*width,py=(.5-focusCorner.y*.5)*height;
+    left=Math.min(left,px);right=Math.max(right,px);top=Math.min(top,py);bottom=Math.max(bottom,py);
+  }
+  left=Math.max(2,Math.floor(left-5));right=Math.min(width-2,Math.ceil(right+5));
+  top=Math.max(2,Math.floor(top-5));bottom=Math.min(height-2,Math.ceil(bottom+5));
+  focusOutline.hidden=right-left<12||bottom-top<12;
+  if(focusOutline.hidden)return;
+  const rect=`${left},${top},${right},${bottom}`;
+  if(rect===lastFocusRect)return;
+  lastFocusRect=rect;
+  focusOutline.style.transform=`translate(${left}px, ${top}px)`;
+  focusOutline.style.width=`${right-left}px`;
+  focusOutline.style.height=`${bottom-top}px`;
+}
 function restObject(kind,o,p){
   const result=p.clone();result.x=T.MathUtils.clamp(result.x,-5.7,6.15);result.z=T.MathUtils.clamp(result.z,-1.15,2.25);
   if(kind==='dose'&&distanceXZ(result,homes.dose)<.9){setWorld(o,homes.dose);o.rotation.z=0;return;}
@@ -253,12 +299,16 @@ function restObject(kind,o,p){
   if(insideMachine||insideGrinder){setWorld(o,drag?.startWorld??(homes[kind]||p));o.rotation.z=0;return;}
   result.y=kind==='filter'?.38:kind==='tamper'?.06:.04;setWorld(o,result);o.rotation.z=0;if(kind==='pitcher'||kind==='water')o.rotation.set(0,0,0);
 }
+function grabBlockReason(kind){
+  if(kind==='cup'&&milkPouring)return 'Молоко ещё льётся';
+  if(kind==='cup'&&waterPouring)return 'Вода ещё льётся';
+  if(kind==='cup'&&game.cupClaimed)return 'Чашка уже для гостя';
+  if((kind==='cup'||kind==='filter')&&game.brewing)return 'Сначала заверши пролив';
+}
 function startGrab(kind,object,x,y){
   if(!career.active)return null;
-  if(kind==='cup'&&milkPouring){say('Молоко ещё льётся');return null;}
-  if(kind==='cup'&&waterPouring){say('Вода ещё льётся');return null;}
-  if(kind==='cup'&&game.cupClaimed){say('Чашка уже для гостя');return null;}
-  if((kind==='cup'||kind==='filter')&&game.brewing){say('Сначала заверши пролив');return null;}
+  const blocked=grabBlockReason(kind);
+  if(blocked){say(blocked);return null;}
   const wasAutoPour=kind==='pitcher'&&milkPouring||kind==='water'&&waterPouring;
   if(kind==='dose')game.grinding=false;
   if(kind==='pitcher'){if(game.steaming)game.setMode('heat');milkPouring=false;}
@@ -365,12 +415,13 @@ renderer.domElement.addEventListener('pointerdown',e=>{
   if(!career.active||shiftPaused)return;
   if(menuInspecting){e.preventDefault();setMenuInspection(false);return;}
   if(menuBlend>0)return;
+  setCafeFocus(null);
   if(!ready)return;e.preventDefault();host.focus({preventScroll:true});wakeAudio();
   const x=e.clientX,y=e.clientY;pointers.set(e.pointerId,{x,y});renderer.domElement.setPointerCapture(e.pointerId);
   if(pointers.size>1){endGrab(true);const ps=[...pointers.values()];pinchDistance=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);return;}
   const hit=pick(x,y);
   if(hit){const kind=hit.kind;
-    if(['dose','filter','tamper','cup','pitcher','water'].includes(kind)){const o=kind==='cup'?activeCup:movable[kind];if(o)drag=startGrab(kind,o,x,y);}
+    if(draggableKinds.has(kind)){const o=kind==='cup'?activeCup:movable[kind];if(o)drag=startGrab(kind,o,x,y);}
     else if(kind==='mode')drag={type:'dial',kind,startX:x,startY:y,lastX:x,lastY:y,startAngle:models.knob.rotation.z,startMode:game.mode,tapMode:modeAtPointer(x),moved:false};
     else drag={type:'switch',kind,startX:x,startY:y,lastX:x,lastY:y,moved:false};
   }else{drag={type:'view',startX:x,startY:y,lastX:x,lastY:y,moved:false};if(performance.now()-lastTap<300)cameraHome();lastTap=performance.now();}
@@ -378,7 +429,12 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 renderer.domElement.addEventListener('pointermove',e=>{
   if(!career.active||shiftPaused||menuInspecting||menuBlend>0)return;
   const x=e.clientX,y=e.clientY;
-  if(!pointers.has(e.pointerId)){const hit=pick(x,y);hover=hit?.kind;renderer.domElement.style.cursor=hit?(['dose','filter','tamper','cup','pitcher','water'].includes(hit.kind)?'grab':'pointer'):'grab';return;}
+  if(!pointers.has(e.pointerId)){
+    const hit=pick(x,y);
+    setCafeFocus(e.pointerType==='touch'?null:hit);
+    renderer.domElement.style.cursor=hit&&!draggableKinds.has(hit.kind)?'pointer':'grab';
+    return;
+  }
   pointers.set(e.pointerId,{x,y});
   if(pointers.size>1){const ps=[...pointers.values()],d=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);if(pinchDistance)orbit.targetZoom=T.MathUtils.clamp(orbit.targetZoom*d/pinchDistance,.7,2.5);pinchDistance=d;return;}
   if(!drag)return;
@@ -389,12 +445,14 @@ renderer.domElement.addEventListener('pointermove',e=>{
 });
 function release(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!pointers.size){endGrab(e.type==='pointercancel');pinchDistance=0;}}
 renderer.domElement.addEventListener('pointerup',release);renderer.domElement.addEventListener('pointercancel',release);
-renderer.domElement.addEventListener('wheel',e=>{if(!career.active||shiftPaused||menuInspecting||menuBlend>0)return;e.preventDefault();orbit.targetZoom=T.MathUtils.clamp(orbit.targetZoom-e.deltaY*.001,.7,2.5);},{passive:false});
+renderer.domElement.addEventListener('pointerleave',()=>setCafeFocus(null));
+renderer.domElement.addEventListener('wheel',e=>{if(!career.active||shiftPaused||menuInspecting||menuBlend>0)return;e.preventDefault();setCafeFocus(null);orbit.targetZoom=T.MathUtils.clamp(orbit.targetZoom-e.deltaY*.001,.7,2.5);},{passive:false});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function pauseMachinery(){endGrab(true);game.grinding=false;selectMachineMode('heat',false);audio.stopAll();}
 function setShiftPaused(paused,reset=false){
   if(paused===shiftPaused||(!reset&&(!career?.active||!ready)))return;
   shiftPaused=paused;
+  setCafeFocus(null);
   host.inert=paused;
   if(menuBack)menuBack.inert=paused;
   if(pausePanel)pausePanel.hidden=!paused;
@@ -422,6 +480,7 @@ function cafeKeydown(e){
   const key=e.key.toLowerCase();
   if(menuInspecting){if(key==='m'){e.preventDefault();setMenuInspection(false);}return;}
   if(menuBlend>0)return;
+  setCafeFocus(null);
   if(key==='m'){e.preventDefault();endGrab(true);pointers.clear();pinchDistance=0;clickAction('menu');}
   else if(key==='home')cameraHome();
   else if(key==='+'||key==='=')orbit.targetZoom=Math.min(2.5,orbit.targetZoom+.1);
@@ -513,26 +572,22 @@ async function finishGpuWork(){
     gl.deleteSync(fence);
   }
 }
-async function warmUltra(location,onProgress){
+async function warmScene(worldScene,view,prepareView,onProgress){
   onProgress('Загружаем текстуры…');
   await texturesReady;
   if(!ready)return false;
-  const inCafe=location==='cafe';
-  const worldScene=inCafe?scene:shop.scene,view=inCafe?camera:shop.camera;
-  if(!canvas){
+  if(antialiasing.compile){
     onProgress('Компилируем шейдеры…');
     await nextFrame();
+    if(!ready)return false;
+    prepareView();
+    await antialiasing.compile(worldScene,view);
   }
-  resize();renderBudget.resize(width,height);
-  if(inCafe){
-    cameraHome();
-    orbit.yaw=orbit.targetYaw;orbit.pitch=orbit.targetPitch;orbit.zoom=orbit.targetZoom;orbit.x=orbit.targetX;
-    cameraUpdate();
-  }else shop.resetView();
-  await antialiasing.compile?.(worldScene,view);
   if(!ready)return false;
   onProgress('Готовим первый кадр…');
   await nextFrame();
+  if(!ready)return false;
+  prepareView();
   antialiasing.render(worldScene,view);
   if(antialiasing.reflections){
     // The second frame samples the history created by the first.
@@ -542,14 +597,60 @@ async function warmUltra(location,onProgress){
   if(!canvas)await finishGpuWork();
   return ready;
 }
+function prepareLocationView(inCafe){
+  renderBudget.resize(width,height);
+  if(!inCafe){shop.resetView();return;}
+  cameraHome();
+  orbit.yaw=orbit.targetYaw;orbit.pitch=orbit.targetPitch;orbit.zoom=orbit.targetZoom;orbit.x=orbit.targetX;
+  cameraUpdate();
+}
 export async function openLocation(location,factory,level=profile.quality,onProgress=()=>{}){
   const inCafe=location==='cafe';
   if(!ready||(inCafe?!career.canStart:career.phase!=='menu'))return false;
+  menuPreview=false;
+  camera?.clearViewOffset();
   if(inCafe)prepareCafe(factory);else prepareShop(factory);
   if(inCafe)resetWorktop();
   applyQuality(level,location);
-  if(profile.quality==='ultra'&&!(await warmUltra(location,onProgress)))return false;
+  if(profile.quality==='ultra'){
+    const warmed=await warmScene(inCafe?scene:shop.scene,inCafe?camera:shop.camera,()=>prepareLocationView(inCafe),onProgress);
+    if(!warmed)return false;
+  }
   return inCafe?startShift():enterShop();
+}
+
+export async function showMenuPreview(factory,level,onProgress){
+  if(!ready||career?.phase!=='menu')return false;
+  prepareCafe(factory);
+  // A single backdrop reuses the worktop without running the shift or its frame loop.
+  resetWorktop();
+  applyQuality(level,'cafe');
+  cafe.setOrder('Кофейня закрыта','');
+  const warmed=await warmScene(scene,camera,prepareMenuView,onProgress);
+  if(!warmed||career.phase!=='menu')return false;
+  menuPreview=true;
+  renderer.domElement.setAttribute('aria-hidden','true');
+  host.appendChild(renderer.domElement);
+  return true;
+}
+function prepareMenuView(){
+  renderBudget.resize(width,height);
+  cameraController.update({yaw:.10,pitch:.30,zoom:1.13,focusY:1.18,x:0},width,height);
+  const stacked=width<=575&&width<height;
+  const offsetX=stacked?0:-Math.min(notebook.getBoundingClientRect().right*.47,width*.24);
+  camera.setViewOffset(width,height,offsetX,stacked?height*.24:0,width,height);
+  facadeView?.setEye(camera.position);
+  if(facadeView)visitors.cullPassers(facadeView.intersects);
+  street.update(0,facadeView?.intersects);
+}
+function scheduleMenuPreview(){
+  if(!menuPreview||previewFrame!==null||document.hidden)return;
+  previewFrame=requestAnimationFrame(()=>{
+    previewFrame=null;
+    if(!menuPreview||!ready||career.phase!=='menu')return;
+    prepareMenuView();
+    antialiasing.render(scene,camera);
+  });
 }
 function startShift(){
   if(!career.startShift())return false;
@@ -659,6 +760,7 @@ function showScene(location,label){
   host.setAttribute('data-location',location);
   if(taskHud)taskHud.hidden=location!=='cafe';
   renderer.domElement.setAttribute('aria-label',label);
+  renderer.domElement.removeAttribute('aria-hidden');
   host.appendChild(renderer.domElement);
   resize();resetFrameClock();scheduleFrame();
   host.focus({preventScroll:true});
@@ -668,16 +770,18 @@ function hideScene(){
   setShiftPaused(false,true);
   setMenuInspection(false,true);
   if(taskHud)taskHud.hidden=true;
+  setCafeFocus(null);
   renderer.domElement.remove?.();
   host.setAttribute('data-location','menu');
 }
 function suspendScene(){
+  setCafeFocus(null);
   if(career?.active&&!shiftPaused)pauseMachinery();
   if(shop?.active)shop.suspendInput();
   stopFrames();
   career?.save();
 }
-function resumeScene(){resetFrameClock();scheduleFrame();}
+function resumeScene(){resetFrameClock();scheduleFrame();scheduleMenuPreview();}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendScene();else resumeScene();});
 window.addEventListener?.('pagehide',suspendScene);
 window.addEventListener?.('pageshow',resumeScene);
@@ -751,6 +855,8 @@ function frame(time){
   offerCup();drawState(dt);syncSounds();
   const mode=machineModes[game.mode].label;if(mode!==lastMode){models.setModeLabel(mode);lastMode=mode;}
   const order=!career.active?'Кофейня закрыта':visitors.phase==='collect'?'Спасибо!':visitors.order?.label||'Гость скоро придёт',orderSub=!career.active?'Начни новую смену в меню':visitors.phase==='collect'?'Заказ оплачен':visitors.order?`${recipeNote(visitors.order)} · ${visitors.order.price} ₽`:'Меню — в книжке на стойке';if(order+'|'+orderSub!==lastOrder){cafe.setOrder(order,orderSub);lastOrder=order+'|'+orderSub;}
-  guide();renderCareer();antialiasing.render(scene,camera);
+  guide();renderCareer();if(focusHit)drawCafeFocus();antialiasing.render(scene,camera);
   reportRendering(time);
 }
+new ResizeObserver(resize).observe(host);
+resize();

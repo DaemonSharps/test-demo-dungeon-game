@@ -29,17 +29,19 @@ function element(){
   return {listeners,style:{},classList:{add:noop,remove:noop},clientWidth:1280,clientHeight:900,textContent:'',hidden:false,
     addEventListener(type,fn){const list=listeners.get(type)||[];list.push(fn);listeners.set(type,list);},
     emit(type,data={}){for(const fn of listeners.get(type)||[])fn({type,pointerId:1,clientX:0,clientY:0,preventDefault:noop,stopPropagation:noop,...data});},
-    appendChild:noop,setAttribute:noop,setPointerCapture:noop,focus:noop,
-    getBoundingClientRect(){return {x:0,y:0,left:0,top:0,width:1280,height:900};}
+    appendChild:noop,setAttribute:noop,removeAttribute:noop,setPointerCapture:noop,focus:noop,
+    getBoundingClientRect(){return {x:0,y:0,left:0,top:0,right:1280,bottom:900,width:1280,height:900};}
   };
 }
 const host=element(),status=element(),loading=element(),docEvents=element();
 const taskHud={...element(),hidden:true},taskTitle=element(),taskDetail=element();
+const focusOutline={...element(),hidden:true},notebook=element();
 const menuBack={...element(),hidden:true},menuDescription={...element(),hidden:true};
 const pauseToggle=element(),pausePanel={...element(),hidden:true},resumeButton=element();
 const controlsGuide={open:false};
 const interfaceElements=new Map([['scene',host],['status-text',status],['loading',loading],
   ['cafe-task',taskHud],['cafe-task-title',taskTitle],['cafe-task-detail',taskDetail],
+  ['cafe-focus',focusOutline],['career-menu',notebook],
   ['cafe-menu-back',menuBack],['cafe-menu-description',menuDescription],
   ['pause-toggle',pauseToggle],['shift-pause',pausePanel],['resume-shift',resumeButton],['controls-guide',controlsGuide]]);
 const context2d=()=>new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),font:'16px Arial',measureText(text){return {width:String(text).length*Number(this.font.match(/(\d+)px/)?.[1]||16)*.55};},createLinearGradient(){return {addColorStop:noop};},createRadialGradient(){return {addColorStop:noop};}}, {get(o,k){return k in o?o[k]:noop;},set(o,k,v){o[k]=v;return true;}});
@@ -83,7 +85,7 @@ function cancelPourChecks(kind){
 function awaitOrder(id){for(let i=0;i<1500;i++){if(run(`visitors.canReceive()&&visitors.order?.id==='${id}'`))return;step(.04);}throw new Error(`No waiting order ${id}`);}
 const results=[];
 
-test('the shop can open before the cafe is built and the menu has no canvas or scene updates',async()=>{
+test('the shop can open while the café preview is still being loaded',async()=>{
   assert.equal(run('scene'),null);
   assert.equal(run('shop'),null);
   assert.equal(host.child,undefined);
@@ -97,6 +99,37 @@ test('the shop can open before the cafe is built and the menu has no canvas or s
   assert.equal(run('scene'),null);
 });
 
+test('the menu waits for the selected quality and first cafe frame without starting a shift',async()=>{
+  const pending=[],messages=[];
+  scope.onPreviewProgress=message=>messages.push(message);
+  scope.requestAnimationFrame=callback=>pending.push(callback);
+  try{
+    run('loadingManager.itemStart("menu-texture")');
+    const opening=run('showMenuPreview(createCafeLocation,"high",onPreviewProgress)');
+    assert.equal(run('profile.quality'),'high');
+    assert.deepEqual(messages,['Загружаем текстуры…']);
+    assert.equal(pending.length,0);
+    assert.equal(host.child,null);
+
+    run('loadingManager.itemEnd("menu-texture")');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(pending.length,1);
+    assert.equal(messages.at(-1),'Готовим первый кадр…');
+    assert.equal(host.child,null);
+    pending.shift()();
+    assert.equal(await opening,true);
+    assert.equal(host.child,canvas);
+    assert.equal(pending.length,0);
+    assert.equal(run('career.phase'),'menu');
+    assert.equal(run('visitors.order'),null);
+    assert.equal(run('animationFrame'),null);
+    assert.equal(run('camera.view.enabled'),true);
+  }finally{
+    scope.requestAnimationFrame=noop;
+    run('applyQuality("medium","cafe")');
+  }
+});
+
 test('scene integration: all three drinks, dial gestures, pouring cancellation, and street customer handoff',async()=>{
 run('prepareCafe(createCafeLocation)');
 const glass=run("models.doseCup.getObjectByName('grinder-smoked-bowl').material");
@@ -108,6 +141,7 @@ assert.equal(run('career.phase'),'menu');assert.equal(run('visitors.order'),null
 run('clickAction("power")');assert.equal(run('game.power'),false,'preparation cannot begin in the menu');
 step(2);assert.equal(run('career.snapshot().totals.shifts'),0);
 assert.equal(await openCafe(),true);
+assert.equal(run('camera.view.enabled'),false,'the menu framing does not carry into the shift');
 assert.equal(taskHud.hidden,false);
 assert.equal(taskTitle.textContent,'Включи кофемашину');
 assert.equal(taskDetail.hidden,true);
@@ -128,6 +162,10 @@ assert.ok(tankLiquid.position.y<0&&tankLiquid.material.opacity>tankShell.materia
 const tankBounds=new T.Box3().setFromObject(tankShell),liquidBounds=new T.Box3().setFromObject(tankLiquid);
 assert.ok(tankBounds.containsBox(liquidBounds),'the water volume sits inside the clear shell');
 step(.64);
+event('pointermove',knobPoint());
+assert.equal(focusOutline.hidden,false,'hovering a known interaction outlines the object');
+canvas.emit('pointerleave');
+assert.equal(focusOutline.hidden,true);
 const beforeMenu=run('camera.position.clone()'),menuMount=run('world(cafe.menuCard)');
 const beforeMenuTime=run('career.remaining');
 host.emit('keydown',{key:'m'});
