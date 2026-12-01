@@ -71,8 +71,8 @@ renderCareer(savedCareer);
 
 async function loadLocation(cafe){
   const [app,sceneModule]=await Promise.all([
-    runtime??import('./app.js?v=20261201-menu-scene'),
-    cafe?(cafeFactory?null:import('./cafe-location.js?v=20261201-menu-scene')):
+    runtime??import('./app.js?v=20261201-guest-portraits'),
+    cafe?(cafeFactory?null:import('./cafe-location.js?v=20261201-guest-portraits')):
       (shopFactory?null:import('./shop-experience.js?v=20261201-controls-guide'))
   ]);
   if(!runtime){

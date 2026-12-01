@@ -1,8 +1,9 @@
 /* Café guests keep their scene nodes between visits and shifts. */
 import { DRINKS } from './recipes.js?v=20261129-shifts';
-import { createCustomerLibrary } from './customer-model.js?v=20261201-frame-budget';
+import { createCustomerLibrary, CUSTOMER_PROFILES } from './customer-model.js?v=20261201-guest-portraits';
 
 export const PATIENCE_SECONDS = 40;
+const STREET_ROSTER=['mira','nika','lev','danya','maks','author','timur','rita','oleg','sasha','asya'];
 
 export function createVisitors(T, options = {}) {
   const root = new T.Group();
@@ -37,6 +38,9 @@ export function createVisitors(T, options = {}) {
   const geometries = new Set(), materials = new Map();
   const g = geometry => (geometries.add(geometry), geometry);
   const characters = createCustomerLibrary(T,{canvas:!!options.canvas});
+  const streetRigs=STREET_ROSTER.map(id=>characters.create(CUSTOMER_PROFILES.findIndex(profile=>profile.id===id)));
+  const spareRigs=[];
+  const visitsByProfile=new Map();
   const cylinder = g(new T.CylinderGeometry(1, 1, 1, 12));
   const plane = g(new T.PlaneGeometry(1, 1));
   const cupRing = g(new T.TorusGeometry(.34, .035, 6, 20));
@@ -100,20 +104,27 @@ export function createVisitors(T, options = {}) {
   function makeLeg(side) {
     return {side,hip:new T.Vector3(),knee:new T.Vector3(),ankle:new T.Vector3()};
   }
-  function createGuest(index, ambient=false) {
-    const rig=characters.create(index),profile=rig.profile;
-    const group=new T.Group();group.name=`guest-${profile.name}-${index}`;
-    group.userData.cafeAmbient=ambient;group.userData.cafeVisitorId=index;
+  function assignGuestRig(guest,rig){
+    const {group,index}=guest,profile=rig.profile;
+    if(guest.rig)group.remove(guest.rig.root);
+    guest.rig=rig;guest.profile=profile;guest.name=profile.name;
+    group.name=`guest-${profile.name}-${index}`;
     group.userData.customerProfile=profile.id;group.userData.customerAgeGroup=profile.ageGroup;
     group.userData.customerHeight=profile.height;
-    group.position.copy(entry);group.add(rig.root);root.add(group);
+    group.add(rig.root);
+  }
+  function createGuest(index, rig, ambient=false) {
+    const group=new T.Group();
+    group.userData.cafeAmbient=ambient;group.userData.cafeVisitorId=index;
+    group.position.copy(entry);root.add(group);
     const left=makeArm(-1),right=makeArm(1),legL=makeLeg(-1),legR=makeLeg(1);
     const armParts=[left,right],legParts=[legL,legR];
     const pose={bodyY:0,headTilt:0,headYaw:0,angry:false,arms:armParts,legs:legParts};
-    const actor={group,rig,profile,pose,left,right,legL,legR,bubble:sharedBubble,name:profile.name,index,
+    const actor={group,pose,left,right,legL,legR,bubble:sharedBubble,index,
       order:null,phase:ambient?'ambient':'passing',age:0,walk:0,sit:ambient?1:0,waited:0,angry:false,leftReported:false,
       path:[],armParts,legParts,cup:null,cupStart:new T.Vector3(),onTaken:null,onDone:null,taken:false,
-      ambient,direction:index%2===0?1:-1,seatIndex:-1,visitSerial:-1,visits:0,passes:0};
+      ambient,direction:index%2===0?1:-1,seatIndex:-1,visitSerial:-1};
+    assignGuestRig(actor,rig);
     if(ambient){group.position.set(-6.5,floorY,-10.9);group.rotation.y=-Math.PI/2;actor.cup=makeAmbientCup();root.add(actor.cup);}
     group.userData.cafeRole=ambient?'resident':'passerby';group.userData.cafePhase=actor.phase;
     guests.push(actor);return actor;
@@ -148,7 +159,9 @@ export function createVisitors(T, options = {}) {
   function promote(guest) {
     // The same figure, clothing, skeleton and scene node continue from pavement to counter.
     guest.rig.setDistant(false);
-    guest.order=nextOrder();guest.phase='arriving';guest.age=0;guest.visitSerial=serial++;guest.visits++;guest.waited=0;guest.angry=false;guest.leftReported=false;
+    guest.order=nextOrder();guest.phase='arriving';guest.age=0;guest.visitSerial=serial++;guest.waited=0;guest.angry=false;guest.leftReported=false;
+    const profileId=guest.profile.id;
+    visitsByProfile.set(profileId,(visitsByProfile.get(profileId)??0)+1);
     guest.group.userData.orderId=guest.order.id;guest.group.userData.orderToken=`order-${guest.visitSerial}`;guest.group.userData.cafeRole='customer';
     guest.seatIndex=guests.some(other=>other!==guest&&!other.ambient&&other.seatIndex===0)?1:0;
     guest.group.add(orderOverlay);
@@ -175,9 +188,10 @@ export function createVisitors(T, options = {}) {
       // people still approaching the door, preserving their continuous path.
       const dx=(doorX-guest.group.position.x)*guest.direction;
       if(dx<-.2||dx>22)continue;
-      // Prefer a less-frequent visitor among eligible passers, so all four
-      // persistent appearances have a chance to enter during a shift.
-      const next=serial===0&&guest.index===0?-1:guest.visits*streetEdge*2+dx;
+      // Prioritize less frequent visitors, including when a street slot has
+      // already carried another profile to the counter.
+      const visits=visitsByProfile.get(guest.profile.id)??0;
+      const next=visitsByProfile.size===0&&guest.index===0?-1:visits*streetEdge*2+dx;
       if(next<score){candidate=guest;score=next;}
     }
     return candidate;
@@ -267,11 +281,14 @@ export function createVisitors(T, options = {}) {
     }
     guest.cup.rotation.set(0,guest.group.rotation.y+.1,0);
   }
-  // A bounded set of persistent actors circulates outdoors; no spawning or texture churn per visit.
-  createGuest(6,true);
+  // Only the active street slots are posed or rendered. Reserve models are
+  // prepared with the café, then attached beyond the frontage between passes.
+  createGuest(6,characters.create(CUSTOMER_PROFILES.findIndex(profile=>profile.id==='asya')),true);
+  const initialPasserX=i=>i===0?-7.6:i%2===0?-30+(i-2)*10:24-(i-1)*11;
+  spareRigs.push(...streetRigs.slice(poolSize));
   for(let i=0;i<poolSize;i++){
-    const guest=createGuest(i);
-    startPassing(guest,i===0?-7.6:i%2===0?-30+(i-2)*10:24-(i-1)*11);
+    const guest=createGuest(i,streetRigs[i]);
+    startPassing(guest,initialPasserX(i));
   }
   function updateOrderLayer(guest) {
     const outdoors=guest.group.position.z<doorZ;
@@ -290,7 +307,8 @@ export function createVisitors(T, options = {}) {
     },
     cullPassers(visibleOutside){
       for(const guest of guests){
-        passerCenter.copy(guest.group.position);passerCenter.y+=4.5;
+        passerCenter.copy(guest.group.position);passerCenter.y+=guest.profile.height*.5;
+        passerHalfSize.y=guest.profile.height*.5+.35;
         guest.group.visible=guest.phase!=='passing'||visibleOutside(passerCenter,passerHalfSize);
       }
     },
@@ -312,9 +330,9 @@ export function createVisitors(T, options = {}) {
         guest.age+=dt;
         if(guest.phase==='passing'){
           if(pathMove(guest,dt,2.25+(guest.index%3)*.13)){
-            guest.passes++;
-            // Switch pavement lanes only beyond the café frontage. Both directions
-            // eventually approach the entrance, so no appearance is trapped outside.
+            const nextRig=spareRigs.shift();
+            spareRigs.push(guest.rig);
+            assignGuestRig(guest,nextRig);
             startPassing(guest,guest.direction*streetEdge,-guest.direction);
           }
         }else if(guest.phase==='arriving'){
@@ -381,16 +399,21 @@ export function createVisitors(T, options = {}) {
       return leaveUnserved(active,reason==='timeout'?'timeout':'wrong');
     },
     setOpen(value){open=!!value;if(!open)patienceBar.visible=false;return open;},
-    reset({open:nextOpen=true}={}){
+    reset({open:nextOpen=true,completedShifts=0}={}){
       if(disposed)return false;
       open=!!nextOpen;active=null;doorOpen=false;spawnAfter=.45;clock=0;
       sharedBubble.object.visible=false;patienceBar.visible=false;
       root.add(orderOverlay);
+      visitsByProfile.clear();
+      const offset=completedShifts%streetRigs.length;
+      const roster=streetRigs.slice(offset).concat(streetRigs.slice(0,offset));
+      spareRigs.length=0;spareRigs.push(...roster.slice(poolSize));
       for(const guest of guests){
         if(guest.ambient)continue;
-        finishCup(guest);guest.taken=false;guest.walk=0;guest.visits=0;
+        finishCup(guest);guest.taken=false;guest.walk=0;
         const i=guest.index;
-        startPassing(guest,i===0?-7.6:i%2===0?-30+(i-2)*10:24-(i-1)*11,i%2===0?1:-1);
+        assignGuestRig(guest,roster[i]);
+        startPassing(guest,initialPasserX(i),i%2===0?1:-1);
         arms(guest,0);updateOrderLayer(guest);
       }
       return true;

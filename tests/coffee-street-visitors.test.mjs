@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../games/coffee-ritual/assets/three.module.min.js';
 import { createVisitors } from '../games/coffee-ritual/visitors.js';
+import { CUSTOMER_PROFILES } from '../games/coffee-ritual/customer-model.js';
 import { batchStaticMeshes } from '../games/coffee-ritual/render-quality.js';
 
 // These tests exercise real Three.js actors and walking routes without a renderer.
@@ -66,13 +67,18 @@ test('an Ultra passerby switches to the full body before entering without changi
 test('waiting customers do not stop the street and the actor/texture pool stays bounded', () => {
   let timedOut=0;
   const before=canvasCount,visitors=createVisitors(T,{mobile:false,canvas:false,random:()=>.5,onLeave:event=>{if(event.reason==='timeout')timedOut++;}});
-  const initial=actors(visitors),ids=initial.map(x=>x.uuid).sort(),baseline=counts(visitors.root);
+  const initial=actors(visitors),ids=initial.map(x=>x.uuid).sort(),models=new Map();
   let resets=0,movingPassers=0;const previous=new Map(initial.map(actor=>[actor,actor.position.clone()]));
   step(visitors,180,()=>{
     for(const actor of initial){
       const p=previous.get(actor),distance=actor.position.distanceTo(p);
       if(distance>1){assert.ok(Math.abs(p.x)>33&&Math.abs(actor.position.x)>33,'recycling only beyond frontage');resets++;}
       if(actor.userData.cafeRole==='passerby'&&distance>.01)movingPassers++;
+      if(!actor.userData.cafeAmbient){
+        const profile=actor.userData.customerProfile,body=actor.getObjectByName('customer-body');
+        if(models.has(profile))assert.equal(body,models.get(profile),'the roster reuses each model between street passes');
+        else models.set(profile,body);
+      }
       p.copy(actor.position);
     }
     assert.ok(visitors.visitorCount<=2);assert.equal(visitors.actorCount,7);
@@ -81,7 +87,7 @@ test('waiting customers do not stop the street and the actor/texture pool stays 
   assert.ok(timedOut>=2,'unserved customers leave while the street keeps moving');
   assert.ok(visitors.waitingCount<=1);assert.ok(visitors.pedestrianCount>=4);
   assert.deepEqual(actors(visitors).map(x=>x.uuid).sort(),ids);
-  assert.deepEqual(counts(visitors.root),baseline);assert.equal(canvasCount-before,1);
+  assert.equal(models.size,CUSTOMER_PROFILES.length);assert.equal(canvasCount-before,1);
   visitors.dispose();
 });
 
@@ -155,13 +161,13 @@ test('repeated orders preserve cup ownership, exit through the door, and recycle
 });
 
 
-test('all four appearances can enter within a shift, and a child keeps the cup in its hand', () => {
+test('compact shifts rotate all eleven counter guests, and the child keeps the cup in hand', () => {
   const visitors=createVisitors(T,{compact:true,canvas:true,random:()=>0}),scene=new T.Scene();scene.add(visitors.root);
-  const initial=actors(visitors).filter(actor=>!actor.userData.cafeAmbient),seen=new Set(),cups=[];
+  const initial=actors(visitors).filter(actor=>!actor.userData.cafeAmbient),seen=new Set();
   assert.equal(new Set(initial.map(actor=>actor.userData.customerProfile)).size,4);
   const child=initial.find(actor=>actor.userData.customerAgeGroup==='child');
   assert.ok(child);assert.ok(child.userData.customerHeight<Math.min(...initial.filter(actor=>actor!==child).map(actor=>actor.userData.customerHeight)));
-  let childHeld=false,childTook=false;
+  const childName=CUSTOMER_PROFILES.find(profile=>profile.ageGroup==='child').name;
   for(let time=.05;time<=240;time+=.05){
     visitors.update(.05,time);
     if(visitors.canReceive()){
@@ -171,19 +177,29 @@ test('all four appearances can enter within a shift, and a child keeps the cup i
       assert.ok(bar?.visible,'the waiting guest carries the visible patience bar');
       assert.ok(bar.getWorldPosition(new T.Vector3()).y>guest.position.y+guest.userData.customerHeight);
       const cup=new T.Group();cup.position.set(5,.12,.3);cup.userData={drinkReady:true,drinkId:visitors.order.id};scene.add(cup);
-      assert.equal(visitors.offer(cup,()=>{if(guest===child)childTook=true;}),true);cups.push({guest,cup});
+      assert.equal(visitors.offer(cup),true);
     }
-    for(const {guest,cup} of cups){
-      if(guest!==child||!cup.parent||!['toSeat','seated','standing','leaving'].includes(guest.userData.cafePhase))continue;
-      scene.updateMatrixWorld(true);
-      const hand=guest.getObjectByName('handL');assert.ok(hand);
-      const hp=hand.getWorldPosition(new T.Vector3()),cp=cup.getWorldPosition(new T.Vector3());
-      assert.ok(hp.distanceTo(cp)<.45,'held cup follows the scaled skeleton hand');
-      assert.ok(Number.isFinite(cp.x+cp.y+cp.z));childHeld=true;
-    }
-    if(seen.size===4&&childHeld&&childTook)break;
   }
-  assert.equal(seen.size,4,'women, man and child can all become customers');
-  assert.equal(childHeld,true);assert.equal(childTook,true);
+  assert.ok(seen.size>initial.length,'new profiles can enter beyond the four starting slots');
+  const firstCustomers=new Set();
+  for(let completedShifts=0;completedShifts<CUSTOMER_PROFILES.length;completedShifts++){
+    visitors.reset({completedShifts});
+    for(let time=.05;time<21&&!visitors.canReceive();time+=.05)visitors.update(.05,time);
+    assert.ok(visitors.canReceive());
+    firstCustomers.add(visitors.currentName);
+    if(visitors.currentName===childName){
+      const guest=initial.find(actor=>actor.userData.cafePhase==='waiting');
+      const cup=new T.Group();cup.position.set(5,.12,.3);cup.userData={drinkReady:true,drinkId:visitors.order.id};scene.add(cup);
+      let taken=false;
+      assert.equal(visitors.offer(cup,()=>{taken=true;}),true);
+      step(visitors,2);
+      assert.equal(taken,true);
+      assert.equal(guest.userData.cafePhase,'toSeat');
+      scene.updateMatrixWorld(true);
+      const hand=guest.getObjectByName('handL').getWorldPosition(new T.Vector3());
+      assert.ok(hand.distanceTo(cup.getWorldPosition(new T.Vector3()))<.45,'held cup follows the scaled skeleton hand');
+    }
+  }
+  assert.deepEqual([...firstCustomers].sort(),CUSTOMER_PROFILES.map(profile=>profile.name).sort());
   visitors.dispose();
 });

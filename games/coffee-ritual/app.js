@@ -543,7 +543,7 @@ function visitorLeft(event){
 }
 function resetWorktop(){
   pauseMachinery();pointers.clear();pinchDistance=0;tweens.length=0;
-  visitors.reset({open:false});
+  visitors.reset({open:false,completedShifts:career.snapshot().totals.shifts});
   if(activeCup&&!activeCup.userData.cafeVisitorOwned){activeCup.removeFromParent();activeCup.getObjectByName('espresso-surface')?.material.dispose();}
   game.reset();milkPouring=false;waterPouring=false;
   for(const [kind,object] of Object.entries(movable)){setWorld(object,homes[kind]);object.rotation.set(0,0,0);}
