@@ -41,7 +41,7 @@ const SHORT_NAMES={
 
 export function createShopScene(T,{canvas=false}={}){
   const root=new T.Group();root.name='grocery-store';
-  const geometries=new Set(),materials=new Set(),textures=new Set();
+  const geometries=new Set(),materials=new Set(),textures=new Set(),signMaps=new Map();
   const interactiveRoots=[],pickOccluders=[],colliders=[],pools=new Map(),dummy=new T.Object3D();
   const ownedGeometry=value=>(geometries.add(value),value);
   const boxGeometry=ownedGeometry(new T.BoxGeometry(1,1,1));
@@ -126,12 +126,15 @@ export function createShopScene(T,{canvas=false}={}){
   function group(name,x=0,y=0,z=0,rotation=0,parent=root){
     const object=new T.Group();object.name=name;object.position.set(x,y,z);object.rotation.y=rotation;parent.add(object);return object;
   }
-  function texture(name,width,height,paint){
+  function texture(name,width,height,paint,{print=false}={}){
     const image=document.createElement('canvas');image.width=width;image.height=height;
     const context=image.getContext('2d');if(!context)throw new Error('The shop requires a 2D canvas context');
     if(paint)paint(context,width,height);
     const map=new T.CanvasTexture(image);map.name=`shop-${name}`;map.colorSpace=T.SRGBColorSpace;
-    map.minFilter=T.LinearFilter;map.magFilter=T.LinearFilter;map.generateMipmaps=false;textures.add(map);
+    map.minFilter=print?T.LinearMipmapLinearFilter:T.LinearFilter;
+    map.magFilter=T.LinearFilter;map.generateMipmaps=print;
+    if(print)map.userData.minimumAnisotropy=4;
+    textures.add(map);
     return {map,context,image};
   }
   function flat(parent,map,width,height,x=0,y=0,z=0,extra={}){
@@ -139,28 +142,31 @@ export function createShopScene(T,{canvas=false}={}){
     face.castShadow=false;face.receiveShadow=false;return face;
   }
   function sign(parent,text,subtitle,width,height,x,y,z,{background='#e9e2d2',color='#355340',border=false}={}){
-    const longest=Math.max(width,height);
-    const density=Math.min(1536/longest,Math.max(360,448/longest));
-    const draw=texture('sign-'+text,Math.round(width*density),Math.round(height*density),(c,w,h)=>{
-      c.fillStyle=background;c.fillRect(0,0,w,h);
-      const inset=Math.min(w,h)*.08;
-      if(border){
-        c.strokeStyle=color;c.lineWidth=Math.max(1,inset*.13);
-        c.strokeRect(inset,inset,w-2*inset,h-2*inset);
-      }
-      c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;
-      function line(value,position,nominal,weight){
-        c.font=`${weight} ${nominal}px Arial, sans-serif`;
-        const ratio=(w-4*inset)/Math.max(1,c.measureText(value).width);
-        c.font=`${weight} ${Math.min(1,ratio)*nominal}px Arial, sans-serif`;
-        c.fillText(value,w/2,h*position);
-      }
-      line(text,subtitle?.34:.51,h*(subtitle?.44:.59),600);
-      if(subtitle)line(subtitle,.73,h*.23,400);
-    });
-    draw.map.minFilter=T.LinearMipmapLinearFilter;
-    draw.map.generateMipmaps=true;
-    const face=flat(parent,draw.map,width,height,x,y,z);
+    const key=JSON.stringify([text,subtitle,width,height,background,color,border]);
+    let map=signMaps.get(key);
+    if(!map){
+      const longest=Math.max(width,height);
+      const density=Math.min(1536/longest,Math.max(360,448/longest));
+      map=texture('sign-'+text,Math.round(width*density),Math.round(height*density),(c,w,h)=>{
+        c.fillStyle=background;c.fillRect(0,0,w,h);
+        const inset=Math.min(w,h)*.08;
+        if(border){
+          c.strokeStyle=color;c.lineWidth=Math.max(1,inset*.13);
+          c.strokeRect(inset,inset,w-2*inset,h-2*inset);
+        }
+        c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;
+        function line(value,position,nominal,weight){
+          c.font=`${weight} ${nominal}px Arial, sans-serif`;
+          const ratio=(w-4*inset)/Math.max(1,c.measureText(value).width);
+          c.font=`${weight} ${Math.min(1,ratio)*nominal}px Arial, sans-serif`;
+          c.fillText(value,w/2,h*position);
+        }
+        line(text,subtitle?.34:.51,h*(subtitle?.51:.59),700);
+        if(subtitle)line(subtitle,.75,h*.32,600);
+      },{print:true}).map;
+      signMaps.set(key,map);
+    }
+    const face=flat(parent,map,width,height,x,y,z);
     face.name='shop-sign-'+text;
     return face;
   }
@@ -304,17 +310,17 @@ export function createShopScene(T,{canvas=false}={}){
   function packLabel(sku){
     if(labelMaps.has(sku))return labelMaps.get(sku);
     const [title,pack]=SHORT_NAMES[sku],isCoffee=sku.startsWith('beans'),isWater=sku.startsWith('water');
-    const palette=isCoffee?'#375846':isWater?'#4d7480':'#76917b';
+    const palette=isCoffee?'#244835':isWater?'#2f5560':'#395744';
     const t=texture(sku+'-label',384,448,(c,w,h)=>{
       c.fillStyle=isCoffee?'#f3e9d4':'#f3f1e7';c.fillRect(0,0,w,h);
-      c.fillStyle=palette;c.fillRect(0,0,w,90);c.fillStyle='#fff8e9';c.textAlign='center';c.textBaseline='middle';c.font='600 44px Georgia, serif';c.fillText('ЛИСТ',w/2,47);
-      c.fillStyle=palette;c.font=`600 ${isCoffee?36:48}px Arial, sans-serif`;
-      if(isCoffee){c.fillText('КОФЕ',w/2,157);c.font='31px Arial, sans-serif';c.fillText('в зёрнах',w/2,204);}
-      else c.fillText(title.toUpperCase(),w/2,175);
-      c.strokeStyle=palette;c.lineWidth=4;c.beginPath();c.ellipse(w/2,276,25,43,.5,0,TAU);c.stroke();c.beginPath();c.moveTo(w/2-13,305);c.quadraticCurveTo(w/2+20,276,w/2+12,247);c.stroke();
-      c.font='600 44px Arial, sans-serif';c.fillText(pack,w/2,374);
-      c.font='20px Arial, sans-serif';c.fillText(isCoffee?'СВЕЖАЯ ОБЖАРКА':isWater?'ПИТЬЕВАЯ · БЕЗ ГАЗА':'ФЕРМЕРСКОЕ · 3,2%',w/2,420,w-25);
-    });labelMaps.set(sku,t.map);return t.map;
+      c.fillStyle=palette;c.fillRect(0,0,w,90);c.fillStyle='#fff8e9';c.textAlign='center';c.textBaseline='middle';c.font='700 54px Georgia, serif';c.fillText('ЛИСТ',w/2,47);
+      c.fillStyle=palette;c.font=`700 ${isCoffee?90:72}px Arial, sans-serif`;
+      if(isCoffee){c.fillText('КОФЕ',w/2,150);c.font='600 50px Arial, sans-serif';c.fillText('в зёрнах',w/2,222);}
+      else c.fillText(title.toUpperCase(),w/2,172,w-36);
+      c.strokeStyle=palette;c.lineWidth=6;c.beginPath();c.ellipse(w/2,283,20,33,.5,0,TAU);c.stroke();c.beginPath();c.moveTo(w/2-10,307);c.quadraticCurveTo(w/2+16,283,w/2+9,259);c.stroke();
+      c.font='700 63px Arial, sans-serif';c.fillText(pack,w/2,367);
+      c.font='600 26px Arial, sans-serif';c.fillText(isCoffee?'СВЕЖАЯ ОБЖАРКА':isWater?'ПИТЬЕВАЯ · БЕЗ ГАЗА':'ФЕРМЕРСКОЕ · 3,2%',w/2,421,w-25);
+    },{print:true});labelMaps.set(sku,t.map);return t.map;
   }
   function makeProduct(sku){
     const product=productById(sku);if(!product)throw new Error('Unknown grocery product: '+sku);
@@ -324,7 +330,7 @@ export function createShopScene(T,{canvas=false}={}){
       box(item,paper,0,.135*size,0,.19*size,.27*size,.105*size);
       const fold=box(item,paperDark,0,.284*size,0,.191*size,.035*size,.08*size);fold.rotation.z=.015;
       box(item,paperDark,0,.019*size,0,.192*size,.026*size,.108*size);
-      flat(item,packLabel(sku),.145*size,.18*size,0,.151*size,.054*size);
+      flat(item,packLabel(sku),.158*size,.205*size,0,.151*size,.054*size);
       item.userData.packHeight=.30*size;
     }else if(sku.startsWith('water')){
       cylinder(item,waterBody,0,.19,0,.16,.34);
@@ -352,7 +358,7 @@ export function createShopScene(T,{canvas=false}={}){
     for(const part of model.children){
       const stock=new T.InstancedMesh(part.geometry,part.material,copies);stock.name=`${sku}-stock-part`;
       for(let i=0;i<copies;i++)stock.setMatrixAt(i,new T.Matrix4().makeTranslation((i-(copies-1)/2)*spread/scale,0,0).multiply(part.matrix));
-      stock.instanceMatrix.needsUpdate=true;stock.castShadow=true;stock.receiveShadow=true;stock.computeBoundingBox();stock.computeBoundingSphere();display.add(stock);
+      stock.instanceMatrix.needsUpdate=true;stock.castShadow=part.castShadow;stock.receiveShadow=part.receiveShadow;stock.computeBoundingBox();stock.computeBoundingSphere();display.add(stock);
     }
     action(display,'product',sku);
     const label=group(`price-${sku}`,x,y-.055,parent.name==='open-dairy-refrigerator'?.756:.459,0,parent);
@@ -700,7 +706,7 @@ export function createShopScene(T,{canvas=false}={}){
     basket.userData.itemCount=[...counts.values()].reduce((a,b)=>a+b,0);basket.userData.visibleItems=visible.length;
   }
   // A label physically attached to the basket gives quiet, transient feedback.
-  const basketLabel=texture('basket-message',768,203,(c,w,h)=>{c.fillStyle='#e5e8d7';c.fillRect(0,0,w,h);});
+  const basketLabel=texture('basket-message',768,203,null,{print:true});
   // A rigid card clips onto the upper front rim. Its backing and ink sit beyond
   // the basket bars and above the lower viewport edge, even in a narrow view.
   box(basketFrame,green,0,.445,.298,.710,.205,.018).name='basket-message-backing';
@@ -710,14 +716,8 @@ export function createShopScene(T,{canvas=false}={}){
   function setMessage(value){
     if(disposed)return;message=String(value||'');const c=basketLabel.context,{width,height}=basketLabel.image;
     c.fillStyle='#e6e9d9';c.fillRect(0,0,width,height);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#315746';
-    c.font='600 34px Arial, sans-serif';
-    const words=(message||'Корзина').split(/\s+/),lines=[];let line='';
-    for(const word of words){
-      const candidate=line?line+' '+word:word;
-      if(c.measureText(candidate).width>706&&line){lines.push(line);line=word;}else line=candidate;
-    }
-    if(line)lines.push(line);
-    if(lines.length>2){let last=lines.slice(1).join(' ');while(last.length&&c.measureText(last+'…').width>706)last=last.slice(0,-1);lines[1]=last.trimEnd()+'…';lines.length=2;}
+    c.font='700 50px Arial, sans-serif';
+    const lines=wrappedLines(c,message||'Корзина',width*.92);
     lines.forEach((text,index)=>c.fillText(text,width/2,lines.length===1?height*.5:height*(.34+index*.32)));basketLabel.map.needsUpdate=true;
   }
   setMessage('');

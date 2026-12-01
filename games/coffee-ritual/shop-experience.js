@@ -1,4 +1,4 @@
-import {createShopScene} from './shop-scene.js?v=20261201-controls-guide';
+import {createShopScene} from './shop-scene.js?v=20261202-shop-print';
 import {createStreet} from './street.js?v=20261130-warmup';
 import {captureRoomProbe} from './reflection-probe.js?v=20261130-session';
 import {productById,quoteCart} from './shop-catalog.js?v=20261129-shop';

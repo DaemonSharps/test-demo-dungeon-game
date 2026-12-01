@@ -51,6 +51,27 @@ test('the store encloses its walkable volume and all seven product aisles are re
   shop.dispose();
 });
 
+test('printed shop text uses mipmaps and repeated shelf prices share a texture',()=>{
+  textDraws.length=0;
+  const shop=createShopScene(T),shelf=shop.root.getObjectByName('coffee-shelf');
+  const prices=shelf.children.filter(object=>object.name==='price-beans-1000')
+    .map(row=>row.children.find(object=>object.name.startsWith('shop-sign-')).material.map);
+  assert.equal(prices.length,2);
+  assert.equal(prices[0],prices[1]);
+  const pack=shelf.getObjectByName('shop-display-beans-1000').children.find(object=>object.material.map);
+  const basket=shop.basket.getObjectByName('basket-message-card');
+  for(const map of [prices[0],pack.material.map,basket.material.map]){
+    assert.equal(map.minFilter,T.LinearMipmapLinearFilter);
+    assert.equal(map.generateMipmaps,true);
+    assert.equal(map.userData.minimumAnisotropy,4);
+  }
+  assert.equal(pack.castShadow,false);
+  assert.match(textDraws.find(([text])=>text==='КОФЕ').font,/^700 90px /);
+  assert.match(textDraws.find(([text])=>text==='Корзина').font,/^700 50px /);
+  assert.equal(shop.root.getObjectByName('shop-patterned-tile-inlay').material.map.generateMipmaps,false);
+  shop.dispose();
+});
+
 test('shop fixtures meet at their edges, and the fruit labels remain in front',()=>{
   const shop=createShopScene(T);
   const isBoard=object=>object.isMesh&&object.geometry.type==='BoxGeometry';

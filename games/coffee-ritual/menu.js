@@ -71,9 +71,9 @@ renderCareer(savedCareer);
 
 async function loadLocation(cafe){
   const [app,sceneModule]=await Promise.all([
-    runtime??import('./app.js?v=20261201-guest-portraits'),
+    runtime??import('./app.js?v=20261202-shop-print'),
     cafe?(cafeFactory?null:import('./cafe-location.js?v=20261201-guest-portraits')):
-      (shopFactory?null:import('./shop-experience.js?v=20261201-controls-guide'))
+      (shopFactory?null:import('./shop-experience.js?v=20261202-shop-print'))
   ]);
   if(!runtime){
     app.connectMenu({career,onCareerChange:renderCareer,onFpsChange(value){fps=value;updateFps();}});

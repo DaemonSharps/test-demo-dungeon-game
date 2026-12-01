@@ -89,12 +89,16 @@ export function applyQuality(level,location=shop?.active?'shop':'cafe'){
     atmosphere.root.visible=profile.quality!=='low';
   }
   surfaces.apply(worldScene);
-  const anisotropy=Math.min(renderer.capabilities?.getMaxAnisotropy?.()??1,(profile.quality==='ultra'||profile.quality==='high')?8:profile.quality==='medium'?4:1);
+  const maxAnisotropy=renderer.capabilities?.getMaxAnisotropy?.()??1;
+  const anisotropy=(profile.quality==='ultra'||profile.quality==='high')?8:profile.quality==='medium'?4:1;
   const textures=new Set();
   worldScene.traverse(object=>{
     for(const material of Array.isArray(object.material)?object.material:[object.material]){
       for(const map of [material?.map,material?.roughnessMap,material?.normalMap,material?.bumpMap]){
-        if(map?.image&&!textures.has(map)){textures.add(map);if(map.anisotropy!==anisotropy){map.anisotropy=anisotropy;map.needsUpdate=true;}}
+        if(!map?.image||textures.has(map))continue;
+        textures.add(map);
+        const samples=Math.min(maxAnisotropy,Math.max(anisotropy,map.userData.minimumAnisotropy??1));
+        if(map.anisotropy!==samples){map.anisotropy=samples;map.needsUpdate=true;}
       }
     }
   });
