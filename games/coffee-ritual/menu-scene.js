@@ -1,7 +1,7 @@
 import * as T from './assets/three.module.min.js';
 import {CanvasRenderer} from './canvas-renderer.js?v=20261201-frame-budget';
 import {createGameRenderer} from './renderer-setup.js?v=20261130-perf';
-import {createModels} from './models.js?v=20261201-menu-scene';
+import {createModels} from './models.js?v=20261202-ultra-aa';
 
 const TAU=Math.PI*2;
 

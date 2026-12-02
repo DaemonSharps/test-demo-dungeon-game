@@ -49,7 +49,7 @@ test('the four manual levels have explicit WebGL and Canvas budgets',()=>{
     low:{ratio:.75,pixels:550000,shadow:0,fps:null,canvasRatio:.65,canvasPixels:420000},
     medium:{ratio:1.25,pixels:1450000,shadow:768,fps:null,canvasRatio:1,canvasPixels:950000},
     high:{ratio:2,pixels:2400000,shadow:1536,fps:60,canvasRatio:2.5,canvasPixels:3000000},
-    ultra:{ratio:1.5,pixels:2400000,shadow:2048,fps:60,canvasRatio:2.5,canvasPixels:3000000}
+    ultra:{ratio:2,pixels:2560*1440,shadow:2048,fps:60,canvasRatio:2.5,canvasPixels:3000000}
   };
   for(const [quality,settings] of Object.entries(expected))for(const canvas of [false,true]){
     const profile=qualityProfile({quality,pixelRatio:4,canvas});
@@ -58,8 +58,9 @@ test('the four manual levels have explicit WebGL and Canvas budgets',()=>{
     assert.equal(profile.maxPixelRatio,canvas?settings.canvasRatio:settings.ratio);
     assert.equal(profile.maxPixels,canvas?settings.canvasPixels:settings.pixels);
     assert.equal(profile.shadowSize,settings.shadow);assert.equal(profile.targetFps,settings.fps);
-    assert.equal(profile.maxSamples,quality==='high'?4:0);
-    assert.equal(profile.antialias,quality==='high'?'msaa-fxaa':quality==='low'?'direct':'fxaa');
+    const multisample=quality==='high'||quality==='ultra';
+    assert.equal(profile.maxSamples,multisample?4:0);
+    assert.equal(profile.antialias,multisample?'msaa-fxaa':quality==='low'?'direct':'fxaa');
     const renderer=recordingRenderer(),budget=createRenderBudget(renderer,profile);
     for(const [width,height] of [[390,844],[844,390],[1920,1080],[3840,2160]]){
       budget.resize(width,height);assertBudget(renderer,profile);

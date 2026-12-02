@@ -96,9 +96,12 @@ if (cafeTraceEnabled) {
 }
 `;
 
-export function createScreenReflections(T) {
+export function createScreenReflections(T,samples=0) {
   const makeTarget = () => new T.WebGLRenderTarget(1,1,{
-    type:T.HalfFloatType, colorSpace:T.LinearSRGBColorSpace,
+    // Both halves become the sampled history on alternate frames. Their HDR
+    // colour and matching DEPTH_COMPONENT24 must resolve together after the draw.
+    type:T.HalfFloatType, colorSpace:T.LinearSRGBColorSpace, samples,
+    resolveDepthBuffer:true, resolveStencilBuffer:false,
     depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
   });
   let output=makeTarget(),history=makeTarget(),historyScene=null;
@@ -120,17 +123,30 @@ export function createScreenReflections(T) {
       for(const material of Array.isArray(object.material)?object.material:[object.material]){
         if(!material?.isMeshStandardMaterial||originals.has(material))continue;
         const reflective=material.userData.screenReflection===true;
-        if(!reflective&&!object.receiveShadow)continue;
+        const thinGlass=material.userData.thinGlass===true;
+        if(!reflective&&!thinGlass&&!object.receiveShadow)continue;
         const compile=material.onBeforeCompile,cacheKey=material.customProgramCacheKey;
         originals.set(material,{compile,cacheKey});
         const key=cacheKey.call(material);
         const contact=material.userData.screenContact===true;
         const suffix=reflective?(contact?'-cafe-soft-ssr-contact':'-cafe-soft-ssr'):'-cafe-soft';
-        material.customProgramCacheKey=()=>key+suffix;
+        material.customProgramCacheKey=()=>key+suffix+(thinGlass?'-thin-glass':'');
         material.onBeforeCompile=function(shader,renderer){
           compile.call(this,shader,renderer);
           shader.fragmentShader=shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',shadowChunk);
           shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',litFragment);
+          if(thinGlass){
+            // The clear shell has no depth in the history buffer. Its highlight comes
+            // from the filtered room probe, while the beans show through the tint.
+            shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+              float grazing = 1.0 - saturate(abs(dot(normal,geometryViewDir)));
+              float coverage = mix(diffuseColor.a * 0.42,0.5,grazing * grazing * grazing);
+              // Alpha blending attenuates the tint. Preserve the reflected light,
+              // splitting its contribution between the two faces of the glass.
+              outgoingLight = totalDiffuse + totalSpecular * (0.5 / coverage);
+              diffuseColor.a = coverage;
+              #include <opaque_fragment>`);
+          }
           if(reflective){
             Object.assign(shader.uniforms,uniforms);
             const contactDefine=contact?'#define CAFE_SURFACE_CONTACT\n':'';

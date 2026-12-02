@@ -36,7 +36,9 @@ export function createReferenceGrinder(T, h) {
     new T.Vector2(0, .27)
   ];
   mesh(new T.LatheGeometry(baseProfile, 40), base, grinder);
-  cylinder(grinder, .535, .538, .39, satin, 0, .445, 0, 48);
+  const bandSteel = satin.clone();
+  Object.assign(bandSteel.userData, { polishedMetal: true, screenReflection: false, ultraRoughness: .28 });
+  cylinder(grinder, .535, .538, .39, bandSteel, 0, .445, 0, 48).name = 'grinder-steel-band';
   const lowerSeam = torus(grinder, .533, .009, edge, 0, .252, 0); lowerSeam.rotation.x = Math.PI / 2;
   const upperSeam = torus(grinder, .532, .009, chrome, 0, .638, 0); upperSeam.rotation.x = Math.PI / 2;
   const bodyProfile = [
@@ -90,12 +92,12 @@ export function createReferenceGrinder(T, h) {
   doseCup.userData.emptyY = .095; doseCup.userData.fullY = .50;
   doseCup.userData.innerRadius = .478;
 
-  cylinder(doseCup, .501, .491, .055, satin, 0, .034, 0, 48);
+  cylinder(doseCup, .501, .491, .055, bandSteel, 0, .034, 0, 48);
   // A thin smoked shell shows the beans and picks up the room reflections.
   // Three.js volume transmission would redraw all opaque objects for this cup.
   const glass = new T.MeshStandardMaterial({ color: '#92979b', roughness: .17, metalness: .02,
     transparent: true, opacity: .23, depthWrite: false, side: T.DoubleSide });
-  Object.assign(glass.userData,{surface:'glass',screenReflection:true});
+  Object.assign(glass.userData,{surface:'glass',thinGlass:true});
   const wall = mesh(new T.CylinderGeometry(.552, .517, .76, 48, 1, true), glass, doseCup, 0, .43, 0);
   wall.name = 'grinder-smoked-bowl'; wall.castShadow = false;
   const glassEdge = mat('#afb5b8', .19, .14, { transparent: true, opacity: .48, depthWrite: false });
@@ -106,7 +108,7 @@ export function createReferenceGrinder(T, h) {
   const grinderRotor = new T.Group(); grinderRotor.name = 'grinder-rotor';
   grinderRotor.position.y = .079; doseCup.add(grinderRotor);
   cylinder(grinderRotor, .063, .073, .062, chrome, 0, .016, 0, 24);
-  const blade = box(grinderRotor, .64, .019, .105, .018, satin, 0, .020, 0); blade.rotation.y = .24;
+  const blade = box(grinderRotor, .64, .019, .105, .018, bandSteel, 0, .020, 0); blade.rotation.y = .24;
 
   const beans = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), beanMaterial, 72);
   beans.name = 'bowl-coffee-beans'; beans.castShadow = true; beans.receiveShadow = true;

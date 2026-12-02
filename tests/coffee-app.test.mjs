@@ -107,6 +107,23 @@ test('the first shop frame is prepared without loading the café',async()=>{
   assert.equal(run('scene'),null);
 });
 
+test('the pitcher walls shade continuously across the UV seam at the spout',()=>{
+  const {milkPitcher}=createModels(T);
+  for(const name of ['pitcher-outer-steel','pitcher-inner-steel']){
+    const {uv,normal}=milkPitcher.getObjectByName(name).geometry.attributes;
+    const firstAtHeight=new Map();
+    for(let i=0;i<uv.count;i++){
+      if(uv.getX(i)===0)firstAtHeight.set(uv.getY(i),i);
+      if(uv.getX(i)!==1)continue;
+      const first=firstAtHeight.get(uv.getY(i));
+      const left=new T.Vector3().fromBufferAttribute(normal,first);
+      const right=new T.Vector3().fromBufferAttribute(normal,i);
+      assert.ok(left.dot(right)>.99999,name);
+    }
+    assert.ok(firstAtHeight.size>1);
+  }
+});
+
 test('the menu asset set builds four display objects with the grinder assembled',()=>{
   const {root,machine,grinder,milkBottle,portafilter}=createModels(T,{menuOnly:true});
   assert.deepEqual(new Set(root.children),new Set([machine,grinder,milkBottle,portafilter]));
@@ -117,7 +134,13 @@ test('the menu asset set builds four display objects with the grinder assembled'
 test('scene integration: all three drinks, dial gestures, pouring cancellation, and street customer handoff',async()=>{
 run('prepareCafe(createCafeLocation)');
 const glass=run("models.doseCup.getObjectByName('grinder-smoked-bowl').material");
-assert.equal(glass.userData.screenReflection,true);
+assert.equal(glass.userData.thinGlass,true);
+assert.notEqual(glass.userData.screenReflection,true,'the hopper reflects the stable room probe');
+for(const name of ['pitcher-outer-steel','grinder-steel-band']){
+  const metal=run(`models.root.getObjectByName('${name}').material`);
+  assert.equal(metal.userData.polishedMetal,true);
+  assert.notEqual(metal.userData.screenReflection,true);
+}
 assert.equal(glass.transparent,true);
 assert.ok(glass.opacity<.3);
 assert.equal(glass.transmission??0,0,'thin glass must avoid a second opaque-scene draw');

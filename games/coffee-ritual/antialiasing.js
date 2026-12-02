@@ -1,4 +1,4 @@
-import {createScreenReflections} from './screen-reflections.js?v=20261130-perf';
+import {createScreenReflections} from './screen-reflections.js?v=20261202-ultra-aa';
 import {FXAAShader} from './assets/FXAAShader.js';
 import {OutputShader} from './assets/OutputShader.js';
 
@@ -67,6 +67,7 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
   const size=new T.Vector2();
   let toneMapping=null,colorSpace=null,disposed=false;
 
+  const supportedSamples=Math.max(0,...availableSamples);
   let reflections=null,direct=false;
   function setQuality(level){
     if(disposed)return;
@@ -78,11 +79,11 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
     }
     direct=nextDirect;
     if(level==='ultra'&&!reflections){
-      reflections=createScreenReflections(T);
+      reflections=createScreenReflections(T,supportedSamples);
       sceneTarget.setSize(1,1);
     }
     if(level!=='ultra'&&reflections){reflections.dispose();reflections=null;}
-    const samples=level==='high'?Math.max(0,...availableSamples):0;
+    const samples=level==='high'?supportedSamples:0;
     if(sceneTarget.samples!==samples){sceneTarget.dispose();sceneTarget.samples=samples;}
   }
   function syncOutput(){
@@ -101,8 +102,8 @@ export function createSceneAntialiasing(T,renderer,{quality='medium'}={}) {
   return {
     setQuality,
     get reflections(){return !!reflections;},
-    get mode(){return direct?'direct':sceneTarget.samples?'msaa-fxaa':'fxaa';},
-    get samples(){return sceneTarget.samples;},
+    get mode(){return direct?'direct':this.samples?'msaa-fxaa':'fxaa';},
+    get samples(){return reflections?supportedSamples:sceneTarget.samples;},
     compile(scene,camera){
       if(direct)return renderer.compileAsync(scene,camera);
       renderer.getDrawingBufferSize(size);

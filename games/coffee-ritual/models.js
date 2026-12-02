@@ -1,6 +1,6 @@
 /* Procedural objects for Coffee Ritual. All geometry is original and generated locally. */
-import {createReferenceGrinder} from './models/reference-grinder.js?v=20261130-perf';
-import {createReferencePitcher} from './models/reference-pitcher.js?v=20261130-refined';
+import {createReferenceGrinder} from './models/reference-grinder.js?v=20261202-ultra-aa';
+import {createReferencePitcher} from './models/reference-pitcher.js?v=20261202-ultra-aa';
 import {createCoffeeGrounds} from './coffee-grounds.js?v=20261129-room-materials';
 export function createModels(T,{menuOnly=false}={}) {
   const root = new T.Group();

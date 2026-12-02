@@ -176,6 +176,9 @@ export function createCafeSurfaceMaterials(T,{quality='medium',canvas=false,docu
     material.roughness=SURFACES[surface][0]==='metal'?Math.max(.22,original.roughness):original.roughness;
     material.bumpMap=original.bumpMap;material.bumpScale=original.bumpScale;
     const ultra=currentLevel==='ultra';
+    // On smooth curved steel the repeated grooves in the normal map break
+    // a narrow highlight into stripes. Keep the grain in colour and roughness.
+    if(ultra&&material.userData.polishedMetal)material.normalMap=null;
     const sample=ultra&&photograph(record.finish);
     if(sample){
       material.map=sample.color;material.bumpMap=sample.height;material.normalMap=null;
@@ -215,7 +218,9 @@ export function createCafeSurfaceMaterials(T,{quality='medium',canvas=false,docu
         if(surface==='paper'&&material.map&&!ownedTextures.has(material.map))continue;
         let record=records.get(material);
         if(!record){
-          record={material,surface,finish:material.userData.photoFinish||(surface==='steel'&&!material.map?'steel':null),
+          // A photographed brush pattern makes the broad curved highlights break into
+          // patches when used as both bump and roughness. Keep the fine metal grain here.
+          record={material,surface,finish:material.userData.photoFinish||(surface==='steel'&&!material.map&&!material.userData.polishedMetal?'steel':null),
             ultraColor:material.userData.ultraColor?new T.Color(material.userData.ultraColor):null,original:{
             sheen:material.sheen,sheenColor:material.sheenColor?.clone(),sheenRoughness:material.sheenRoughness,anisotropy:material.anisotropy,clearcoat:material.clearcoat,clearcoatRoughness:material.clearcoatRoughness,
             color:material.color.clone(),metalness:material.metalness,bumpMap:material.bumpMap,bumpScale:material.bumpScale,

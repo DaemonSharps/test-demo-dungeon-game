@@ -4,13 +4,13 @@ const QUALITY_PRESETS={
   low:{pixelRatio:.75,maxPixels:550000,shadowSize:0,targetFps:null,canvasPixelRatio:.65,canvasPixels:420000},
   medium:{pixelRatio:1.25,maxPixels:1450000,shadowSize:768,targetFps:null,canvasPixelRatio:1,canvasPixels:950000},
   high:{pixelRatio:2,maxPixels:2400000,shadowSize:1536,targetFps:60,canvasPixelRatio:2.5,canvasPixels:3000000},
-  ultra:{pixelRatio:1.5,maxPixels:2400000,shadowSize:2048,targetFps:60,canvasPixelRatio:2.5,canvasPixels:3000000}
+  ultra:{pixelRatio:2,maxPixels:2560*1440,shadowSize:2048,targetFps:60,canvasPixelRatio:2.5,canvasPixels:3000000}
 };
 
 export function qualityProfile({quality='medium',pixelRatio=1,canvas=false}={}) {
   const level=Object.hasOwn(QUALITY_PRESETS,quality)?quality:'medium',preset=QUALITY_PRESETS[level];
   const nativeRatio=Number.isFinite(pixelRatio)&&pixelRatio>0?pixelRatio:1;
-  const multisample=level==='high';
+  const multisample=level==='high'||level==='ultra';
   return {quality:level,detail:level,compact:level!=='high'&&level!=='ultra',canvas:!!canvas,
     antialias:multisample?'msaa-fxaa':level==='low'?'direct':'fxaa',maxSamples:multisample?4:0,
     targetFps:preset.targetFps,

@@ -71,8 +71,8 @@ renderCareer(savedCareer);
 
 async function loadLocation(cafe){
   const [app,sceneModule]=await Promise.all([
-    runtime??import('./app.js?v=20261202-checkout'),
-    cafe?(cafeFactory?null:import('./cafe-location.js?v=20261201-guest-portraits')):
+    runtime??import('./app.js?v=20261202-ultra-aa'),
+    cafe?(cafeFactory?null:import('./cafe-location.js?v=20261202-ultra-aa')):
       (shopFactory?null:import('./shop-experience.js?v=20261202-checkout'))
   ]);
   if(!runtime){
@@ -86,7 +86,7 @@ async function loadLocation(cafe){
 async function showMenu(){
   try{
     await afterPaint();
-    const {createMenuScene}=await import('./menu-scene.js?v=20261201-menu-scene');
+    const {createMenuScene}=await import('./menu-scene.js?v=20261202-ultra-aa');
     demoScene=createMenuScene(stage,notebook,settings);
     await demoScene.show();
   }catch(error){

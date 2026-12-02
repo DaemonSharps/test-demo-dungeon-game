@@ -1,0 +1,16 @@
+Reviewed-Content-Hash: models/reference-pitcher.js ef47c6da588e997633aa0bfa6199724fe6a9ac2a
+Reviewed-Content-Hash: models/reference-grinder.js 9a571c51d82d731869c53a64a73f93bc20a3e744
+Reviewed-Content-Hash: surface-materials.js 2c99577429b2bd6afe0d512019467e11117365d5
+Reviewed-Content-Hash: screen-reflections.js e44d8440ab1ed3d1a525990f0498711fcd925ef9
+Reviewed-Content-Hash: render-quality.js 68621357b832ea4b2920b07809a128b4c2641efe
+Reviewed-Content-Hash: antialiasing.js 55f33d299cd93d84f93e5365bb361861b96f8526
+Reviewed-Content-Hash: index.html 34f78462bb1f77d827222d55d1e8ad2f3fa86f38
+Reviewed-Content-Hash: menu.js 3b5fad94ad9460f6c98db62b6571fbaa691cc48a
+Reviewed-Content-Hash: menu-scene.js 7190664f5b4e485d2ff4316358467adc61480656
+Reviewed-Content-Hash: app.js dfec2bde59c6a51764d9369b0a95dc2af7bace4f
+Reviewed-Content-Hash: cafe-location.js 76029399978ab15506a4066f99448aeb3d396643
+Reviewed-Content-Hash: models.js 6eb79898d24b3c1d7e1baebf937976dc9e7d06dc
+Reviewed-Content-Hash: ../../tests/coffee-app.test.mjs 841be77bce03d436482259fc846e16bcea457125
+Reviewed-Content-Hash: ../../tests/coffee-surface-materials.test.mjs 026c08fe473e2943e7e7e0d76c812044eda6f6cd
+Reviewed-Content-Hash: ../../tests/coffee-antialiasing.test.mjs 185b55c0f6375337b969c5203f74403996fabbc6
+Reviewed-Content-Hash: ../../tests/coffee-render-quality.test.mjs beb8aa3f66e4c1dd9b23e72a6fada8379939be95

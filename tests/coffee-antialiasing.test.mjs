@@ -78,7 +78,7 @@ test('FXAA uses the actual buffer dimensions at initialization and after resize 
   pipeline.dispose();
 });
 
-test('high quality uses only sample counts supported by both HDR color and depth',()=>{
+test('High and Ultra use only sample counts supported by both HDR color and depth',()=>{
   const cases=[
     [{colorSamples:[8,4,2],depthSamples:[4,2],maxSamples:8},4],
     [{colorSamples:[4,2],depthSamples:[2],maxSamples:4},2],
@@ -91,6 +91,9 @@ test('high quality uses only sample counts supported by both HDR color and depth
   for(const [options,expected] of cases){
     const renderer=fakeRenderer(options),pipeline=createSceneAntialiasing(T,renderer,{quality:'high'});
     assert.equal(pipeline.samples,expected);assert.equal(pipeline.mode,expected?'msaa-fxaa':'fxaa');
+    assert.equal(draw(pipeline,renderer).passes[0].target.samples,expected);
+    pipeline.setQuality('ultra');assert.equal(pipeline.samples,expected);
+    assert.equal(pipeline.mode,expected?'msaa-fxaa':'fxaa');
     assert.equal(draw(pipeline,renderer).passes[0].target.samples,expected);
     pipeline.setQuality('medium');assert.equal(pipeline.samples,0);assert.equal(pipeline.mode,'fxaa');
     pipeline.setQuality('low');assert.equal(pipeline.samples,0);
@@ -206,7 +209,7 @@ void main() {
 }`});
   const metalShader=makeShader(),wallShader=makeShader();
   polished.onBeforeCompile(metalShader,renderer);plaster.onBeforeCompile(wallShader,renderer);
-  assert.equal(pipeline.reflections,true);assert.equal(pipeline.samples,0);
+  assert.equal(pipeline.reflections,true);assert.equal(pipeline.samples,4);
   assert.equal(renderer.calls.length,3);
   assert.equal(front.depthTexture.isDepthTexture,true);
   assert.equal(metalShader.uniforms.cafeTraceEnabled.value,false);
@@ -217,6 +220,10 @@ void main() {
   pipeline.render(scene,camera);
   const back=renderer.calls[3].target;
   assert.notEqual(back,front);
+  for(const target of [front,back]){
+    assert.equal(target.samples,4);assert.equal(target.resolveDepthBuffer,true);
+    assert.equal(target.depthTexture.type,T.UnsignedIntType);
+  }
   assert.equal(metalShader.uniforms.cafeTraceEnabled.value,true);
   assert.equal(metalShader.uniforms.cafeDepth.value,front.depthTexture);
   assert.equal(metalShader.uniforms.cafeRadiance.value,front.texture);

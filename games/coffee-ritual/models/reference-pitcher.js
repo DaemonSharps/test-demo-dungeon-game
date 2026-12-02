@@ -19,9 +19,9 @@ export function createReferencePitcher(T, h) {
   const innerSteel = mat('#c3cbca', .26, .93);
   const rimSteel = mat('#e4e8e6', .22, .94);
   for(const material of [steel,innerSteel,rimSteel]){
-    Object.assign(material.userData,{surface:'steel',screenReflection:true,ultraRoughness:.19});
+    Object.assign(material.userData,{surface:'steel',polishedMetal:true,ultraRoughness:material.roughness+.06});
   }
-  const segments = 40;
+  const segments = 80;
   const openingHalfAngle = .43;
 
   function lipWeight(angle) {
@@ -54,6 +54,17 @@ export function createReferencePitcher(T, h) {
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
     geometry.setIndex(indices); geometry.computeVertexNormals();
+    // The UV seam runs through the spout. Both copies represent the same
+    // point on a symmetric profile and must reflect light in the same direction.
+    const normals = geometry.attributes.normal;
+    const seam = new T.Vector3();
+    for (let row = 0; row < profile.length; row++) {
+      const first = row * (segments + 1), last = first + segments;
+      seam.set(0, normals.getY(first) + normals.getY(last),
+        normals.getZ(first) + normals.getZ(last)).normalize();
+      normals.setXYZ(first, seam.x, seam.y, seam.z);
+      normals.setXYZ(last, seam.x, seam.y, seam.z);
+    }
     const result = mesh(geometry, material, body); result.name = name;
     return result;
   }
@@ -78,13 +89,13 @@ export function createReferencePitcher(T, h) {
 
   // Thin joined upper edge, including the extended open lip. Nothing spans the opening.
   const rimPositions = [], rimIndices = [];
-  for (let i = 0; i <= segments; i++) {
+  for (let i = 0; i < segments; i++) {
     const a = i / segments * Math.PI * 2;
     rimPositions.push(...point(.302, .900, a, .135, .025));
     rimPositions.push(...point(.290, .900, a, .135, .025));
   }
   for (let i = 0; i < segments; i++) {
-    const outer = i * 2, inner = outer + 1, nextOuter = outer + 2, nextInner = outer + 3;
+    const outer = i * 2, inner = outer + 1, nextOuter = ((i + 1) % segments) * 2, nextInner = nextOuter + 1;
     rimIndices.push(outer, nextOuter, inner, nextOuter, nextInner, inner);
   }
   const rimGeometry = new T.BufferGeometry();
@@ -120,7 +131,7 @@ export function createReferencePitcher(T, h) {
     new T.Vector3(0, .275, -.522),
     new T.Vector3(0, .267, -.316)
   ], false, 'centripetal');
-  const handleSegments = 18, halfWidth = .048, halfThickness = .0075;
+  const handleSegments = 36, halfWidth = .048, halfThickness = .0075;
   const handlePositions = [], handleIndices = [];
   for (let i = 0; i <= handleSegments; i++) {
     const t = i / handleSegments, p = path.getPoint(t), tangent = path.getTangent(t).normalize();

@@ -1,11 +1,11 @@
-import {createModels} from './models.js?v=20261201-menu-scene';
+import {createModels} from './models.js?v=20261202-ultra-aa';
 import {createCafeRoom} from './cafe-room.js?v=20261201-controls-guide';
 import {createCafeCameraController,createFacadeVisibility} from './cafe-camera.js?v=20261130-wall-menu';
 import {createVisitors} from './visitors.js?v=20261201-guest-portraits';
 import {createStreet} from './street.js?v=20261130-geometry';
 import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';
 import {createCafeLighting} from './lighting.js?v=20261201-frame-budget';
-import {batchStaticMeshes,freezeStaticTransforms,batchStaticShadowCasters} from './render-quality.js?v=20261201-frame-budget';
+import {batchStaticMeshes,freezeStaticTransforms,batchStaticShadowCasters} from './render-quality.js?v=20261202-ultra-aa';
 
 export function createCafeLocation(T,{renderer,profile,onLeave,reduced=false,loadingManager}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,180);

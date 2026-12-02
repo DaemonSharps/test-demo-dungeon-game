@@ -55,6 +55,21 @@ test('physical surfaces get shared color, tangent-normal and roughness maps with
   library.dispose();
 });
 
+test('polished steel keeps grain but drops repeating normal grooves only on Ultra',()=>{
+  const {root,materials,library}=fixture(['steel'],'high');
+  materials.steel.userData.polishedMetal=true;
+  library.apply(root);
+  const normal=materials.steel.normalMap;
+  assert.ok(normal);
+  library.setQuality('ultra');
+  assert.equal(materials.steel.normalMap,null);
+  assert.ok(materials.steel.roughnessMap);
+  assert.ok(materials.steel.map);
+  library.setQuality('high');
+  assert.equal(materials.steel.normalMap,normal);
+  library.dispose();
+});
+
 test('normal tiles contain finite near-unit relief with no exceptional discontinuity at a wrapped edge',()=>{
   const {root,materials,library}=fixture(allSurfaces);library.apply(root);
   const normals=new Set(Object.values(materials).map(m=>m.normalMap));
