@@ -43,14 +43,14 @@ function makeWorld(){
     checkoutPose:{position:new T.Vector3(1,1.7,4),target:new T.Vector3(1,1.7,2)},checkoutSize:{width:1.38,height:1.62},
     exitPose:{position:new T.Vector3(-.8,1.7,6),target:new T.Vector3(-.8,1.7,4)},exitSize:{width:1.38,height:1.1},
     setBasket(lines){this.basketLines=lines;},setCheckout(view){this.checkoutView=view;pay.visible=!view.paid;remove.visible=!view.paid&&!!view.count;},
-    showCheckout(show){checkoutGroup.visible=show;},showExit(show,options){exitGroup.visible=show;this.exitOptions=options;},setMessage(text){this.message=text;},update:noop,dispose:noop,
+    showCheckout(show){checkoutGroup.visible=show;},showExit(show,options){exitGroup.visible=show;this.exitOptions=options;},update:noop,dispose:noop,
     objects:{product,checkout,exit,pay,remove,close,yes,no,checkoutGroup,exitGroup}};
   return world;
 }
 function setup({balance=1000,desktop=false}={}){
   const host=element(),controls=element(),stick=element(116,116,20,480),knob=element(),quality=element(),windowRef=element(),documentRef=element();
   documentRef.hidden=false;documentRef.getElementById=id=>({'shop-controls':controls,'shop-stick':stick,'shop-stick-knob':knob,'quality-panel':quality}[id]);
-  const world=makeWorld();let exitCount=0;const purchases=[];
+  const world=makeWorld();let exitCount=0;const purchases=[],announcements=[];
   const resumeButton=element();
   const originalLookup=documentRef.getElementById;
   documentRef.getElementById=id=>id==='shop-resume-look'?resumeButton:originalLookup(id);
@@ -67,7 +67,7 @@ function setup({balance=1000,desktop=false}={}){
   const exterior={root:new T.Group(),entry:new T.Vector3(10,-6.5,-20.2),frames:0,setQuality:noop,update(){this.frames++;},dispose:noop};
   const scope=vm.createContext({T,createShopScene:()=>world,createStreet:()=>exterior,productById,quoteCart,console,Date,Math});
   vm.runInContext(source,scope);
-  const experience=scope.createShopExperience(T,{host,career,documentRef,windowRef,onExit:()=>exitCount++});
+  const experience=scope.createShopExperience(T,{host,career,documentRef,windowRef,onExit:()=>exitCount++,onStatus:text=>announcements.push(text)});
   experience.enter();
   function point(object){
     experience.scene.updateMatrixWorld(true);const p=object.getWorldPosition(new T.Vector3()).project(experience.camera),rect=host.getBoundingClientRect();
@@ -75,7 +75,7 @@ function setup({balance=1000,desktop=false}={}){
   }
   function click(object,{cancel=false,id=1}={}){const p=point(object);host.emit('pointerdown',{...p,pointerId:id});host.emit(cancel?'pointercancel':'pointerup',{...p,pointerId:id});}
   function tick(seconds=.1){experience.update(seconds,1);}
-  return {host,controls,stick,knob,quality,windowRef,documentRef,resumeButton,world,exterior,experience,purchases,career,scope,point,click,tick,get exitCount(){return exitCount;}};
+  return {host,controls,stick,knob,quality,windowRef,documentRef,resumeButton,world,exterior,experience,purchases,announcements,career,scope,point,click,tick,get exitCount(){return exitCount;}};
 }
 
 test('walking sweeps cannot cross a shelf or room wall, and can slide along the shelf',()=>{
@@ -101,16 +101,29 @@ test('WASD follows first-person yaw at fixed eye height and diagonals keep the s
   const current=after.position;forward.windowRef.emit('blur');forward.tick();assert.deepEqual(forward.experience.snapshot().position,current);
 });
 
-test('shelf clicks require proximity, visibility and a clear path; drag and cancelled touch do not buy',()=>{
+test('distant products and checkout ignore clicks without announcing a status',()=>{
+  const h=setup(),{product,checkout}=h.world.objects;
+  const previousStatus=h.experience.snapshot().message,previousAnnouncements=[...h.announcements];
+  product.position.z=checkout.position.z=-1;
+  h.click(product);
+  h.click(checkout);
+  const state=h.experience.snapshot();
+  assert.equal(state.count,0);
+  assert.equal(state.mode,'browse');
+  assert.equal(state.message,previousStatus);
+  assert.deepEqual(h.announcements,previousAnnouncements);
+});
+
+test('shelf clicks require visibility and a clear path; drag and cancelled touch do not buy',()=>{
   const h=setup(),{product}=h.world.objects;
   h.click(product,{cancel:true});assert.equal(h.experience.snapshot().count,0);
   const p=h.point(product);h.host.emit('pointerdown',p);h.host.emit('pointermove',{clientX:p.clientX+80,clientY:p.clientY});h.host.emit('pointerup',{clientX:p.clientX+80,clientY:p.clientY});
   assert.equal(h.experience.snapshot().count,0);
-  h.experience.enter();product.position.z=-1;h.click(product);assert.equal(h.experience.snapshot().count,0);assert.match(h.experience.snapshot().message,/ближе/);
-  product.position.z=3.6;const wall=new T.Mesh(new T.BoxGeometry(1,2,.1),new T.MeshBasicMaterial());wall.position.set(0,1.5,4.3);h.world.root.add(wall);h.world.pickOccluders.push(wall);
+  h.experience.enter();const wall=new T.Mesh(new T.BoxGeometry(1,2,.1),new T.MeshBasicMaterial());wall.position.set(0,1.5,4.3);h.world.root.add(wall);h.world.pickOccluders.push(wall);
   h.click(product);assert.equal(h.experience.snapshot().count,0,'opaque shelf backs block products');
   wall.visible=false;product.visible=false;h.click(product);assert.equal(h.experience.snapshot().count,0);
   product.visible=true;h.click(product);assert.equal(h.experience.snapshot().count,1);assert.equal(h.world.basketLines[0].count,1);
+  assert.match(h.announcements.at(-1),/Кофе.*в корзине/);
 });
 
 test('checkout preserves an unaffordable basket, removes one pack, pays once and keeps a receipt',()=>{

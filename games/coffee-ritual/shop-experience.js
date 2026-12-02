@@ -66,7 +66,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
   // Quoting creates receipt rows; do that only when a product changes, never
   // once per animation frame while a shopper is merely walking around.
   const quote=()=>basketQuote;
-  function announce(text){message=text;world.setMessage(text);onStatus(text);}
+  function announce(text){message=text;onStatus(text);}
   const canLook=()=>active&&mode==='browse'&&!settingsOpen()&&!documentRef?.hidden;
   const locked=()=>documentRef?.pointerLockElement===host;
   function syncControls(){
@@ -179,15 +179,14 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
       const object=actionFor(hit.object);
       if(!object||!visible(hit.object)||!visible(object))continue;
       if(obstacle&&obstacle.distance+.035<hit.distance)return null;
-      if(mode==='browse'&&hit.distance>REACH)return {tooFar:true,object};
-      return {object};
+      if(mode==='browse'&&hit.distance>REACH)return null;
+      return object;
     }
     return null;
   }
-  function activate(hit){
-    if(!active||settingsOpen()||!hit)return false;
-    if(hit.tooFar){announce('Подойди ближе, чтобы взять товар или воспользоваться кассой.');return false;}
-    const {shopAction:action,sku}=hit.object.userData;
+  function activate(object){
+    if(!active||settingsOpen()||!object)return false;
+    const {shopAction:action,sku}=object.userData;
     if(action==='product'&&mode==='browse'){
       const product=productById(sku),count=cart.get(sku)||0;
       if(!product)return false;

@@ -59,15 +59,13 @@ test('printed shop text uses mipmaps and repeated shelf prices share a texture',
   assert.equal(prices.length,2);
   assert.equal(prices[0],prices[1]);
   const pack=shelf.getObjectByName('shop-display-beans-1000').children.find(object=>object.material.map);
-  const basket=shop.basket.getObjectByName('basket-message-card');
-  for(const map of [prices[0],pack.material.map,basket.material.map]){
+  for(const map of [prices[0],pack.material.map]){
     assert.equal(map.minFilter,T.LinearMipmapLinearFilter);
     assert.equal(map.generateMipmaps,true);
     assert.equal(map.userData.minimumAnisotropy,4);
   }
   assert.equal(pack.castShadow,false);
   assert.match(textDraws.find(([text])=>text==='КОФЕ').font,/^700 90px /);
-  assert.match(textDraws.find(([text])=>text==='Корзина').font,/^700 50px /);
   assert.equal(shop.root.getObjectByName('shop-patterned-tile-inlay').material.map.generateMipmaps,false);
   shop.dispose();
 });
@@ -220,8 +218,6 @@ test('basket and scene rendering have bounded reusable geometry and fixed update
   assert.equal(size(),before);assert.deepEqual(shop.stats,stats);
   shop.setBasket([]);assert.equal(shop.basket.userData.visibleItems,0);assert.ok(pool.children.every(slot=>!slot.visible));
   shop.setBasket([{id:'water-5000',count:400}]);assert.equal(size(),before,'returning to a previous basket reuses its pool');
-  textDraws.length=0;shop.setMessage('Товар в корзине. Когда закончите, подойдите к кассе и оплатите покупки.');
-  assert.ok(textDraws.length<=2);assert.ok(textDraws.every(args=>args.length===3),'text is wrapped, never squeezed horizontally');
   let foreignDisposed=0;const foreign=new T.Texture();foreign.addEventListener('dispose',()=>foreignDisposed++);
   [...mats][0].normalMap=foreign;
   let disposedGeometry=0;for(const geometry of owned)geometry.addEventListener('dispose',()=>disposedGeometry++);
@@ -262,22 +258,18 @@ test('Ultra fruit preserves its surface and switches detail only after the full 
   shop.dispose();
 });
 
-test('the physical basket message card clears bars and stays in narrow, wide and short views',()=>{
-  const shop=createShopScene(T,{canvas:true}),card=shop.basket.getObjectByName('basket-message-card');
-  assert.ok(card.position.y-card.scale.y/2>.34,'the card is mounted above the front rim');
-  assert.ok(card.position.z>.29,'the text lies outside every front basket bar');
-  assert.ok(card.renderOrder>shop.basket.renderOrder,'Canvas draws the physical card after its wire basket');
-  const camera=new T.PerspectiveCamera(57,1,.06,55);camera.add(shop.basket);
-  for(const aspect of [.2,.40,.485,1,1.34,1.35,1.6,2.7]){
-    const narrow=aspect<1.35;camera.aspect=aspect;camera.updateProjectionMatrix();
-    shop.basket.position.set(narrow?0:.26,narrow?-.40:-.44,-.78);shop.basket.scale.setScalar(.55*(narrow?.65*Math.min(1,aspect/.4):1));
-    camera.updateMatrixWorld(true);
-    for(const x of [-.5,.5])for(const y of [-.5,.5]){
-      const point=new T.Vector3(x,y,0).applyMatrix4(card.matrixWorld).project(camera);
-      assert.ok(Math.abs(point.x)<.94&&Math.abs(point.y)<.94,`message corner stays on screen at aspect ${aspect}: ${point.x},${point.y}`);
+test('the basket has no sign or backing before or after a pack is added',()=>{
+  for(const canvas of [false,true]){
+    const shop=createShopScene(T,{canvas});
+    const products=shop.basket.getObjectByName('basket-products');
+    for(const count of [0,1,0]){
+      shop.setBasket(count?[{id:'water-5000',count}]:[]);
+      assert.equal(products.children.filter(slot=>slot.visible).length,count);
+      assert.equal(shop.basket.getObjectByName('basket-message-card'),undefined);
+      assert.equal(shop.basket.getObjectByName('basket-message-backing'),undefined);
     }
+    shop.dispose();
   }
-  shop.dispose();
 });
 
 test('responsive checkout keeps seven readable rows and large pay/back targets without rebuilding controls',()=>{

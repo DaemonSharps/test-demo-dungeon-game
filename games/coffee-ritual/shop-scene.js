@@ -53,7 +53,7 @@ export function createShopScene(T,{canvas=false}={}){
   const lowProduceGeometry=ownedGeometry(new T.SphereGeometry(1,6,4));
   const bowlGeometry=ownedGeometry(new T.CylinderGeometry(1,.75,1,16));
   const archGeometry=ownedGeometry(new T.TorusGeometry(1,.07,6,24,Math.PI));
-  let disposed=false,checkoutOpen=false,exitOpen=false,message='',previousCheckout='',previousBasket='';
+  let disposed=false,checkoutOpen=false,exitOpen=false,previousCheckout='',previousBasket='';
   let checkoutState={lines:[],total:0,count:0,balance:0,message:'',paid:false};
   const m=(name,color,surface='plastic',extra={})=>{
     const material=new T.MeshPhysicalMaterial({color,roughness:.7,...extra});
@@ -705,22 +705,6 @@ export function createShopScene(T,{canvas=false}={}){
     });
     basket.userData.itemCount=[...counts.values()].reduce((a,b)=>a+b,0);basket.userData.visibleItems=visible.length;
   }
-  // A label physically attached to the basket gives quiet, transient feedback.
-  const basketLabel=texture('basket-message',768,203,null,{print:true});
-  // A rigid card clips onto the upper front rim. Its backing and ink sit beyond
-  // the basket bars and above the lower viewport edge, even in a narrow view.
-  box(basketFrame,green,0,.445,.298,.710,.205,.018).name='basket-message-backing';
-  for(const x of [-.26,.26])box(basketFrame,brass,x,.353,.286,.025,.065,.045);
-  const basketCard=flat(basketFrame,basketLabel.map,.68,.18,0,.445,.311);
-  basketCard.name='basket-message-card';if(canvas)basketCard.renderOrder=21;
-  function setMessage(value){
-    if(disposed)return;message=String(value||'');const c=basketLabel.context,{width,height}=basketLabel.image;
-    c.fillStyle='#e6e9d9';c.fillRect(0,0,width,height);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#315746';
-    c.font='700 50px Arial, sans-serif';
-    const lines=wrappedLines(c,message||'Корзина',width*.92);
-    lines.forEach((text,index)=>c.fillText(text,width/2,lines.length===1?height*.5:height*(.34+index*.32)));basketLabel.map.needsUpdate=true;
-  }
-  setMessage('');
 
   const produceBatches=[],fruitBatches=[];
   for(const {geometry,material,matrices} of pools.values()){
@@ -838,7 +822,6 @@ export function createShopScene(T,{canvas=false}={}){
     setCheckout(state){if(disposed)return;checkoutState={...checkoutState,...state};drawCheckout();},
     showCheckout(value){if(disposed)return;checkoutOpen=!!value;checkoutPanel.visible=checkoutOpen;if(checkoutOpen){exitOpen=false;exitPanel.visible=false;drawCheckout();}},
     showExit(value,{unpaidCount=0}={}){if(disposed)return;exitOpen=!!value;exitPanel.visible=exitOpen;if(exitOpen){checkoutOpen=false;checkoutPanel.visible=false;drawExit(unpaidCount);}},
-    setMessage,
     update(dt,elapsed,camera,viewportHeight){
       if(disposed)return;
       for(const {light,phase} of lamps)light.intensity=(ultra?9.8:7.5)+Math.sin(elapsed*.65+phase)*.16;
