@@ -184,6 +184,9 @@ test('the 3D terminal shows every cart line, keeps actions within its bounds, an
   assert.ok(remove.every(o=>!o.visible),'the paid receipt cannot remove already purchased stock');
   assert.equal(shop.interactiveRoots.find(o=>o.userData.shopAction==='pay').visible,false);
   textDraws.length=0;shop.setCheckout({...quoteCart([{id:'milk-250',quantity:1}]),balance:34.99,paid:false});
+  assert.deepEqual(shop.checkoutLayout.rows.map(row=>row.sku),['milk-250']);
+  const activeEdits=shop.interactiveRoots.filter(o=>['remove','increase','delete-line'].includes(o.userData.shopAction)&&allVisible(o));
+  assert.equal(activeEdits.length,3);assert.ok(activeEdits.every(o=>o.userData.sku==='milk-250'));
   assert.ok(textDraws.some(([text])=>text==='34,99 ₽'),'the displayed balance preserves kopecks');
   assert.equal(shop.interactiveRoots.find(o=>o.userData.shopAction==='pay').userData.disabled,true);
   shop.showExit(true,{unpaidCount:3});assert.equal(shop.checkoutPanel.visible,false);assert.equal(shop.exitPanel.visible,true);

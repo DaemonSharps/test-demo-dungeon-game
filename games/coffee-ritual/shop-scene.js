@@ -507,15 +507,15 @@ export function createShopScene(T,{canvas=false}={}){
   box(checkout,charcoal,-.40,1.086,-.10,.47,.025,.56);
   box(checkout,glass,-.40,1.11,-.10,.38,.016,.45);
   box(checkout,charcoal,.32,1.16,.1,.12,.22,.15);
-  const smallScreen=group('checkout-idle-screen',.32,1.46,-.02,Math.PI,checkout);
-  box(smallScreen,charcoal,0,0,0,.73,.54,.07);
-  sign(smallScreen,'КОРЗИНА','',.67,.48,0,0,.043,{background:'#dbe4d5',color:'#315746'});
+  const smallScreen=group('checkout-idle-screen',.32,1.83,.1,Math.PI,checkout);
+  box(smallScreen,charcoal,0,0,0,.868,1.30,.07);
+  sign(smallScreen,'КАССА','',.768,1.20,0,0,.043,{background:'#dbe4d5',color:'#315746'});
   action(checkout,'checkout');
   collider(2.94,4.68,3.99,5.31,'self checkout');
   sign(checkout,'КАССА','самообслуживания',1.12,.36,0,.62,-.568,{background:'#315746',color:'#e5dfc8'}).rotation.y=Math.PI;
-  const checkoutSize={width:1.28,height:2};
-  const checkoutPose={position:new T.Vector3(3.8,2.13,1.8),target:new T.Vector3(3.8,2.13,4.10)};
-  const checkoutPanel=group('checkout-immersive-panel',3.8,2.13,4.10,Math.PI);
+  const checkoutSize={width:.768,height:1.20};
+  const checkoutPose={position:new T.Vector3(4.12,1.83,2),target:new T.Vector3(4.12,1.83,4.707)};
+  const checkoutPanel=group('checkout-immersive-panel',4.12,1.83,4.707,Math.PI);
   checkoutPanel.visible=false;checkoutPanel.userData.noBatch=true;
   if(canvas)checkoutPanel.renderOrder=5;
   const checkoutTextures={portrait:texture('checkout-receipt-portrait',768,1200),wide:texture('checkout-receipt-wide',1536,736)};
@@ -529,22 +529,30 @@ export function createShopScene(T,{canvas=false}={}){
     const horizontal=box(checkoutPanel,charcoal,0,side*(checkoutSize.height/2+.025),-.018,checkoutSize.width,.05,.065);
     checkoutBezel.push({object:vertical,side,vertical:true},{object:horizontal,side,vertical:false});
   }
-  const minusButtons=new Map();
+  const rowActions=[
+    {action:'remove',label:'−',offset:433,width:88},
+    {action:'increase',label:'+',offset:533,width:88},
+    {action:'delete-line',label:'Убрать',offset:652,width:128}
+  ];
+  const rowButtons=new Map();
   function screenButton(parent,type,centerX,centerY,pixelWidth,pixelHeight,size,pixels,sku,scope){
     const object=mesh(planeGeometry,hitMaterial,parent,(centerX/pixels.width-.5)*size.width,(.5-centerY/pixels.height)*size.height,.009,pixelWidth/pixels.width*size.width,pixelHeight/pixels.height*size.height,1);
     object.name=`shop-${type}${sku?'-'+sku:''}`;return action(object,type,sku,scope);
   }
   const receiptPixels={width:768,height:1200};
-  for(let index=0;index<7;index++)minusButtons.set(SKU_IDS[index],screenButton(checkoutPanel,'remove',700,190+index*98,88,90,checkoutSize,receiptPixels,SKU_IDS[index],'checkout'));
+  for(const sku of SKU_IDS){
+    rowButtons.set(sku,rowActions.map(({action,width})=>
+      screenButton(checkoutPanel,action,0,0,width,90,checkoutSize,receiptPixels,sku,'checkout')));
+  }
   const payButton=screenButton(checkoutPanel,'pay',204,1098,336,144,checkoutSize,receiptPixels,null,'checkout');
   const closeCheckoutButton=screenButton(checkoutPanel,'close-checkout',564,1098,336,144,checkoutSize,receiptPixels,null,'checkout');
   checkoutPanel.traverse(object=>object.userData.noBatch=true);
 
   function receiptLayout(wide){
-    const rows=SKU_IDS.map((sku,index)=>({sku,x:24+(wide&&index>=4?768:0),y:wide?150+(index%4)*100:190+index*98,width:720,height:94}));
-    return wide?{kind:'wide',wide:true,width:1536,height:736,physicalWidth:2.4,physicalHeight:1.15,rows,
+    const rows=[];
+    return wide?{kind:'wide',wide:true,width:1536,height:736,physicalWidth:1.32,physicalHeight:.6325,rows,
       pay:{x:384,y:650,width:700,height:150},back:{x:1152,y:650,width:700,height:150},mainFont:44,detailFont:44}
-      :{kind:'portrait',wide:false,width:768,height:1200,physicalWidth:1.28,physicalHeight:2,rows,
+      :{kind:'portrait',wide:false,width:768,height:1200,physicalWidth:.768,physicalHeight:1.20,rows,
         pay:{x:204,y:1098,width:336,height:144},back:{x:564,y:1098,width:336,height:144},mainFont:44,detailFont:36};
   }
   function moveReceiptButton(object,rect){
@@ -558,13 +566,14 @@ export function createShopScene(T,{canvas=false}={}){
     checkoutLayout=receiptLayout(wide);checkoutTexture=checkoutTextures[checkoutLayout.kind];
     checkoutSize.width=checkoutLayout.physicalWidth;checkoutSize.height=checkoutLayout.physicalHeight;
     checkoutScreen.scale.set(checkoutSize.width,checkoutSize.height,1);checkoutScreen.material.map=checkoutTexture.map;
-    checkoutPanel.position.y=1.13+checkoutSize.height/2;
+    checkoutPanel.position.y=1.23+checkoutSize.height/2;
+    smallScreen.position.y=checkoutPanel.position.y;
+    smallScreen.scale.set(checkoutSize.width/.768,checkoutSize.height/1.20,1);
     checkoutPose.position.y=checkoutPose.target.y=checkoutPanel.position.y;
     for(const frame of checkoutBezel){
       if(frame.vertical){frame.object.position.x=frame.side*(checkoutSize.width/2+.025);frame.object.scale.set(.05,checkoutSize.height+.1,.065);}
       else{frame.object.position.y=frame.side*(checkoutSize.height/2+.025);frame.object.scale.set(checkoutSize.width,.05,.065);}
     }
-    for(const row of checkoutLayout.rows)moveReceiptButton(minusButtons.get(row.sku),{x:row.x+(wide?610:676),y:row.y,width:88,height:90});
     moveReceiptButton(payButton,checkoutLayout.pay);moveReceiptButton(closeCheckoutButton,checkoutLayout.back);
     checkoutPanel.userData.checkoutLayout=checkoutLayout.kind;drawCheckout(true);checkoutPanel.updateMatrixWorld(true);
   }
@@ -592,9 +601,16 @@ export function createShopScene(T,{canvas=false}={}){
   function drawCheckout(force=false){
     const state=checkoutState,counts=countsFrom(state.lines),key=JSON.stringify([checkoutLayout.kind,SKU_IDS.map(id=>counts.get(id)||0),state.total,state.balance,state.message,state.paid]);
     if(!force&&key===previousCheckout)return;previousCheckout=key;
-    const c=checkoutTexture.context,{width:w,height:h,wide,rows,pay,back}=checkoutLayout;
+    const c=checkoutTexture.context,{width:w,height:h,wide,pay,back}=checkoutLayout;
+    // The fourth slot on the right is reserved for payment feedback.
+    const singleColumn=wide&&counts.size<=3;
+    const rows=Array.from(counts.keys(),(sku,index)=>({
+      sku,x:24+(wide&&index>=4?768:0),y:wide?150+(index%4)*100:190+index*98,width:singleColumn?w-48:720,height:94
+    }));
+    checkoutLayout.rows=rows;
+    for(const buttons of rowButtons.values())for(const button of buttons)button.visible=false;
     c.fillStyle='#f1ede2';c.fillRect(0,0,w,h);c.fillStyle='#315746';c.fillRect(0,0,w,wide?96:130);
-    c.textAlign='left';c.textBaseline='middle';c.fillStyle='#f4ecdb';c.font=`600 ${wide?60:68}px Georgia, serif`;c.fillText('Корзина',40,wide?50:65);
+    c.textAlign='left';c.textBaseline='middle';c.fillStyle='#f4ecdb';c.font=`600 ${wide?60:68}px Georgia, serif`;c.fillText(state.paid?'Чек':'Корзина',40,wide?50:65);
     const count=state.count||[...counts.values()].reduce((a,b)=>a+b,0);
     c.textAlign='right';c.font=`${wide?44:36}px Arial, sans-serif`;c.fillText(`${count} ${itemNoun(count)}`,w-(wide?200:40),wide?50:54);
     rows.forEach((row,index)=>{
@@ -603,13 +619,32 @@ export function createShopScene(T,{canvas=false}={}){
       c.fillStyle=count?'#2a4836':'#7b8574';c.textAlign='left';c.font='600 44px Arial, sans-serif';
       const title=sku.startsWith('beans')?'Кофе':SHORT_NAMES[sku][0];
       c.fillText(`${title} · ${SHORT_NAMES[sku][1]}`,x+20,y-21);
-      c.font=`${checkoutLayout.detailFont}px Arial, sans-serif`;c.fillText(`${count}${wide?'':' шт.'} × ${money(product.price)}`,x+20,y+25);
-      c.textAlign='right';c.font='600 44px Arial, sans-serif';c.fillText(count?money(count*product.price):'—',x+(wide?530:596),y+25);
-      const minusX=x+(wide?610:676),canRemove=count>0&&!state.paid;
-      c.fillStyle=canRemove?'#d4ddca':'#e3e5db';c.fillRect(minusX-40,y-41,80,82);c.fillStyle=canRemove?'#315746':'#a2ab97';c.font='52px Arial, sans-serif';c.textAlign='center';c.fillText('−',minusX,y-1);
-      minusButtons.get(sku).visible=count>0&&!state.paid;
+      c.font=`${checkoutLayout.detailFont}px Arial, sans-serif`;c.fillText(`${count} × ${money(product.price)}`,x+20,y+25);
+      if(state.paid){
+        c.textAlign='right';c.fillText(money(count*product.price),x+width-18,y);
+        return;
+      }
+      if(singleColumn){
+        c.textAlign='right';c.fillText(money(count*product.price),x+width-392,y);
+      }
+      rowActions.forEach(({action,label,offset,width:buttonWidth},i)=>{
+        const button=rowButtons.get(sku)[i],enabled=action!=='increase'||count<99;
+        const center=x+width-720+offset;
+        moveReceiptButton(button,{x:center,y,width:buttonWidth,height:90});
+        button.visible=enabled;
+        c.fillStyle=action==='delete-line'?'#f0dfd6':'#d4ddca';
+        c.fillRect(center-buttonWidth/2,y-42,buttonWidth,84);
+        c.fillStyle=enabled?(action==='delete-line'?'#743e30':'#254937'):'#8d978b';
+        c.font=action==='delete-line'?'600 30px Arial, sans-serif':'52px Arial, sans-serif';
+        c.textAlign='center';c.fillText(label,center,y);
+      });
     });
-    const note=state.message||(state.paid?'Оплачено. Продукты уже в кофейне.':count?'':'Корзина пуста.');
+    const empty=!count&&!state.paid;
+    if(empty){
+      c.fillStyle='#49604e';c.textAlign='center';c.font='500 52px Georgia, serif';
+      c.fillText('Корзина пуста.',w/2,wide?296:470);
+    }
+    const note=state.message||(state.paid?'Оплачено. Продукты уже в кофейне.':'');
     if(wide){
       if(note){
         c.fillStyle=state.paid?'#dce5d3':'#e2e5d8';c.fillRect(792,403,720,94);
@@ -820,8 +855,8 @@ export function createShopScene(T,{canvas=false}={}){
     exitPose:{position:new T.Vector3(0,1.7,4.3),target:new T.Vector3(0,1.7,6.38)},
     setBasket,setViewport,setQuality,
     setCheckout(state){if(disposed)return;checkoutState={...checkoutState,...state};drawCheckout();},
-    showCheckout(value){if(disposed)return;checkoutOpen=!!value;checkoutPanel.visible=checkoutOpen;if(checkoutOpen){exitOpen=false;exitPanel.visible=false;drawCheckout();}},
-    showExit(value,{unpaidCount=0}={}){if(disposed)return;exitOpen=!!value;exitPanel.visible=exitOpen;if(exitOpen){checkoutOpen=false;checkoutPanel.visible=false;drawExit(unpaidCount);}},
+    showCheckout(value){if(disposed)return;checkoutOpen=!!value;smallScreen.visible=!checkoutOpen;checkoutPanel.visible=checkoutOpen;if(checkoutOpen){exitOpen=false;exitPanel.visible=false;drawCheckout();}},
+    showExit(value,{unpaidCount=0}={}){if(disposed)return;exitOpen=!!value;exitPanel.visible=exitOpen;if(exitOpen){checkoutOpen=false;checkoutPanel.visible=false;smallScreen.visible=true;drawExit(unpaidCount);}},
     update(dt,elapsed,camera,viewportHeight){
       if(disposed)return;
       for(const {light,phase} of lamps)light.intensity=(ultra?9.8:7.5)+Math.sin(elapsed*.65+phase)*.16;

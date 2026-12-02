@@ -781,7 +781,7 @@ function frame(time){
   const activeSeconds=Math.max(0,(time-previousTime)/1000);
   const dt=Math.min(.1,activeSeconds);previousTime=time;elapsed+=dt;
   if(shop?.active){
-    shop.update(dt,elapsed);antialiasing.render(shop.scene,shop.camera);reportRendering(time);
+    shop.update(activeSeconds,elapsed);antialiasing.render(shop.scene,shop.camera);reportRendering(time);
     return;
   }
   const patienceDt=career.active?Math.min(activeSeconds,career.remaining):0;

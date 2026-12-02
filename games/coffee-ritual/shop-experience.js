@@ -1,4 +1,4 @@
-import {createShopScene} from './shop-scene.js?v=20261202-shop-print';
+import {createShopScene} from './shop-scene.js?v=20261202-checkout';
 import {createStreet} from './street.js?v=20261130-warmup';
 import {captureRoomProbe} from './reflection-probe.js?v=20261130-session';
 import {productById,quoteCart} from './shop-catalog.js?v=20261129-shop';
@@ -57,6 +57,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
   let active=false,mode='browse',yaw=0,pitch=0,look=null,stickPointer=null,stickX=0,stickY=0;
   let width=1,height=1,returnPose=null,receipt=null,message='',purchaseNumber=0,visitToken='',walkAmount=0;
   let settingsWasOpen=false,lastData='';
+  let approach=null;
   let desktopMouse=false,mouseFallback=false,mousePoint=null,lockRequest=null;
   let basketQuote={lines:[],total:0,count:0};
   const basketHome=world.basket.position.clone(),basketScale=world.basket.scale.clone(),basketTilt=world.basket.rotation.z;
@@ -151,19 +152,41 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     camera.updateProjectionMatrix();
     camera.position.copy(pose.target).addScaledVector(panelNormal,distance);
     camera.lookAt(pose.target);camera.updateMatrixWorld(true);
+    if(approach){
+      approach.to.copy(camera.position);
+      approach.toRotation.copy(camera.quaternion);
+      approach.toFov=camera.fov;
+      updateApproach(0);
+    }
+  }
+  function updateApproach(seconds){
+    const motion=approach;
+    motion.progress=Math.min(1,motion.progress+seconds/.55);
+    const t=motion.progress*motion.progress*(3-2*motion.progress);
+    camera.position.lerpVectors(motion.from,motion.to,t);
+    camera.quaternion.slerpQuaternions(motion.fromRotation,motion.toRotation,t);
+    camera.fov=motion.fromFov+(motion.toFov-motion.fromFov)*t;
+    camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+    if(motion.progress===1)approach=null;
   }
   function openPanel(next){
     if(mode!=='browse')return;
     returnPose={position:camera.position.clone(),yaw,pitch};mode=next;
     suspendInput();
     world.basket.visible=false;world.showCheckout(next==='checkout');world.showExit(next==='exit',{unpaidCount:quote().count});
-    if(next==='checkout'){receipt=null;refreshCheckout();announce('Касса самообслуживания.');}
+    if(next==='checkout'){
+      receipt=null;refreshCheckout();announce('Касса самообслуживания.');
+      if(!windowRef?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+        approach={from:camera.position.clone(),to:new T.Vector3(),fromRotation:camera.quaternion.clone(),
+          toRotation:new T.Quaternion(),fromFov:camera.fov,toFov:camera.fov,progress:0};
+      }
+    }
     else announce(quote().count?'Точно выйти? Неоплаченные товары останутся в магазине.':'Точно выйти в кофейню?');
     framePanel();syncControls();setData();
   }
   function closePanel(){
     if(mode==='browse')return;
-    clearInput();world.showCheckout(false);world.showExit(false);world.basket.visible=true;
+    approach=null;clearInput();world.showCheckout(false);world.showExit(false);world.basket.visible=true;
     mode='browse';receipt=null;camera.fov=57;camera.updateProjectionMatrix();
     if(returnPose){camera.position.copy(returnPose.position);yaw=returnPose.yaw;pitch=returnPose.pitch;returnPose=null;applyLook();}
     syncControls();setData();
@@ -185,7 +208,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     return null;
   }
   function activate(object){
-    if(!active||settingsOpen()||!object)return false;
+    if(!active||approach||settingsOpen()||!object)return false;
     const {shopAction:action,sku}=object.userData;
     if(action==='product'&&mode==='browse'){
       const product=productById(sku),count=cart.get(sku)||0;
@@ -197,10 +220,15 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     if(action==='checkout'&&mode==='browse'){openPanel('checkout');return true;}
     if(action==='exit'&&mode==='browse'){openPanel('exit');return true;}
     if(action==='close-checkout'&&mode==='checkout'||action==='exit-no'&&mode==='exit'){closePanel();resumeMouseLook();return true;}
-    if(action==='remove'&&mode==='checkout'&&!receipt){
+    if(['remove','increase','delete-line'].includes(action)&&mode==='checkout'&&!receipt){
       const count=cart.get(sku)||0;if(!count)return false;
-      if(count===1)cart.delete(sku);else cart.set(sku,count-1);
-      refreshBasket();refreshCheckout();announce('Одна упаковка убрана из корзины.');return true;
+      if(action==='increase'&&count>=99)return false;
+      const quantity=action==='delete-line'?0:count+(action==='increase'?1:-1);
+      if(quantity)cart.set(sku,quantity);else cart.delete(sku);
+      refreshBasket();refreshCheckout();
+      const product=productById(sku);
+      announce(`${product.label} · ${product.packLabel}. ${quantity?'В корзине: '+quantity+' шт.':'Позиция удалена.'}`);
+      return true;
     }
     if(action==='pay'&&mode==='checkout'&&!receipt){
       const q=quote();
@@ -223,7 +251,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     applyLook();
   }
   function pointerDown(event){
-    if(!active||settingsOpen()||look||event.button>0)return;
+    if(!active||approach||settingsOpen()||look||event.button>0)return;
     event.preventDefault?.();host.focus?.({preventScroll:true});
     const mouse=event.pointerType==='mouse';
     if(mouse&&mode==='browse'){
@@ -315,7 +343,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     camera.position.copy(world.spawn);camera.position.y=EYE_HEIGHT;applyLook();
   }
   function enter(){
-    clearInput();active=true;mode='browse';cart.clear();receipt=null;returnPose=null;
+    clearInput();active=true;mode='browse';cart.clear();receipt=null;returnPose=null;approach=null;
     desktopMouse=!!windowRef?.matchMedia?.('(pointer: fine)')?.matches;
     visitToken=globalThis.crypto?.randomUUID?.()||`${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     purchaseNumber=0;walkAmount=0;resetView();
@@ -325,7 +353,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     setData();return true;
   }
   function leave(){
-    active=false;suspendInput();mode='browse';cart.clear();receipt=null;returnPose=null;
+    active=false;suspendInput();mode='browse';cart.clear();receipt=null;returnPose=null;approach=null;
     world.showCheckout(false);world.showExit(false);world.basket.visible=true;refreshBasket();syncControls();
     for(const key of ['data-shop-modal','data-shop-count','data-shop-total','data-shop-position','data-shop-look'])host?.removeAttribute?.(key);
     lastData='';
@@ -334,6 +362,7 @@ export function createShopExperience(T,{host,career,canvas=false,loadingManager,
     if(!active)return;
     const settings=settingsOpen();if(settings!==settingsWasOpen)setSettingsOpen(settings);
     const seconds=clamp(finite(dt),0,.1);
+    if(approach&&!settings&&!documentRef?.hidden)updateApproach(Math.max(0,finite(dt)));
     let moving=0;
     if(mode==='browse'&&!settings&&!documentRef?.hidden){
       let right=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))+stickX;

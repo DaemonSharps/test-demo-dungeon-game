@@ -36,6 +36,8 @@ function makeWorld(){
   const checkoutGroup=new T.Group(),exitGroup=new T.Group();root.add(checkoutGroup,exitGroup);checkoutGroup.visible=false;exitGroup.visible=false;
   const pay=action('pay',1,1.2,2.03,'checkout',null,checkoutGroup);
   const remove=action('remove',.6,1.8,2.03,'checkout','beans-250',checkoutGroup);
+  const increase=action('increase',1,1.8,2.03,'checkout','beans-250',checkoutGroup);
+  const deleteLine=action('delete-line',1.4,1.8,2.03,'checkout','beans-250',checkoutGroup);
   const close=action('close-checkout',1.4,2.2,2.03,'checkout',null,checkoutGroup);
   const yes=action('exit-yes',-1.1,1.45,4.03,'exit',null,exitGroup),no=action('exit-no',-.5,1.45,4.03,'exit',null,exitGroup);
   const world={root,basket,interactiveRoots,pickOccluders,colliders:[],bounds:{minX:-5.75,maxX:5.75,minZ:-6.75,maxZ:6.75},spawn:new T.Vector3(0,1.65,5.4),yaw:0,
@@ -44,7 +46,7 @@ function makeWorld(){
     exitPose:{position:new T.Vector3(-.8,1.7,6),target:new T.Vector3(-.8,1.7,4)},exitSize:{width:1.38,height:1.1},
     setBasket(lines){this.basketLines=lines;},setCheckout(view){this.checkoutView=view;pay.visible=!view.paid;remove.visible=!view.paid&&!!view.count;},
     showCheckout(show){checkoutGroup.visible=show;},showExit(show,options){exitGroup.visible=show;this.exitOptions=options;},update:noop,dispose:noop,
-    objects:{product,checkout,exit,pay,remove,close,yes,no,checkoutGroup,exitGroup}};
+    objects:{product,checkout,exit,pay,remove,increase,deleteLine,close,yes,no,checkoutGroup,exitGroup}};
   return world;
 }
 function setup({balance=1000,desktop=false}={}){
@@ -131,12 +133,30 @@ test('checkout preserves an unaffordable basket, removes one pack, pays once and
   h.click(o.product);h.click(o.product);h.click(o.checkout);
   assert.equal(h.experience.snapshot().mode,'checkout');assert.equal(h.world.checkoutView.count,2);assert.equal(h.world.checkoutView.total,800);
   assert.equal(h.world.basket.visible,false);assert.equal(h.controls.hidden,true);
+  for(let i=0;i<6;i++)h.tick();
   h.click(o.pay);assert.equal(h.experience.snapshot().count,2);assert.match(h.world.checkoutView.message,/Недостаточно/);assert.equal(h.career.snapshot().balance,600);
   h.click(o.remove);assert.equal(h.experience.snapshot().count,1);assert.equal(h.world.checkoutView.total,400);
   h.click(o.pay);assert.equal(h.career.snapshot().balance,200);assert.equal(h.experience.snapshot().count,0);assert.equal(h.world.checkoutView.paid,true);assert.equal(h.world.checkoutView.total,400);
   const attempts=h.purchases.length;h.click(o.pay);assert.equal(h.purchases.length,attempts,'a repeated tap cannot debit a paid receipt');
   assert.notEqual(h.purchases[0].token,h.purchases[1].token);
   h.click(o.close);assert.equal(h.experience.snapshot().mode,'browse');assert.equal(h.world.basket.visible,true);
+});
+
+test('checkout approaches continuously and edits only selected packs before payment',()=>{
+  const h=setup(),o=h.world.objects,camera=h.experience.camera;
+  h.click(o.product);
+  const start=camera.position.clone();
+  h.click(o.checkout);
+  assert.equal(camera.position.distanceTo(start),0);
+  h.click(o.pay);assert.equal(h.purchases.length,0);
+  h.tick();const intermediate=camera.position.clone();
+  for(let i=0;i<5;i++)h.tick();
+  assert.ok(intermediate.distanceTo(start)>0&&intermediate.distanceTo(camera.position)>0);
+  h.click(o.increase);assert.equal(h.world.checkoutView.total,800);
+  h.click(o.remove);assert.equal(h.world.checkoutView.count,1);
+  h.click(o.increase);h.click(o.deleteLine);assert.equal(h.world.checkoutView.count,0);
+  h.click(o.increase);assert.equal(h.experience.snapshot().count,0);
+  h.click(o.close);assert.equal(camera.position.distanceTo(start),0);
 });
 
 test('door confirmation returns to walking on No and discards only unpaid items on Yes',()=>{
@@ -169,6 +189,7 @@ test('the full physical checkout remains visible after portrait, landscape and e
   };
   for(const [width,height] of [[320,568],[390,844],[844,390],[480,240],[800,600],[100,1000]]){
     h.host.width=width;h.host.height=height;h.experience.resize(width,height);
+    for(let i=0;i<6;i++)h.tick();
     assert.deepEqual(viewport,[width,height]);
     const {checkoutPose:{target},checkoutSize:size,bounds}=h.world,camera=h.experience.camera;
     for(const dx of [-size.width/2,size.width/2])for(const dy of [-size.height/2,size.height/2]){
