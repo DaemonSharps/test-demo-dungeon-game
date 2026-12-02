@@ -10,5 +10,5 @@
 
 | # | Story | Type | Status | ADR |
 |---|-------|------|--------|-----|
-| 001 | [Убрать табличку с корзины и подсказку «Подойди ближе»](story-001-remove-basket-sign.md) | UI | Complete | N/A (minimal — no ADRs) |
-| 002 | [Улучшить отражения на металле и стекле в режиме «Ультра»](story-002-ultra-reflections.md) | Visual/Feel | Complete | N/A (minimal — no ADRs) |
+| 001 | Убрать табличку с корзины и подсказку «Подойди ближе» | UI | Complete | N/A (minimal — no ADRs) |
+| 002 | Улучшить отражения на металле и стекле в режиме «Ультра» | Visual/Feel | Complete | N/A (minimal — no ADRs) |

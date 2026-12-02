@@ -1,4 +1,0 @@
-Reviewed-Content-Hash: shop-scene.js 806c5dd595a356ce9e49057c169c9fa402d77184
-Reviewed-Content-Hash: shop-experience.js 344500caa84aafd74be6cc2a1db972c63bfdb96c
-Reviewed-Content-Hash: ../../tests/coffee-shop-scene.test.mjs 8adae635b79c3abf438702dad189c37900db0abb
-Reviewed-Content-Hash: ../../tests/coffee-shop-controls.test.mjs 8a8fbde64bd68cd482797dbcf43ac07efeb6683d
