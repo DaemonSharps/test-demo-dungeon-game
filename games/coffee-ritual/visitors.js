@@ -1,9 +1,9 @@
 /* Café guests keep their scene nodes between visits and shifts. */
 import { DRINKS } from './recipes.js?v=20261129-shifts';
-import { createCustomerLibrary, CUSTOMER_PROFILES } from './customer-model.js?v=20261201-guest-portraits';
+import { createCustomerLibrary, CUSTOMER_PROFILES } from './customer-rig.js?v=20261204-autumn-people';
 
 export const PATIENCE_SECONDS = 40;
-const STREET_ROSTER=['mira','nika','lev','danya','maks','author','timur','rita','oleg','sasha','asya'];
+const STREET_ROSTER=['mira','nika','lev','danya','timur','rita','oleg','asya','baby'];
 
 export function createVisitors(T, options = {}) {
   const root = new T.Group();
@@ -37,8 +37,10 @@ export function createVisitors(T, options = {}) {
   const orderRequest = guest => `${guest.order.label}, пожалуйста`;
   const geometries = new Set(), materials = new Map();
   const g = geometry => (geometries.add(geometry), geometry);
-  const characters = createCustomerLibrary(T,{canvas:!!options.canvas});
+  const characters = createCustomerLibrary(T,options.customerAsset,{canvas:!!options.canvas});
   const streetRigs=STREET_ROSTER.map(id=>characters.create(CUSTOMER_PROFILES.findIndex(profile=>profile.id===id)));
+  const counterRigs=streetRigs.filter(rig=>!rig.profile.streetOnly);
+  const sidewalkRigs=streetRigs.filter(rig=>rig.profile.streetOnly);
   const spareRigs=[];
   const visitsByProfile=new Map();
   const cylinder = g(new T.CylinderGeometry(1, 1, 1, 12));
@@ -102,7 +104,7 @@ export function createVisitors(T, options = {}) {
     return {side,elbow:new T.Vector3(),wrist:new T.Vector3()};
   }
   function makeLeg(side) {
-    return {side,hip:new T.Vector3(),knee:new T.Vector3(),ankle:new T.Vector3()};
+    return {side,knee:new T.Vector3(),ankle:new T.Vector3()};
   }
   function assignGuestRig(guest,rig){
     const {group,index}=guest,profile=rig.profile;
@@ -119,7 +121,7 @@ export function createVisitors(T, options = {}) {
     group.position.copy(entry);root.add(group);
     const left=makeArm(-1),right=makeArm(1),legL=makeLeg(-1),legR=makeLeg(1);
     const armParts=[left,right],legParts=[legL,legR];
-    const pose={bodyY:0,headTilt:0,headYaw:0,angry:false,arms:armParts,legs:legParts};
+    const pose={sit:0,bodyY:0,headTilt:0,headYaw:0,angry:false,arms:armParts,legs:legParts};
     const actor={group,pose,left,right,legL,legR,bubble:sharedBubble,index,
       order:null,phase:ambient?'ambient':'passing',age:0,walk:0,sit:ambient?1:0,waited:0,angry:false,leftReported:false,
       path:[],armParts,legParts,cup:null,cupStart:new T.Vector3(),onTaken:null,onDone:null,taken:false,
@@ -148,7 +150,6 @@ export function createVisitors(T, options = {}) {
     if(typeof cb==='function')cb();
   }
   function startPassing(guest, x, direction=guest.direction) {
-    guest.rig.setDistant(true);
     guest.direction=direction;guest.phase='passing';guest.age=0;guest.sit=0;guest.order=null;guest.seatIndex=-1;guest.waited=0;guest.angry=false;guest.leftReported=false;
     guest.group.userData.orderId=null;guest.group.userData.orderToken=null;guest.group.userData.cafeRole='passerby';guest.group.userData.patienceRemaining=0;
     guest.group.position.set(x,floorY,direction>0?sidewalkNear:sidewalkFar);
@@ -157,8 +158,6 @@ export function createVisitors(T, options = {}) {
     makePath(guest,[[direction*streetEdge,guest.group.position.z]]);
   }
   function promote(guest) {
-    // The same figure, clothing, skeleton and scene node continue from pavement to counter.
-    guest.rig.setDistant(false);
     guest.order=nextOrder();guest.phase='arriving';guest.age=0;guest.visitSerial=serial++;guest.waited=0;guest.angry=false;guest.leftReported=false;
     const profileId=guest.profile.id;
     visitsByProfile.set(profileId,(visitsByProfile.get(profileId)??0)+1);
@@ -183,7 +182,7 @@ export function createVisitors(T, options = {}) {
   function choosePasser() {
     let candidate=null,score=Infinity;
     for(const guest of guests) {
-      if(guest.ambient||guest.phase!=='passing')continue;
+      if(guest.ambient||guest.profile.streetOnly||guest.phase!=='passing')continue;
       // Either pavement lane can supply a customer. Restrict the turn-in to
       // people still approaching the door, preserving their continuous path.
       const dx=(doorX-guest.group.position.x)*guest.direction;
@@ -224,6 +223,7 @@ export function createVisitors(T, options = {}) {
   function arms(guest, elapsed){
     const walking=guest.phase==='passing'||guest.phase==='arriving'||guest.phase==='toSeat'||guest.phase==='leaving';
     const scale=guest.profile.heightScale,sit=guest.sit,pose=guest.pose;
+    pose.sit=sit;
     const swing=walking?Math.sin(guest.walk)*.46:Math.sin(elapsed*1.3+guest.index)*.025;
     // Everyone sits on the same chair height; shorter legs may dangle instead
     // of shrinking the entire seated pose below the cushion.
@@ -258,7 +258,6 @@ export function createVisitors(T, options = {}) {
       const stride=guest.walk+leg.side*Math.PI*.5;
       const walk=walking?Math.sin(stride)*.76:0;
       const lift=walking?Math.max(0,Math.cos(stride))*.26:0;
-      leg.hip.set(leg.side*.49,4.05+pose.bodyY,0);
       leg.knee.set(leg.side*.51,2.15+(2.45/scale-2.15)*sit+lift*.5,.08+sit*1.35+walk*.45);
       leg.ankle.set(leg.side*.51,.30+Math.max(0,1-scale)*1.7*sit+lift,.17+sit*1.35+walk);
     }
@@ -300,7 +299,7 @@ export function createVisitors(T, options = {}) {
   for(const guest of guests){arms(guest,0);cupPose(guest);updateOrderLayer(guest);}
   const passerCenter=new T.Vector3(),passerHalfSize=new T.Vector3(2.6,5.1,2.6);
   const api={
-    root,setQuality:characters.setQuality,
+    root,
     get hasMovingShadow(){
       return guests.some(guest=>guest.group.position.z>doorZ-2&&
         (guest.phase==='arriving'||guest.phase==='collect'||guest.phase==='toSeat'||guest.phase==='standing'||guest.phase==='leaving'));
@@ -405,8 +404,8 @@ export function createVisitors(T, options = {}) {
       sharedBubble.object.visible=false;patienceBar.visible=false;
       root.add(orderOverlay);
       visitsByProfile.clear();
-      const offset=completedShifts%streetRigs.length;
-      const roster=streetRigs.slice(offset).concat(streetRigs.slice(0,offset));
+      const offset=completedShifts%counterRigs.length;
+      const roster=counterRigs.slice(offset).concat(counterRigs.slice(0,offset),sidewalkRigs);
       spareRigs.length=0;spareRigs.push(...roster.slice(poolSize));
       for(const guest of guests){
         if(guest.ambient)continue;

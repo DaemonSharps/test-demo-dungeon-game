@@ -1,13 +1,15 @@
 import {createModels} from './models.js?v=20261202-ultra-aa';
 import {createCafeRoom} from './cafe-room.js?v=20261201-controls-guide';
 import {createCafeCameraController,createFacadeVisibility} from './cafe-camera.js?v=20261130-wall-menu';
-import {createVisitors} from './visitors.js?v=20261201-guest-portraits';
+import {createVisitors} from './visitors.js?v=20261204-autumn-people';
+import {loadCustomerAsset} from './customer-asset.js?v=20261204-autumn-people';
 import {createStreet} from './street.js?v=20261130-geometry';
 import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';
 import {createCafeLighting} from './lighting.js?v=20261201-frame-budget';
 import {batchStaticMeshes,freezeStaticTransforms,batchStaticShadowCasters} from './render-quality.js?v=20261202-ultra-aa';
 
-export function createCafeLocation(T,{renderer,profile,onLeave,reduced=false,loadingManager}){
+export async function createCafeLocation(T,{renderer,profile,onLeave,reduced=false,loadingManager}){
+  const customerAsset=await loadCustomerAsset();
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,180);
   const models=createModels(T);models.root.position.x=-2;scene.add(models.root);
   // The simulation has one fixed pool, independent of graphics quality or device.
@@ -17,7 +19,7 @@ export function createCafeLocation(T,{renderer,profile,onLeave,reduced=false,loa
   const cafe=createCafeRoom(T,{canvas:profile.canvas});scene.add(cafe.root);
   const cameraController=createCafeCameraController(T,camera,cafe.roomBounds,cafe.menuCard);
   const facadeView=profile.canvas?null:createFacadeVisibility(T,cafe.facadeZ,cafe.openings);
-  const visitors=createVisitors(T,{...worldProfile,open:false,onLeave});visitors.root.renderOrder=-1500;scene.add(visitors.root);
+  const visitors=createVisitors(T,{...worldProfile,open:false,onLeave,customerAsset});visitors.root.renderOrder=-1500;scene.add(visitors.root);
   const lighting=createCafeLighting(T,renderer,scene,profile,loadingManager);
   const atmosphere=createCafeAtmosphere(T,{...worldProfile,reduced});scene.add(atmosphere.root);
   let savedDraws=0;

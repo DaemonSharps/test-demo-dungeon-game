@@ -47,12 +47,12 @@ let milkPouring=false,waterPouring=false,lastRejection='';
 const v=()=>new T.Vector3(),world=o=>o.getWorldPosition(v());
 function setWorld(o,p){o.position.copy(o.parent?o.parent.worldToLocal(p.clone()):p);}
 
-function prepareCafe(createCafeLocation){
+async function prepareCafe(createCafeLocation){
   if(scene)return;
   ({scene,camera,models,cafe,cameraController,facadeView,visitors,street,lighting,atmosphere,savedDraws,
     homes,mount,mountTarget,freshCupSpot,steamDock,steamTip,activeCup,liquid,cupFoam,cupTemplate,cremaMap,movable,
     grainPositions,grainGeometry,grains,streams,steamPositions,steamGeometry,steam,
-    frotherPositions,frotherGeometry,frotherSteam,milkStream,waterStream}=createCafeLocation(T,{
+    frotherPositions,frotherGeometry,frotherSteam,milkStream,waterStream}=await createCafeLocation(T,{
       renderer,profile,onLeave:visitorLeft,reduced,loadingManager
     }));
   targetRing=new T.Mesh(new T.TorusGeometry(.48,.022,8,40),new T.MeshBasicMaterial({color:0xffe6bc,transparent:true,opacity:.72,depthTest:false}));
@@ -84,7 +84,7 @@ export function applyQuality(level,location=shop?.active?'shop':'cafe'){
     shop.setQuality(profile.quality,renderer,hdr);
     renderer.toneMappingExposure=1.05;
   }else{
-    street.setQuality(profile.quality);cafe.setQuality(profile.quality);visitors.setQuality(profile.quality);
+    street.setQuality(profile.quality);cafe.setQuality(profile.quality);
     lighting.setQuality(profile);
     atmosphere.root.visible=profile.quality!=='low';
   }
@@ -610,7 +610,11 @@ export async function openLocation(location,factory,level=profile.quality,onProg
   const inCafe=location==='cafe';
   if(!ready||(inCafe?!career.canStart:career.phase!=='menu'))return false;
   const firstVisit=inCafe?!scene:!shop;
-  if(inCafe)prepareCafe(factory);else prepareShop(factory);
+  if(inCafe){
+    if(firstVisit)onProgress('Загружаем персонажей…');
+    await prepareCafe(factory);
+  }else prepareShop(factory);
+  if(!ready)return false;
   if(inCafe)resetWorktop();
   applyQuality(level,location);
   if(firstVisit||profile.quality==='ultra'){

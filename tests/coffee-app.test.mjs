@@ -7,6 +7,7 @@ import {createModels} from '../games/coffee-ritual/models.js';
 import {createCafeRoom} from '../games/coffee-ritual/cafe-room.js';
 import {createCafeCameraController,createFacadeVisibility} from '../games/coffee-ritual/cafe-camera.js';
 import {createVisitors,PATIENCE_SECONDS} from '../games/coffee-ritual/visitors.js';
+import {customerAsset,texturePixels} from './coffee-customer-fixture.mjs';
 import {CanvasRenderer} from '../games/coffee-ritual/canvas-renderer.js';
 import {createGameRenderer} from '../games/coffee-ritual/renderer-setup.js';
 import {createSceneAntialiasing} from '../games/coffee-ritual/antialiasing.js';
@@ -45,7 +46,7 @@ const interfaceElements=new Map([['scene',host],['status-text',status],['loading
   ['cafe-menu-back',menuBack],['cafe-menu-description',menuDescription],
   ['pause-toggle',pauseToggle],['shift-pause',pausePanel],['resume-shift',resumeButton],['controls-guide',controlsGuide]]);
 const context2d=()=>new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),font:'16px Arial',measureText(text){return {width:String(text).length*Number(this.font.match(/(\d+)px/)?.[1]||16)*.55};},createLinearGradient(){return {addColorStop:noop};},createRadialGradient(){return {addColorStop:noop};}}, {get(o,k){return k in o?o[k]:noop;},set(o,k,v){o[k]=v;return true;}});
-const document={...docEvents,hidden:false,getElementById:id=>interfaceElements.get(id)??null,createElement(type){const e=element(),ctx=context2d();e.width=1;e.height=1;e.getContext=kind=>kind==='2d'?ctx:null;return e;}};
+const document={...docEvents,hidden:false,getElementById:id=>interfaceElements.get(id)??null,createElement(type){const e=element(),ctx=context2d();ctx.getImageData=texturePixels;e.width=1;e.height=1;e.getContext=kind=>kind==='2d'?ctx:null;return e;}};
 globalThis.document=document;globalThis.window={};
 let now=0;
 let orderSamples=[0,.4,.8];
@@ -54,6 +55,7 @@ const scope=vm.createContext({CafeCareer,createShiftUI,createShopExperience,crea
 const moduleSource=name=>fs.readFileSync(new URL('../games/coffee-ritual/'+name,import.meta.url),'utf8')
   .replace(/^import .*;\s*$/gm,'').replace(/^export (?=(?:async )?function )/gm,'');
 vm.runInContext(moduleSource('cafe-location.js')+'\n'+moduleSource('app.js'),scope,{filename:'actual-app.js'});
+scope.loadCustomerAsset=async()=>customerAsset;
 const run=code=>vm.runInContext(code,scope);
 const openCafe=()=>run('openLocation("cafe",createCafeLocation)');
 const openShop=()=>run('openLocation("shop",createShopExperience)');
@@ -132,7 +134,7 @@ test('the menu asset set builds four display objects with the grinder assembled'
 });
 
 test('scene integration: all three drinks, dial gestures, pouring cancellation, and street customer handoff',async()=>{
-run('prepareCafe(createCafeLocation)');
+await run('prepareCafe(createCafeLocation)');
 const glass=run("models.doseCup.getObjectByName('grinder-smoked-bowl').material");
 assert.equal(glass.userData.thinGlass,true);
 assert.notEqual(glass.userData.screenReflection,true,'the hopper reflects the stable room probe');

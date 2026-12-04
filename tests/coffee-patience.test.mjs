@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../games/coffee-ritual/assets/three.module.min.js';
-import {createVisitors, PATIENCE_SECONDS} from '../games/coffee-ritual/visitors.js';
+import {createVisitors as createSceneVisitors, PATIENCE_SECONDS} from '../games/coffee-ritual/visitors.js';
+import {customerAsset,texturePixels} from './coffee-customer-fixture.mjs';
 import {batchStaticMeshes} from '../games/coffee-ritual/render-quality.js';
 
 let canvasCount=0;
-const noop=()=>{}, context=new Proxy({}, {get:()=>noop});
+const createVisitors=(T,options)=>createSceneVisitors(T,{...options,customerAsset});
+const noop=()=>{}, context=new Proxy({getImageData:texturePixels}, {get:(target,key)=>target[key]??noop});
 globalThis.document={createElement:()=>{canvasCount++;return {width:0,height:0,getContext:()=>context};}};
 const actors=visitors=>visitors.root.children.filter(object=>object.userData.cafeVisitorId!==undefined);
 const step=(visitors,seconds)=>{for(let t=0;t<seconds-1e-9;t+=.05)visitors.update(Math.min(.05,seconds-t));};
@@ -149,14 +151,13 @@ test('closing and resetting a shift preserve actor resources, cancel pending pic
   visitors.dispose();assert.equal(taken,0);assert.equal(done,1);
 });
 
-test('batching keeps the patience fill and changing expressions live',()=>{
+test('batching keeps the patience fill and the imported guest reaction live',()=>{
   const visitors=createVisitors(T,{compact:true,random:()=>0}),fill=visitors.root.getObjectByName('customer-patience-fill');
-  const expressions=[];visitors.root.traverse(object=>{if(object.userData.cafeExpression)expressions.push(object);});
-  assert.equal(expressions.length,visitors.actorCount*3);
   batchStaticMeshes(T,visitors.root,new Set());
-  for(const object of [fill,...expressions]){assert.equal(object.userData.noBatch,true);assert.ok(object.parent);}
+  assert.equal(fill.userData.noBatch,true);assert.ok(fill.parent);
   const guest=waitForCustomer(visitors);visitors.update(.05,undefined,{patienceDt:PATIENCE_SECONDS/2});assert.equal(fill.scale.x,3.53/2);
+  const head=guest.getObjectByName('spine.005'),calm=head.quaternion.clone();
   visitors.reject('wrong');visitors.update(0);
-  const mouth=expressions.find(object=>object.userData.cafeExpression==='mouth'&&guest.getObjectById(object.id));
-  assert.equal(mouth.rotation.z,Math.PI);visitors.dispose();
+  assert.equal(guest.userData.cafeMood,'angry');
+  assert.ok(head.quaternion.angleTo(calm)>.08);visitors.dispose();
 });

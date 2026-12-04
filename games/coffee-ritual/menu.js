@@ -71,8 +71,8 @@ renderCareer(savedCareer);
 
 async function loadLocation(cafe){
   const [app,sceneModule]=await Promise.all([
-    runtime??import('./app.js?v=20261202-ultra-aa'),
-    cafe?(cafeFactory?null:import('./cafe-location.js?v=20261202-ultra-aa')):
+    runtime??import('./app.js?v=20261204-autumn-people'),
+    cafe?(cafeFactory?null:import('./cafe-location.js?v=20261204-autumn-people')):
       (shopFactory?null:import('./shop-experience.js?v=20261202-checkout'))
   ]);
   if(!runtime){
@@ -110,7 +110,7 @@ async function openScene(location){
   try{
     if(showLoading)await afterPaint();
     if(needsLoading)await loadLocation(cafe);
-    const opened=await runtime.openLocation(location,cafe?cafeFactory:shopFactory,level,reportProgress);
+    const opened=await runtime.openLocation(location,cafe?cafeFactory:shopFactory,level,setLoading);
     if(!opened)throw new Error(`Could not activate ${location}`);
   }catch(error){
     console.error(error);
