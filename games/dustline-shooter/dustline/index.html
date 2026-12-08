@@ -38,7 +38,7 @@
     </div>
     <div class="location-tag"><div class="location-line"></div><span>СЕКТОР K-7</span><strong>СУХОЙ ДОК</strong><small>28.04° N / 46.82° E</small></div>
     <div class="match-brief"><span class="label-mini">ЗАДАЧА</span><strong>30 <span>УСТРАНЕНИЙ</span></strong><div><span>05:00</span><span>БЫСТРОЕ ВОЗРОЖДЕНИЕ</span></div></div>
-    <footer class="lobby-footer"><div><kbd>W A S D</kbd> ДВИЖЕНИЕ</div><div><svg viewBox="0 0 18 24"><rect x="3" y="1" width="12" height="20" rx="6"/><path d="M9 1v8M3 9h12"/></svg> ОБЗОР / ОГОНЬ</div><div><kbd>R</kbd> ПЕРЕЗАРЯДКА</div><div><kbd>SHIFT</kbd> БЕГ</div><span class="footer-edition">02 / MATERIAL EDITION</span></footer>
+    <footer class="lobby-footer"><div><kbd>W A S D</kbd> ДВИЖЕНИЕ</div><div><svg viewBox="0 0 18 24"><rect x="3" y="1" width="12" height="20" rx="6"/><path d="M9 1v8M3 9h12"/></svg> ОБЗОР / ОГОНЬ</div><div><kbd>R</kbd> ПЕРЕЗАРЯДКА</div><div><kbd>SHIFT</kbd> БЕГ</div><span class="footer-edition">01 / FRONTIER BUILD</span></footer>
   </main>
   <section id="hud" hidden aria-label="Игровой интерфейс">
     <div class="minimap-wrap"><div class="minimap-heading"><span>СУХОЙ ДОК</span><small>N ↑</small></div><canvas id="minimap" width="220" height="182"></canvas><span class="map-caption">ВЕКТОР / СИГНАЛ АКТИВЕН</span></div>
@@ -53,7 +53,7 @@
     <div class="play-hints"><span><kbd>R</kbd> ПЕРЕЗАРЯДКА</span><span><kbd>2</kbd> КЛИНОК</span><span><kbd>TAB</kbd> СЧЁТ</span><span><kbd>ESC</kbd> ПАУЗА</span></div>
     <div id="death-notice" hidden><span>СИГНАЛ ПОТЕРЯН</span><strong>ВОЗВРАЩЕНИЕ В БОЙ</strong><div id="respawn-count">3</div></div>
   </section>
-  <section id="pause-screen" class="modal-screen" hidden><div class="modal"><span class="eyebrow" id="pause-eyebrow">СЕССИЯ ПРИОСТАНОВЛЕНА</span><h2 id="pause-title">ПЕРЕДЫШКА</h2><p id="pause-copy">Выберите момент. Вернитесь на линию.</p><div class="setting-row"><label for="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="50"><output id="volume-value">50%</output></div><div class="setting-row"><label for="sensitivity">Мышь</label><input id="sensitivity" type="range" min="5" max="40" value="20"><output id="sensitivity-value">2.0</output></div><div class="setting-row"><label for="quality">Графика</label><select id="quality"><option value="high">Высокая</option><option value="balanced">Сбалансированная</option></select></div><button id="resume" class="primary"><span>ПРОДОЛЖИТЬ</span><span>→</span></button><button id="return-menu" class="secondary">В ГЛАВНОЕ МЕНЮ</button><div class="pause-controls">Пробел — прыжок · ПКМ — прицел · M — звук</div><p id="pointer-message" hidden>Браузер ограничил захват мыши. Нажмите на арену ещё раз. Без захвата: удерживайте ЛКМ для обзора, F — огонь.</p></div></section>
+  <section id="pause-screen" class="modal-screen" hidden><div class="modal"><span class="eyebrow" id="pause-eyebrow">СЕССИЯ ПРИОСТАНОВЛЕНА</span><h2 id="pause-title">ПЕРЕДЫШКА</h2><p id="pause-copy">Выберите момент. Вернитесь на линию.</p><div class="setting-row"><label for="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="50"><output id="volume-value">50%</output></div><div class="setting-row"><label for="sensitivity">Мышь</label><input id="sensitivity" type="range" min="5" max="40" value="20"><output id="sensitivity-value">2.0</output></div><button id="resume" class="primary"><span>ПРОДОЛЖИТЬ</span><span>→</span></button><button id="return-menu" class="secondary">В ГЛАВНОЕ МЕНЮ</button><div class="pause-controls">Пробел — прыжок · ПКМ — прицел · M — звук</div><p id="pointer-message" hidden>Браузер ограничил захват мыши. Нажмите на арену ещё раз. Без захвата: удерживайте ЛКМ для обзора, F — огонь.</p></div></section>
   <section id="results-screen" class="modal-screen" hidden><div class="modal results-modal"><span class="eyebrow">СЕССИЯ ЗАВЕРШЕНА</span><h2 id="result-title">ПОБЕДА</h2><p id="result-copy">Линия под вашим контролем.</p><div class="final-score"><div><span>ВЕКТОР</span><b id="final-blue">30</b></div><i>:</i><div><span>ГЕЛИОС</span><b id="final-red">24</b></div></div><div class="personal-stats"><div><b id="your-kills">0</b><span>УСТРАНЕНИЯ</span></div><div><b id="your-deaths">0</b><span>ГИБЕЛИ</span></div><div><b id="your-accuracy">0%</b><span>ТОЧНОСТЬ</span></div></div><button id="restart" class="primary"><span>ЕЩЁ ОДИН БОЙ</span><svg viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button><button id="results-menu" class="secondary">В ГЛАВНОЕ МЕНЮ</button></div></section>
   <section id="scores-panel" hidden><div class="scores-card"><span class="eyebrow">ЛИЧНЫЙ СОСТАВ / 4 × 4</span><h2>ТАБЛИЦА СЧЁТА</h2><div id="scores-table"></div><p>Удерживайте Tab · союзники не получают урон от вашего оружия</p></div></section>
   <section id="unsupported" class="modal-screen" hidden><div class="modal"><h2>НУЖЕН WEBGL 2</h2><p>Включите аппаратное ускорение в браузере и откройте игру в актуальном Chrome, Edge или Firefox.</p><p id="error-detail"></p></div></section>
@@ -61,14 +61,11 @@
   <script src="vendor/three.js"></script>
   <script src="config.js"></script>
   <script src="arena.js"></script>
-  <script src="texture-data.js"></script>
-  <script src="materials.js"></script>
   <script src="models.js"></script>
   <script src="world.js"></script>
   <script src="game/simulation.js"></script>
   <script src="game/audio-data.js"></script>
   <script src="game/audio.js"></script>
-  <script src="visuals.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

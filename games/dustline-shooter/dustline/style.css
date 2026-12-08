@@ -6,4 +6,3 @@
 /* Readable HUD against pale architecture and compact landscape screens. */
 body.playing #vignette{background:linear-gradient(0deg,rgba(5,20,26,.76),rgba(5,20,26,0) 27%),radial-gradient(ellipse at center,transparent 58%,rgba(7,18,23,.18));opacity:1}
 @media(max-width:900px){#brandbar{inset:24px 24px auto}}
-.setting-row select{width:100%;min-width:0;background:#1a353d;color:#d4e4dc;border:1px solid #44645e;border-radius:2px;padding:8px;font:11px Arial,sans-serif;cursor:pointer}.setting-row select:focus-visible{outline:2px solid var(--mint);outline-offset:3px}

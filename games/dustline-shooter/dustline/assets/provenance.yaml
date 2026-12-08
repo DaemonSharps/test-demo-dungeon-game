@@ -135,10 +135,3 @@
   model: gpt-6-luna
   date: 2026-12-08
   ships: true
-
-- path: assets/textures/material-atlas.png
-  origin: ai
-  tool: OpenAI image generation; original six-surface atlas requested for DUSTLINE
-  date: 2026-12-08
-  ships: true
-  notes: 1536x1024 atlas; runtime materials.js derives normal and roughness maps from each 512px tile. Embedded unchanged in texture-data.js for offline use.
