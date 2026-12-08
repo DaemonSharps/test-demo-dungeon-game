@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: A complete 4 vs 4 arena with pistol and knife. -->
+<!-- Date: 2026-12-08 -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101d22">
+  <meta name="description" content="DUSTLINE — командная арена 4×4. Оригинальный шутер на Three.js.">
+  <title>DUSTLINE — Орбитальный полигон</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23101d22'/%3E%3Cpath d='M16 16h20l12 16-12 16H16l12-16z' fill='%2379e0ca'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Трёхмерная арена DUSTLINE"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="damage-flash" aria-hidden="true"></div>
+  <header id="brandbar">
+    <a class="brand" href="#" aria-label="DUSTLINE, главное меню"><svg viewBox="0 0 36 36"><path d="M4 5h16l12 13-12 13H4l12-13z" fill="currentColor"/></svg>DUSTLINE<span>TACTICAL ARENA</span></a>
+    <div class="top-right"><span class="status-dot"></span><span>ЛОКАЛЬНАЯ СЕССИЯ</span><button id="mute" class="icon-button" aria-label="Выключить звук" title="Звук · M"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8c2 2 2 6 0 8m3-11c4 4 4 10 0 14"/></svg></button><button id="settings" class="icon-button" aria-label="Настройки" title="Настройки"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6m8 4v6"/></svg></button></div>
+  </header>
+  <main id="title-screen" class="screen">
+    <div class="hero">
+      <div class="eyebrow"><span class="tiny-cross"></span>ОРБИТАЛЬНЫЙ ПОЛИГОН / 07</div>
+      <h1>DUST<span>LINE</span><span class="title-cut" aria-hidden="true"></span></h1>
+      <div class="title-meta"><span>4 <i>×</i> 4</span><span class="divider"></span>КОМАНДНЫЙ БОЙ</div>
+      <p class="hero-copy">Одна арена. Две команды.<br>Твоя точность решает всё.</p>
+      <button id="start" class="primary"><span>НА ЛИНИЮ</span><svg viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+      <p class="start-note"><span class="status-dot"></span>ВЫ + 3 СОЮЗНИКА <span class="vs-small">/</span> 4 БОТА-СОПЕРНИКА</p>
+      <div class="loadout">
+        <div class="section-label">СТАНДАРТНОЕ СНАРЯЖЕНИЕ <span>02</span></div>
+        <div class="loadout-items">
+          <div class="loadout-item"><svg viewBox="0 0 110 60" class="weapon-icon"><path d="M12 17h75l7 6v11H55l-5 24H30l2-24H12z"/><path class="detail" d="M20 24h59M57 35v8h12l4-9M35 41h12"/></svg><div><b>P-12</b><span>ИМПУЛЬСНЫЙ ПИСТОЛЕТ</span></div><kbd>1</kbd></div>
+          <div class="loadout-item"><svg viewBox="0 0 110 60" class="weapon-icon knife-icon"><path d="m12 46 25-18 6 7-25 19zM39 21l8 14M45 25 96 5 64 36 49 35z"/></svg><div><b>КЛИНОК</b><span>БЛИЖНИЙ БОЙ</span></div><kbd>2</kbd></div>
+        </div>
+      </div>
+    </div>
+    <div class="location-tag"><div class="location-line"></div><span>СЕКТОР K-7</span><strong>СУХОЙ ДОК</strong><small>28.04° N / 46.82° E</small></div>
+    <div class="match-brief"><span class="label-mini">ЗАДАЧА</span><strong>30 <span>УСТРАНЕНИЙ</span></strong><div><span>05:00</span><span>БЫСТРОЕ ВОЗРОЖДЕНИЕ</span></div></div>
+    <footer class="lobby-footer"><div><kbd>W A S D</kbd> ДВИЖЕНИЕ</div><div><svg viewBox="0 0 18 24"><rect x="3" y="1" width="12" height="20" rx="6"/><path d="M9 1v8M3 9h12"/></svg> ОБЗОР / ОГОНЬ</div><div><kbd>R</kbd> ПЕРЕЗАРЯДКА</div><div><kbd>SHIFT</kbd> БЕГ</div><span class="footer-edition">01 / FRONTIER BUILD</span></footer>
+  </main>
+  <section id="hud" hidden aria-label="Игровой интерфейс">
+    <div class="minimap-wrap"><div class="minimap-heading"><span>СУХОЙ ДОК</span><small>N ↑</small></div><canvas id="minimap" width="220" height="182"></canvas><span class="map-caption">ВЕКТОР / СИГНАЛ АКТИВЕН</span></div>
+    <div class="scoreboard-top"><div class="team-score blue"><span>ВЕКТОР</span><b id="blue-score">0</b><div class="team-slots" id="blue-slots"></div></div><div class="match-clock"><span>ДО <b id="goal-score">30</b> ОЧКОВ</span><strong id="timer">05:00</strong><small>КОМАНДНЫЙ БОЙ</small></div><div class="team-score red"><span>ГЕЛИОС</span><b id="red-score">0</b><div class="team-slots" id="red-slots"></div></div></div>
+    <div id="killfeed" aria-live="polite"></div>
+    <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="hitmarker"><i></i><i></i></div>
+    <div id="kill-confirm"></div>
+    <div id="spawn-shield">ЗАЩИТА ПОСЛЕ ВОЗРОЖДЕНИЯ</div>
+    <div class="health-block"><div class="health-icon"><svg viewBox="0 0 28 28"><path d="M11 3h6v8h8v6h-8v8h-6v-8H3v-6h8z"/></svg></div><strong id="health">100</strong><div class="health-label"><span>СОСТОЯНИЕ</span><div class="health-track"><i id="health-bar"></i></div><small id="player-status">БОЕЦ ВЕКТОРА</small></div></div>
+    <div class="ammo-block"><div class="weapon-name"><span id="weapon-name">P-12 / ПИСТОЛЕТ</span><small id="reload-state"></small></div><div class="ammo-numbers"><b id="ammo">12</b><span>/</span><strong id="reserve">120</strong></div><div class="weapon-slots"><span id="slot-pistol" class="selected"><kbd>1</kbd> P-12</span><span id="slot-knife"><kbd>2</kbd> КЛИНОК</span></div></div>
+    <div class="play-hints"><span><kbd>R</kbd> ПЕРЕЗАРЯДКА</span><span><kbd>2</kbd> КЛИНОК</span><span><kbd>TAB</kbd> СЧЁТ</span><span><kbd>ESC</kbd> ПАУЗА</span></div>
+    <div id="death-notice" hidden><span>СИГНАЛ ПОТЕРЯН</span><strong>ВОЗВРАЩЕНИЕ В БОЙ</strong><div id="respawn-count">3</div></div>
+  </section>
+  <section id="pause-screen" class="modal-screen" hidden><div class="modal"><span class="eyebrow" id="pause-eyebrow">СЕССИЯ ПРИОСТАНОВЛЕНА</span><h2 id="pause-title">ПЕРЕДЫШКА</h2><p id="pause-copy">Выберите момент. Вернитесь на линию.</p><div class="setting-row"><label for="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="50"><output id="volume-value">50%</output></div><div class="setting-row"><label for="sensitivity">Мышь</label><input id="sensitivity" type="range" min="5" max="40" value="20"><output id="sensitivity-value">2.0</output></div><button id="resume" class="primary"><span>ПРОДОЛЖИТЬ</span><span>→</span></button><button id="return-menu" class="secondary">В ГЛАВНОЕ МЕНЮ</button><div class="pause-controls">Пробел — прыжок · ПКМ — прицел · M — звук</div><p id="pointer-message" hidden>Браузер ограничил захват мыши. Нажмите на арену ещё раз. Без захвата: удерживайте ЛКМ для обзора, F — огонь.</p></div></section>
+  <section id="results-screen" class="modal-screen" hidden><div class="modal results-modal"><span class="eyebrow">СЕССИЯ ЗАВЕРШЕНА</span><h2 id="result-title">ПОБЕДА</h2><p id="result-copy">Линия под вашим контролем.</p><div class="final-score"><div><span>ВЕКТОР</span><b id="final-blue">30</b></div><i>:</i><div><span>ГЕЛИОС</span><b id="final-red">24</b></div></div><div class="personal-stats"><div><b id="your-kills">0</b><span>УСТРАНЕНИЯ</span></div><div><b id="your-deaths">0</b><span>ГИБЕЛИ</span></div><div><b id="your-accuracy">0%</b><span>ТОЧНОСТЬ</span></div></div><button id="restart" class="primary"><span>ЕЩЁ ОДИН БОЙ</span><svg viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button><button id="results-menu" class="secondary">В ГЛАВНОЕ МЕНЮ</button></div></section>
+  <section id="scores-panel" hidden><div class="scores-card"><span class="eyebrow">ЛИЧНЫЙ СОСТАВ / 4 × 4</span><h2>ТАБЛИЦА СЧЁТА</h2><div id="scores-table"></div><p>Удерживайте Tab · союзники не получают урон от вашего оружия</p></div></section>
+  <section id="unsupported" class="modal-screen" hidden><div class="modal"><h2>НУЖЕН WEBGL 2</h2><p>Включите аппаратное ускорение в браузере и откройте игру в актуальном Chrome, Edge или Firefox.</p><p id="error-detail"></p></div></section>
+  <div id="loading"><span class="brand">DUSTLINE</span><span>ПОДГОТОВКА ПОЛИГОНА</span><i></i></div>
+  <script src="vendor/three.js"></script>
+  <script src="config.js"></script>
+  <script src="arena.js"></script>
+  <script src="models.js"></script>
+  <script src="world.js"></script>
+  <script src="game/simulation.js"></script>
+  <script src="game/audio-data.js"></script>
+  <script src="game/audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

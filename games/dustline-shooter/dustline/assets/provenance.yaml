@@ -1,0 +1,137 @@
+# Where each file in assets/ and vendor/ came from, one entry per file. The field names are the
+# provenance record's, so the entries carry over when the game grows.
+# - path: assets/hit.wav      # relative to this game's folder
+#   origin: ai                # ai | bought | cc0 | you | outsourced | template | plugin | licensed | code | unknown
+#   tool: "what made or fetched it: the generator, or the script for code"
+#   model: "the model ID, when a model made it or an AI wrote its code"
+#   source: {vendor: "who made or sold it", product: "its name", url: "where from"}   # a download
+#   licence: {id: CC0-1.0}    # a download: the SPDX id where one exists
+#   date: 2026-01-31
+#   ships: true               # false for a file only the build uses
+#   placeholder: true         # until it is replaced; leave the line out otherwise
+- path: vendor/three.js
+  origin: licensed
+  source: {product: three.js, version: "0.186.1", url: https://threejs.org}
+  licence: {id: MIT}
+  tool: "esbuild 0.28.2, one plain script for play from a file"
+  date: 2026-12-08
+  ships: true
+
+- path: vendor/THREE-LICENSE.txt
+  origin: licensed
+  source: {product: three.js, url: https://github.com/mrdoob/three.js/blob/r186/LICENSE}
+  licence: {id: MIT}
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/empty.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/footstep.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/hit.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/hurt.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/kill.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/knife.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/lose.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/pistol.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/reload.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/respawn.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: game/assets/audio/win.wav
+  origin: code
+  tool: game/tools/generate-audio.py (deterministic procedural synthesis)
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: assets/models/arena.glb
+  origin: code
+  tool: models.js and world.js; GLTFExporter via tools/export-assets.mjs
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: assets/models/helios.glb
+  origin: code
+  tool: models.js and world.js; GLTFExporter via tools/export-assets.mjs
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: assets/models/knife.glb
+  origin: code
+  tool: models.js and world.js; GLTFExporter via tools/export-assets.mjs
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: assets/models/pistol.glb
+  origin: code
+  tool: models.js and world.js; GLTFExporter via tools/export-assets.mjs
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true
+
+- path: assets/models/vector.glb
+  origin: code
+  tool: models.js and world.js; GLTFExporter via tools/export-assets.mjs
+  model: gpt-6-luna
+  date: 2026-12-08
+  ships: true

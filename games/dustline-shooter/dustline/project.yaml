@@ -1,0 +1,15 @@
+# PROTOTYPE - NOT FOR PRODUCTION
+# Question: A complete 4 vs 4 arena with pistol and knife.
+# Date: 2026-12-08
+schema_version: 1
+engine:
+  name: Web
+  version: "three 0.186.1"
+  language: JavaScript
+  code_root: .
+  test_root: tools
+modes:
+  rigor: minimal
+commands:
+  run: python3 -m http.server 3000 --bind 0.0.0.0
+  test: node tools/verify.mjs
