@@ -4,6 +4,8 @@
 // Every gameplay or presentation tuning value lives here. The page reads tune.<name> live.
 window.CONFIG = {
   seed: 1,
+  bloom_strength: { value: 0.12, min: 0, max: 0.6, step: 0.02 },
+  heat_shimmer: { value: 0.00045, min: 0, max: 0.002, step: 0.00005 },
   volume: { value: 0.5, min: 0, max: 1, step: 0.05 },
   sensitivity: { value: 0.002, min: 0.0005, max: 0.006, step: 0.0001 },
   fov: { value: 78, min: 55, max: 105, step: 1 },

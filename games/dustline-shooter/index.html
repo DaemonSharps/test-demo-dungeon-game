@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DUSTLINE — командная арена</title>
+  <script>
+    const gameURL = new URL('./dustline/', location.href);
+    gameURL.search = location.search;
+    gameURL.hash = location.hash;
+    location.replace(gameURL.href);
+  </script>
+</head>
+<body><p><a href="./dustline/">Открыть DUSTLINE</a></p></body>
+</html>
