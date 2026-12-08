@@ -15,3 +15,9 @@ To publish, open **Settings → Pages** in the GitHub repository and set the bui
 ```bash
 node --test tests/coffee-ritual.test.mjs
 ```
+
+## DUSTLINE
+
+[Играть в DUSTLINE](games/dustline-shooter/) · [Скачать ZIP игры](games/dustline-shooter/dustline.zip)
+
+Научно-фантастический шутер 4×4: один игрок и семь ботов, пистолет и нож. Обновлённая Material Edition добавляет детализированные модели, собственные PBR-текстуры и эффекты освещения. Исходники и отдельные GLB-модели находятся в `games/dustline-shooter/dustline/`; [инструкции](games/dustline-shooter/README.md).

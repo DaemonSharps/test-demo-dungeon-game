@@ -2,7 +2,8 @@
 // Question: A complete 4 vs 4 arena with pistol and knife.
 // Date: 2026-12-08
 'use strict';
-(() => {
+(async () => {
+  await DustMaterials.ready;
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   const CHEAP = params.get('render') === 'cheap';
@@ -30,57 +31,26 @@
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = .92;
   renderer.shadowMap.enabled = !CHEAP;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.autoClear = false;
   const scene3D = new THREE.Scene();
-  scene3D.background = new THREE.Color(0xc5d5cf);
-  scene3D.fog = new THREE.Fog(0xc5d5cf, 52, 140);
-  // A local, generated light probe gives metal readable reflections without remote HDR files.
-  const envCanvas=document.createElement('canvas');envCanvas.width=256;envCanvas.height=128;
-  const envContext=envCanvas.getContext('2d'),envGradient=envContext.createLinearGradient(0,0,0,128);
-  envGradient.addColorStop(0,'#c4e6ed');envGradient.addColorStop(.48,'#eff4dd');
-  envGradient.addColorStop(.52,'#c3ba9a');envGradient.addColorStop(1,'#697a73');
-  envContext.fillStyle=envGradient;envContext.fillRect(0,0,256,128);
-  const environmentTexture=new THREE.CanvasTexture(envCanvas);environmentTexture.colorSpace=THREE.SRGBColorSpace;
-  environmentTexture.mapping=THREE.EquirectangularReflectionMapping;
-  const pmrem=new THREE.PMREMGenerator(renderer);
-  const environmentTarget=pmrem.fromEquirectangular(environmentTexture);
-  scene3D.environment=environmentTarget.texture;scene3D.environmentIntensity=.65;
-  environmentTexture.dispose();pmrem.dispose();
   const camera = new THREE.PerspectiveCamera(tune.fov, innerWidth / innerHeight, .08, 250);
   camera.rotation.order = 'YXZ';
-  const worldGroup = new THREE.Group(); worldGroup.name = 'DryDockArena';
-  scene3D.add(worldGroup);
-  const world = DustWorld.create(worldGroup, DUST_ARENA, CHEAP);
-  scene3D.add(new THREE.HemisphereLight(0xdcefea, 0x85745b, 2.3));
-  const sun = new THREE.DirectionalLight(0xffefd0, 3.4);
-  sun.position.set(-18, 30, 16); sun.castShadow = !CHEAP;
-  Object.assign(sun.shadow.camera, {left:-35,right:35,top:32,bottom:-32,near:1,far:90});
-  sun.shadow.mapSize.set(2048,2048); sun.shadow.normalBias = .025; sun.shadow.bias = -.00012;
-  scene3D.add(sun);
-  const fill = new THREE.DirectionalLight(0x9fe5ee, .7); fill.position.set(20,12,-30); scene3D.add(fill);
-  // Distant geometry is original scenery and lies beyond the collision boundary.
-  const distant = new THREE.Group(); scene3D.add(distant);
-  const ridgeMaterial = new THREE.MeshStandardMaterial({color:0xaf9e85,roughness:1});
-  for(let i=0;i<20;i++) {
-    const angle=i*2.39996, radius=65+(i%3)*12;
-    const ridge=new THREE.Mesh(new THREE.IcosahedronGeometry(1,0),ridgeMaterial);
-    ridge.position.set(Math.sin(angle)*radius,2,Math.cos(angle)*radius);
-    ridge.scale.set(10+i%4*3,6+i%5*2,9+i%3*3); ridge.rotation.y=angle; distant.add(ridge);
-  }
-  const planet = new THREE.Mesh(new THREE.SphereGeometry(12,32,24), new THREE.MeshBasicMaterial({color:0xe9ddd2,fog:false}));
-  planet.position.set(49,54,-110); scene3D.add(planet);
-  const orbit=new THREE.Mesh(new THREE.RingGeometry(15,17,64),new THREE.MeshBasicMaterial({color:0xd9cbb9,side:THREE.DoubleSide,transparent:true,opacity:.65,fog:false}));
-  orbit.position.copy(planet.position); orbit.rotation.set(1.05,.2,.3); scene3D.add(orbit);
+  const lighting=DustVisuals.environment(scene3D,renderer,CHEAP);
+  const worldGroup=new THREE.Group();worldGroup.name='DryDockArena';scene3D.add(worldGroup);
+  const world=DustWorld.create(worldGroup,DUST_ARENA,CHEAP);
+  const energy=DustVisuals.energyMaterial();
+  worldGroup.traverse(o=>{if(o.isMesh&&o.name==='reactor-core'){o.material=energy;o.userData.animated=true;}});
+  renderer.info.autoReset=false;
 
   /** Batch static geometry by material while keeping articulated groups intact. */
   function batchMeshes(root) {
     for (const child of [...root.children]) if (!child.isMesh) batchMeshes(child);
     const batches = new Map();
     for(const child of [...root.children]) {
-      if(!child.isMesh || Array.isArray(child.material)) continue;
+      if(!child.isMesh || child.isInstancedMesh || child.userData.noBatch || child.material.transparent || child.material.isShaderMaterial || Array.isArray(child.material)) continue;
       const key=child.material.uuid+':'+child.castShadow+':'+child.receiveShadow;
       if(!batches.has(key)) batches.set(key,[]);
       batches.get(key).push(child);
@@ -94,7 +64,7 @@
         g.applyMatrix4(mesh.matrix); chunks.push(g);
       }
       const g=new THREE.BufferGeometry();
-      for(const key of ['position','normal','uv']) {
+      for(const key of ['position','normal','uv','color']) {
         if(!chunks.every(c=>c.attributes[key])) continue;
         const length=chunks.reduce((n,c)=>n+c.attributes[key].array.length,0);
         const data=new Float32Array(length); let offset=0;
@@ -110,7 +80,7 @@
   worldGroup.updateMatrixWorld(true);
   const staticWorld=new THREE.Group(); scene3D.add(staticWorld);
   const staticMeshes=[];
-  worldGroup.traverse(o=>{if(o.isMesh && o.name!=='reactor-core') staticMeshes.push(o);});
+  worldGroup.traverse(o=>{if(o.isMesh && !o.isInstancedMesh && !o.userData.animated && !o.userData.noBatch && o.name!=='reactor-core') staticMeshes.push(o);});
   for(const mesh of staticMeshes) {
     mesh.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale);
     staticWorld.add(mesh);
@@ -118,10 +88,10 @@
   batchMeshes(staticWorld);
   const sim = new DustSimulation({arena:DUST_ARENA,tune,rng});
   const audio = new DustAudio({volume:tune.volume});
-  let muted=false;
+  let muted=false,preferredQuality=params.get('quality')==='balanced'?'balanced':'high';
   try {
     const saved=JSON.parse(localStorage.getItem('dustline-settings')||'null');
-    if(saved){CONFIG.volume.value=clamp(saved.volume??.5,0,1);CONFIG.sensitivity.value=clamp(saved.sensitivity??.002,.0005,.004);muted=!!saved.muted;}
+    if(saved){CONFIG.volume.value=clamp(saved.volume??.5,0,1);CONFIG.sensitivity.value=clamp(saved.sensitivity??.002,.0005,.004);muted=!!saved.muted;if(!params.has('quality')&&['high','balanced'].includes(saved.quality))preferredQuality=saved.quality;}
   }catch(_){ /* Storage is optional for local files and private browsing. */ }
   audio.setVolume(tune.volume);audio.setMuted(muted);
   const actors=sim.state.actors.map(actor=>{
@@ -131,22 +101,20 @@
   const viewScene = new THREE.Scene();
   viewScene.environment=scene3D.environment;viewScene.environmentIntensity=.8;
   const viewCamera = new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.01,10);
-  viewScene.add(new THREE.HemisphereLight(0xe4f6ed,0x768179,3));
-  const viewLight=new THREE.DirectionalLight(0xfff0d7,3);viewLight.position.set(-2,3,4);viewScene.add(viewLight);
+  viewScene.add(new THREE.HemisphereLight(0xe4f6ed,0x768179,1.3));
+  const viewLight=new THREE.DirectionalLight(0xfff0d7,1.8);viewLight.position.set(-2,3,4);viewScene.add(viewLight);
+  viewLight.castShadow=!CHEAP;viewLight.shadow.mapSize.set(512,512);
+  Object.assign(viewLight.shadow.camera,{left:-1,right:1,top:1,bottom:-1,near:.5,far:10});
+  viewLight.shadow.normalBias=.001;viewLight.shadow.bias=-.0001;
   const weaponRoot=new THREE.Group();viewScene.add(weaponRoot);
   const pistol=DustModels.createPistol(), knife=DustModels.createKnife();
+  knife.position.set(0,-.14,-.05);
   weaponRoot.add(pistol,knife);
-  const sleeveMat=new THREE.MeshStandardMaterial({color:0x263e43,roughness:.7,metalness:.18});
-  const gloveMat=new THREE.MeshStandardMaterial({color:0x172b30,roughness:.7});
-  const arm=new THREE.Mesh(new THREE.BoxGeometry(.14,.14,.56),sleeveMat);
-  arm.position.set(.03,-.21,.35);arm.rotation.x=-.25;weaponRoot.add(arm);
-  const glove=new THREE.Mesh(new THREE.BoxGeometry(.145,.16,.15),gloveMat);
-  glove.position.set(0,-.17,.12);weaponRoot.add(glove);
-  const wristBand=new THREE.Mesh(new THREE.BoxGeometry(.155,.03,.13),new THREE.MeshStandardMaterial({color:0xa5dfcd,metalness:.5,roughness:.3}));
-  wristBand.position.set(.01,-.19,.25);weaponRoot.add(wristBand);
+  weaponRoot.add(DustModels.createViewArms());
   const muzzleMat=new THREE.MeshBasicMaterial({color:0xb6fff1,transparent:true,opacity:1,depthWrite:false});
   const muzzle=new THREE.Mesh(new THREE.ConeGeometry(.055,.18,5),muzzleMat);
   muzzle.rotation.x=-Math.PI/2;muzzle.position.set(0,0,-.43);weaponRoot.add(muzzle);muzzle.visible=false;
+  const pipeline=DustVisuals.pipeline(renderer,scene3D,camera,viewScene,viewCamera,{cheap:CHEAP,tune});
   const tracers=[], impactParticles=[];
   const particleGeo=new THREE.BoxGeometry(.035,.035,.035);
   const particleMats=[new THREE.MeshBasicMaterial({color:0xafffe8}),new THREE.MeshBasicMaterial({color:0xffbb77})];
@@ -155,9 +123,10 @@
   let recoil=0, slash=0, muzzleTime=0, hitTime=0, damageTime=0, confirmTime=0, stepTime=0, emptyTime=0;
   let hudTime=0, shots=0, landed=0, fromMenu=false, fallback=false, lastWeapon='pistol';
   const map=$('minimap').getContext('2d');
-  function saveSettings(){try{localStorage.setItem('dustline-settings',JSON.stringify({volume:tune.volume,sensitivity:tune.sensitivity,muted}));}catch(_){}}
+  function saveSettings(){try{localStorage.setItem('dustline-settings',JSON.stringify({volume:tune.volume,sensitivity:tune.sensitivity,muted,quality:preferredQuality}));}catch(_){}}
   function applySettings(){
     audio.setVolume(tune.volume);audio.setMuted(muted);
+    pipeline.setQuality(preferredQuality);$('quality').value=pipeline.quality;
     $('mute').classList.toggle('muted',muted);$('mute').setAttribute('aria-label',muted?'Включить звук':'Выключить звук');
     $('volume').value=Math.round(tune.volume*100);$('volume-value').textContent=Math.round(tune.volume*100)+'%';
     $('sensitivity').value=Math.round(tune.sensitivity*10000);$('sensitivity-value').textContent=(tune.sensitivity*1000).toFixed(1);
@@ -199,9 +168,10 @@
   $('settings').addEventListener('click',()=>{fromMenu=scene==='title';if(scene==='play'||scene==='title')setScene('pause');});
   $('volume').addEventListener('input',e=>{CONFIG.volume.value=Number(e.target.value)/100;applySettings();saveSettings();audio.unlock();});
   $('sensitivity').addEventListener('input',e=>{CONFIG.sensitivity.value=Number(e.target.value)/10000;applySettings();saveSettings();});
+  $('quality').addEventListener('change',e=>{preferredQuality=e.target.value;applySettings();saveSettings();});
   addEventListener('tune',applySettings);
   addEventListener('keydown',e=>{
-    if(e.target instanceof HTMLInputElement)return;
+    if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;
     audio.unlock();
     if(['Tab','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
     if(!e.repeat){down.add(e.code);hit.add(e.code);}
@@ -355,7 +325,7 @@
   const tempVec=new THREE.Vector3();
   function drawFrame(){
     const p=sim.state.actors[0], inMatch=['play','pause','results'].includes(scene)&&!fromMenu;
-    world.update(uiTime);
+    world.update(uiTime);lighting.update(uiTime);energy.uniforms.timeSeconds.value=uiTime;
     for(const a of sim.state.actors){
       const model=actors[a.id];model.visible=a.alive && (!inMatch||a.id!==0);
       model.position.set(a.x,a.y,a.z);model.rotation.y=a.yaw;
@@ -376,27 +346,28 @@
       camera.position.set(29+Math.sin(uiTime*.06)*1.3,17,30+Math.cos(uiTime*.06));
       camera.lookAt(-3,0,-2);camera.fov=55;
     }
-    camera.updateProjectionMatrix();renderer.clear();renderer.render(scene3D,camera);
+    camera.updateProjectionMatrix();
     if(inMatch&&p.alive){
       const reloadProgress=p.reload>0?Math.sin(Math.PI*(1-p.reload/tune.pistol_reload)):0;
       const walk=p.moving?Math.sin(sim.state.time*10)*.012:Math.sin(uiTime*2)*.003;
       const change=lastWeapon!==p.weapon;lastWeapon=p.weapon;if(change)recoil=.45;
-      weaponRoot.position.set(aiming?.03:.29,(aiming?-.22:-.27)+walk-reloadProgress*.2,-.55+recoil*.075);
-      weaponRoot.rotation.set(recoil*.1-reloadProgress*.6+(slash>0?Math.sin(slash*Math.PI)*.8:0),reloadProgress*-.3,slash>0?Math.sin(slash*Math.PI)*-1.0:walk*.5);
+      weaponRoot.position.set(aiming?.02:.32,(aiming?-.19:-.25)+walk-reloadProgress*.2,-.82+recoil*.075);
+      weaponRoot.rotation.set(.035+recoil*.1-reloadProgress*.6+(slash>0?Math.sin(slash*Math.PI)*.8:0),(aiming?0:.15)+reloadProgress*-.3,slash>0?Math.sin(slash*Math.PI)*-1.0:(aiming?0:-.055)+walk*.5);
       pistol.visible=p.weapon==='pistol';knife.visible=p.weapon==='knife';
       muzzle.visible=muzzleTime>0&&p.weapon==='pistol';muzzle.rotation.z=uiTime*75;
-      renderer.clearDepth();renderer.render(viewScene,viewCamera);
+
     }
+    pipeline.render({time:uiTime,weapon:inMatch&&p.alive});
     $('hitmarker').style.opacity=hitTime>0?'1':'0';$('damage-flash').style.opacity=String(Math.min(.5,damageTime));
     $('kill-confirm').style.opacity=confirmTime>0?'1':'0';
   }
   let figureScene,figureCamera,figureLabels=[];
   function setupFigures(){
-    figureScene=new THREE.Scene();figureScene.background=new THREE.Color(0x142830);
-    figureScene.add(new THREE.HemisphereLight(0xe3f6eb,0x5c7069,3));
+    figureScene=new THREE.Scene();figureScene.background=new THREE.Color(0x142830);figureScene.environment=scene3D.environment;figureScene.environmentIntensity=.8;
+    figureScene.add(new THREE.HemisphereLight(0xe3f6eb,0x5c7069,1.4));
     const light=new THREE.DirectionalLight(0xffe6c6,4);light.position.set(-4,8,7);figureScene.add(light);
     figureCamera=new THREE.PerspectiveCamera(37,innerWidth/innerHeight,.05,60);figureCamera.position.set(0,5.5,13.2);figureCamera.lookAt(0,.8,0);
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(30,25),new THREE.MeshStandardMaterial({color:0x263d41,roughness:.8}));ground.rotation.x=-Math.PI/2;ground.position.y=-.04;figureScene.add(ground);
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(30,25),DustMaterials.get('teal'));ground.rotation.x=-Math.PI/2;ground.position.y=-.04;figureScene.add(ground);
     const title=document.createElement('div');title.className='figure-title';title.innerHTML='DUSTLINE / АРСЕНАЛ<small>ОРИГИНАЛЬНЫЕ ПРОЦЕДУРНЫЕ МОДЕЛИ</small>';document.body.append(title);
     for(let i=0;i<8;i++){
       const model=DustModels.createCharacter(i<4?0:1,i%4);model.position.set((i%4-1.5)*2.1,0,i<4?1.7:-1.6);model.rotation.y=Math.PI;
@@ -409,7 +380,7 @@
     figureCamera.aspect=innerWidth/innerHeight;figureCamera.updateProjectionMatrix();renderer.clear();renderer.render(figureScene,figureCamera);
     for(const l of figureLabels){tempVec.copy(l.pos).project(figureCamera);l.node.style.left=(tempVec.x*.5+.5)*innerWidth+'px';l.node.style.top=(-tempVec.y*.5+.5)*innerHeight+'px';}
   }
-  addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();viewCamera.aspect=innerWidth/innerHeight;viewCamera.updateProjectionMatrix();});
+  addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();viewCamera.aspect=innerWidth/innerHeight;viewCamera.updateProjectionMatrix();pipeline.resize();});
   let last=clock.now(),acc=0;
   function tick(){const now=clock.now();acc+=Math.max(0,Math.min(now-last,.25));last=now;while(acc>=STEP){step();acc-=STEP;}drawFrame();}
   function frame(){tick();requestAnimationFrame(frame);}
@@ -418,7 +389,7 @@
     get scene(){return scene;},get state(){return sim.state;},get events(){return events;},
     press(code){hit.add(code);},hold(code,on){on?down.add(code):down.delete(code);},
     step(n=1,draw=true){for(let i=0;i<n;i++)step();if(draw)drawFrame();},
-    get rendering(){return {drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,version:THREE.REVISION};},
+    get rendering(){return {drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,gpuTextures:renderer.info.memory.textures,version:THREE.REVISION,quality:pipeline.quality,texturesLoaded:DustMaterials.loaded,postprocessing:pipeline.quality==='high'};},
     /** Export original geometry to a portable binary GLB for reuse. */
     async exportAsset(name){
       const asset=name==='arena'?(()=>{const group=new THREE.Group();DustWorld.create(group,DUST_ARENA,true);return group;})():name==='pistol'?DustModels.createPistol():name==='knife'?DustModels.createKnife():DustModels.createCharacter(name==='helios'?1:0,0);

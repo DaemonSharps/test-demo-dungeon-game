@@ -11,10 +11,12 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 const base=process.env.GAME_URL||'http://127.0.0.1:3000';
-await page.goto(base+'/?manual=1');await page.waitForFunction(()=>window.game);
+await page.goto(base+'/?manual=1'+(process.env.EXPORT_CAPTURE==='0'?'&render=cheap':''));await page.waitForFunction(()=>window.game);
+if(process.env.EXPORT_CAPTURE!=='0'){
 await page.screenshot({path:path.join(root,'evidence/title-full.png')});
 await page.evaluate(()=>{game.press('Enter');game.step();game.hold('KeyD',true);game.step(42);game.hold('KeyD',false);game.step();});
 await page.screenshot({path:path.join(root,'evidence/play-full.png')});
+}
 await mkdir(path.join(root,'assets/models'),{recursive:true});
 for(const name of ['pistol','knife','vector','helios','arena']){
   const encoded=await page.evaluate(async name=>{
