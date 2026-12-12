@@ -554,6 +554,7 @@ function resetWorktop(){
   const next=cupTemplate.clone(true);next.userData={action:'cup'};models.root.add(next);setWorld(next,homes.cup);
   activeCup=next;liquid=next.getObjectByName('espresso-surface');liquid.material=liquid.material.clone();liquid.visible=false;liquid.position.y=.16;
   cupFoam=next.getObjectByName('milk-foam');cupFoam.visible=false;
+  cafe.setOrder('Гость скоро придёт');
   lastInstruction='';lastMode='';lastOrder='';lastRejection='';hintUntil=0;
   targetRing.visible=false;lastGrind=lastBrew=lastSteam=false;
   scene.updateMatrixWorld(true);drawState(0);

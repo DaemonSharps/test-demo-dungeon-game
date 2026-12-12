@@ -3,6 +3,7 @@ import { DRINKS } from './recipes.js?v=20261129-shifts';
 import { createCustomerLibrary, CUSTOMER_PROFILES } from './customer-rig.js?v=20261204-autumn-people';
 
 export const PATIENCE_SECONDS = 40;
+const ORDER_REQUEST_SECONDS = 2;
 const STREET_ROSTER=['mira','nika','lev','danya','timur','rita','oleg','asya','baby'];
 
 export function createVisitors(T, options = {}) {
@@ -125,7 +126,7 @@ export function createVisitors(T, options = {}) {
     const actor={group,pose,left,right,legL,legR,bubble:sharedBubble,index,
       order:null,phase:ambient?'ambient':'passing',age:0,walk:0,sit:ambient?1:0,waited:0,angry:false,leftReported:false,
       path:[],armParts,legParts,cup:null,cupStart:new T.Vector3(),onTaken:null,onDone:null,taken:false,
-      ambient,direction:index%2===0?1:-1,seatIndex:-1,visitSerial:-1};
+      ambient,direction:index%2===0?1:-1,seatIndex:-1};
     assignGuestRig(actor,rig);
     if(ambient){group.position.set(-6.5,floorY,-10.9);group.rotation.y=-Math.PI/2;actor.cup=makeAmbientCup();root.add(actor.cup);}
     group.userData.cafeRole=ambient?'resident':'passerby';group.userData.cafePhase=actor.phase;
@@ -158,10 +159,10 @@ export function createVisitors(T, options = {}) {
     makePath(guest,[[direction*streetEdge,guest.group.position.z]]);
   }
   function promote(guest) {
-    guest.order=nextOrder();guest.phase='arriving';guest.age=0;guest.visitSerial=serial++;guest.waited=0;guest.angry=false;guest.leftReported=false;
+    guest.phase='arriving';guest.age=0;
     const profileId=guest.profile.id;
     visitsByProfile.set(profileId,(visitsByProfile.get(profileId)??0)+1);
-    guest.group.userData.orderId=guest.order.id;guest.group.userData.orderToken=`order-${guest.visitSerial}`;guest.group.userData.cafeRole='customer';
+    guest.group.userData.cafeRole='customer';
     guest.seatIndex=guests.some(other=>other!==guest&&!other.ambient&&other.seatIndex===0)?1:0;
     guest.group.add(orderOverlay);
     sharedBubble.object.position.y=guest.profile.height+1.02;sharedBubble.object.visible=false;
@@ -326,7 +327,7 @@ export function createVisitors(T, options = {}) {
       }
       doorOpen=false;
       for(const guest of guests){
-        guest.age+=dt;
+        if(open||guest.phase!=='ordering')guest.age+=dt;
         if(guest.phase==='passing'){
           if(pathMove(guest,dt,2.25+(guest.index%3)*.13)){
             const nextRig=spareRigs.shift();
@@ -336,10 +337,14 @@ export function createVisitors(T, options = {}) {
           }
         }else if(guest.phase==='arriving'){
           if(pathMove(guest,dt)){
-            guest.phase='waiting';guest.age=0;guest.group.position.copy(queue);guest.group.rotation.y=0;
+            guest.phase='ordering';guest.age=0;guest.group.position.copy(queue);guest.group.rotation.y=0;
+            guest.order=nextOrder();
+            guest.group.userData.orderId=guest.order.id;
+            guest.group.userData.orderToken=`order-${serial++}`;
             guest.bubble.set(orderRequest(guest));guest.bubble.object.visible=true;
-            guest.waited=0;updatePatience(guest);
           }
+        }else if(guest.phase==='ordering'&&open&&guest.age>=ORDER_REQUEST_SECONDS-1e-9){
+          guest.phase='waiting';guest.age=0;updatePatience(guest);
         }else if(guest.phase==='waiting'){
           if(open)guest.waited=Math.min(PATIENCE_SECONDS,guest.waited+waitDelta);
           updatePatience(guest);

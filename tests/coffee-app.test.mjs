@@ -489,6 +489,56 @@ test('the store reuses the renderer, pauses cafe work, restores depleted stock a
   assert.equal(report.costs.milk,30);assert.equal(report.cashExpenses,report.expenses-30,'restocked milk is never charged a second time');
 });
 
+test('the order card waits for the guest and patience starts after the text request',async()=>{
+  run('returnToMenu()');
+  orderSamples=[.8];
+  const cafe=run('cafe'),setOrder=cafe.setOrder,cardTitles=[];
+  cafe.setOrder=(title,detail)=>{
+    cardTitles.push(title);
+    setOrder(title,detail);
+  };
+  try{
+    assert.equal(await openCafe(),true);
+    assert.equal(cardTitles.at(-1),'Гость скоро придёт');
+    step(.64);
+    assert.equal(run('visitors.phase'),'arriving');
+    assert.equal(run('visitors.order'),null);
+    assert.equal(cardTitles.at(-1),'Гость скоро придёт');
+    assert.equal(run('visitors.remainingPatience'),0);
+    assert.ok(run('career.remaining')<240);
+
+    for(let i=0;i<1000&&run('visitors.phase')==='arriving';i++)step(.04);
+    assert.equal(run('visitors.phase'),'ordering');
+    assert.equal(cardTitles.at(-1),'Капучино');
+    assert.equal(run('visitors.root.getObjectByName("customer-order-bubble").visible'),true);
+    assert.equal(run('visitors.root.getObjectByName("customer-patience").visible'),false);
+    assert.equal(run('visitors.remainingPatience'),0);
+    assert.equal(run('visitors.canReceive()'),false);
+
+    step(1);
+    pauseToggle.emit('click');
+    const pausedAt=run('career.remaining');
+    step(3);
+    assert.equal(run('career.remaining'),pausedAt);
+    assert.equal(run('visitors.phase'),'ordering');
+    assert.equal(run('visitors.remainingPatience'),0);
+    resumeButton.emit('click');
+
+    step(.8);
+    assert.equal(run('visitors.phase'),'ordering');
+    for(let i=0;i<6&&run('visitors.phase')==='ordering';i++)step(.04);
+    assert.equal(run('visitors.phase'),'waiting');
+    assert.equal(run('visitors.root.getObjectByName("customer-patience").visible'),true);
+    assert.equal(run('visitors.remainingPatience'),PATIENCE_SECONDS);
+    assert.equal(run('visitors.canReceive()'),true);
+    step(.4);
+    assert.ok(run('visitors.remainingPatience')<PATIENCE_SECONDS);
+  }finally{
+    cafe.setOrder=setOrder;
+    run('finishShift("manual");returnToMenu()');
+  }
+});
+
 test('Ultra waits for textures and its opening frame before activating either location',async()=>{
   run(`connectMenu({career:new CafeCareer()});
     const warmupFrames=[],progressMessages=[];
