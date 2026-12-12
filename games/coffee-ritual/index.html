@@ -23,6 +23,7 @@
   </section>
   <button id="cafe-menu-back" type="button" aria-label="Назад к стойке" aria-describedby="cafe-menu-description" hidden>Назад</button>
   <p id="cafe-menu-description" class="sr-only" hidden></p>
+  <p id="order-exercise-status" class="sr-only" role="status"></p>
   <div id="shop-controls" aria-label="Управление в магазине" hidden>
     <div id="shop-crosshair" aria-hidden="true"></div>
     <button id="shop-resume-look" type="button" hidden>Включить обзор мышью</button>
@@ -151,6 +152,6 @@
   <div id="loading" role="status"><p>Готовим главное меню…</p></div>
   <noscript>Для кофейни нужно включить JavaScript.</noscript>
   </div>
-  <script type="module">import('./menu.js?v=20261212-order-timing').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
+  <script type="module">import('./menu.js?v=20261212-exercise').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
 </body>
 </html>

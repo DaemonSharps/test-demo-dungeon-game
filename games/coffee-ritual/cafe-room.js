@@ -269,9 +269,13 @@ export function createCafeRoom(T, options={}) {
   const orderTexture=new T.CanvasTexture(orderCanvas);orderTexture.colorSpace=T.SRGBColorSpace;
   const orderStand=rounded(2.10,1.06,.07,.08,walnut,serviceTray,0,.64,-.85);orderStand.rotation.x=-.2;
   const orderPaper=paper(1.98,.96,orderTexture,serviceTray,0,.65,-.795);orderPaper.rotation.x=-.2;
-  let orderTitle='',orderSubtitle='';
+  orderPaper.name='service-order-board';
+  const optionRects=Array.from({length:3},(_,index)=>({x:36,y:84+index*75,w:696,h:67}));
+  const submitRect={x:490,y:312,w:242,h:52};
+  let orderTitle='',orderSubtitle='',exerciseKey=null;
   function setOrder(text='Кофе, пожалуйста',subtext=''){
-    text=String(text);subtext=String(subtext);if(text===orderTitle&&subtext===orderSubtitle)return;
+    text=String(text);subtext=String(subtext);if(exerciseKey===null&&text===orderTitle&&subtext===orderSubtitle)return;
+    exerciseKey=null;
     orderTitle=text;orderSubtitle=subtext;
     const c=orderCtx,w=768,h=384;c.fillStyle='#fff0f4';c.fillRect(0,0,w,h);
     c.strokeStyle='#d39bad';c.lineWidth=2;c.strokeRect(15,15,w-30,h-30);
@@ -282,6 +286,47 @@ export function createCafeRoom(T, options={}) {
     lines.forEach((line,i)=>c.fillText(line,w/2,firstY+i*64,680));
     if(subtext){c.fillStyle='#733f59';c.font='31px Arial';const details=wrap(c,subtext,670).slice(0,2);details.forEach((line,i)=>c.fillText(line,w/2,270+i*42,670));}
     orderTexture.needsUpdate=true;
+  }
+  function setOrderExercise(exercise) {
+    const seconds=Math.ceil(exercise.remaining);
+    const key=`${exercise.multiple}|${seconds}|${exercise.selected.join(',')}|${exercise.incorrect}`;
+    if(key===exerciseKey)return;
+    exerciseKey=key;
+    const c=orderCtx;
+    c.fillStyle='#fff0e7';c.fillRect(0,0,orderCanvas.width,orderCanvas.height);
+    c.strokeStyle='#c8919e';c.lineWidth=3;c.strokeRect(12,12,744,360);
+    c.fillStyle='#3d242d';c.font='bold 34px Georgia';c.textAlign='left';
+    c.fillText(exercise.multiple?'Выберите все правильные':'Выберите один вариант',36,54,568);
+    c.fillStyle=seconds<=5?'#8f302d':'#603a4b';c.font='bold 36px Arial';c.textAlign='right';
+    c.fillText(`${seconds} с`,730,55);
+    c.textAlign='left';c.font='34px Arial';
+    for (const [index, label] of exercise.options.entries()) {
+      const {x,y,w,h}=optionRects[index];
+      const selected=exercise.selected.includes(index);
+      c.fillStyle=selected?'#eed3de':'#fff9f5';c.fillRect(x,y,w,h);
+      c.strokeStyle=selected?'#733f59':'#bd929e';c.lineWidth=selected?4:2;c.strokeRect(x,y,w,h);
+      c.fillStyle='#3d242d';
+      const marker=exercise.multiple?(selected?'☑':'☐'):(selected?'●':'○');
+      c.fillText(marker,x+18,y+44);
+      c.fillText(label,x+69,y+44,w-87);
+    }
+    const {x,y,w,h}=submitRect;
+    c.fillStyle=exercise.selected.length?'#663c50':'#ead7dd';c.fillRect(x,y,w,h);
+    c.font='bold 32px Arial';c.textAlign='center';
+    c.fillStyle=exercise.selected.length?'#fff9f5':'#785969';c.fillText('Ответить',x+w/2,y+36);
+    if(exercise.incorrect){
+      c.textAlign='left';c.fillStyle='#8f302d';c.font='bold 27px Arial';
+      c.fillText('Неверно. Попробуйте ещё',36,y+35,x-52);
+    }
+    orderTexture.needsUpdate=true;
+  }
+  function orderExerciseAction(uv) {
+    if(!uv)return null;
+    const x=uv.x*orderCanvas.width,y=(1-uv.y)*orderCanvas.height;
+    const contains=rect=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h;
+    if(contains(submitRect))return 'submit';
+    const option=optionRects.findIndex(contains);
+    return option<0?null:option;
   }
   setOrder('Гость скоро придёт');
 
@@ -318,5 +363,7 @@ export function createCafeRoom(T, options={}) {
   const markerPaper=paper(.79,.39,markerMap,modePlaque,0,.028,0);markerPaper.rotation.x=-Math.PI/2;
 
   const anchors={service:serviceSpot.clone(),knock:new T.Vector3(2.75,.5,1.75),sound:new T.Vector3(-5.25,.3,-.3),help:new T.Vector3(3.65,.08,2.12),entry:new T.Vector3(10,-6.5,-18.2),queue:new T.Vector3(5,-6.5,-3.8),doorThreshold:new T.Vector3(10,-6.5,-20.2),windowCenter:new T.Vector3(-7.7,1.1,-20.02)};
-  return {root,setQuality,serviceSpot,serviceTray,knockBox,radio,helpCard,menuCard,menuText,modePlaque,setOrder,setSound,anchors,door,windowGlass,lampFixtures,ceiling,backWall,roomBounds,facadeZ,openings:[windowBounds,doorBounds],decor,update};
+  return {root,setQuality,serviceSpot,serviceTray,knockBox,radio,helpCard,menuCard,menuText,modePlaque,setOrder,
+    orderBoard:orderPaper,setOrderExercise,orderExerciseAction,setSound,anchors,door,windowGlass,lampFixtures,
+    ceiling,backWall,roomBounds,facadeZ,openings:[windowBounds,doorBounds],decor,update};
 }

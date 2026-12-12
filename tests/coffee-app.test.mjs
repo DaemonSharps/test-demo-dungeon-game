@@ -84,7 +84,14 @@ function cancelPourChecks(kind){
   run(`{const object=movable['${kind}'];const p=screen(world(object));drag=startGrab('${kind}',object,p.x,p.y);if(!drag.wasAutoPour)throw new Error('expected auto pour');pointers.set(18,{x:p.x,y:p.y});}`);
   canvas.emit('pointercancel',{pointerId:18});assert.equal(run(automatic),false);assert.equal(run('drag'),null);assert.equal(run(`world(movable['${kind}']).distanceTo(homes['${kind}'])<1e-9`),true);step(.16);assert.equal(run(amount),autoAmount);
 }
-function awaitOrder(id){for(let i=0;i<1500;i++){if(run(`visitors.canReceive()&&visitors.order?.id==='${id}'`))return;step(.04);}throw new Error(`No waiting order ${id}`);}
+function awaitOrder(id){
+  for(let i=0;i<1500;i++){
+    run('if(visitors.exercise){for(const index of visitors.exercise.correct)interactWithOrderExercise(index);interactWithOrderExercise("submit");}');
+    if(run(`visitors.canReceive()&&visitors.order?.id==='${id}'`))return;
+    step(.04);
+  }
+  throw new Error(`No waiting order ${id}`);
+}
 const results=[];
 
 test('the first shop frame is prepared without loading the café',async()=>{
@@ -489,7 +496,7 @@ test('the store reuses the renderer, pauses cafe work, restores depleted stock a
   assert.equal(report.costs.milk,30);assert.equal(report.cashExpenses,report.expenses-30,'restocked milk is never charged a second time');
 });
 
-test('the order card waits for the guest and patience starts after the text request',async()=>{
+test('the 3D service board checks both exercise types before revealing orders and times out unanswered visits',async()=>{
   run('returnToMenu()');
   orderSamples=[.8];
   const cafe=run('cafe'),setOrder=cafe.setOrder,cardTitles=[];
@@ -508,31 +515,73 @@ test('the order card waits for the guest and patience starts after the text requ
     assert.ok(run('career.remaining')<240);
 
     for(let i=0;i<1000&&run('visitors.phase')==='arriving';i++)step(.04);
-    assert.equal(run('visitors.phase'),'ordering');
-    assert.equal(cardTitles.at(-1),'Капучино');
-    assert.equal(run('visitors.root.getObjectByName("customer-order-bubble").visible'),true);
+    assert.equal(run('visitors.phase'),'exercise');
+    assert.equal(run('visitors.exercise.multiple'),false);
+    assert.equal(run('visitors.exercise.remaining'),20);
+    assert.equal(taskHud.hidden,true);
+    assert.equal(run('visitors.order'),null);
+    assert.ok(!cardTitles.includes('Капучино'));
+    assert.equal(run('visitors.root.getObjectByName("customer-order-bubble").visible'),false);
     assert.equal(run('visitors.root.getObjectByName("customer-patience").visible'),false);
     assert.equal(run('visitors.remainingPatience'),0);
     assert.equal(run('visitors.canReceive()'),false);
 
-    step(1);
+    step(.4);
+    function boardPoint(u,v){
+      return point(`cafe.orderBoard.localToWorld(new T.Vector3((${u}-.5)*1.98,(.5-${v})*.96,0))`);
+    }
+    tap(boardPoint(.35,.50));tap(boardPoint(.80,.88));
+    assert.deepEqual(run('visitors.exercise.selected'),[1]);
+    assert.equal(run('visitors.exercise.incorrect'),true);
+    assert.equal(run('visitors.order'),null);
     pauseToggle.emit('click');
     const pausedAt=run('career.remaining');
+    const remainingAnswer=run('visitors.exercise.remaining');
     step(3);
     assert.equal(run('career.remaining'),pausedAt);
-    assert.equal(run('visitors.phase'),'ordering');
+    assert.equal(run('visitors.exercise.remaining'),remainingAnswer);
     assert.equal(run('visitors.remainingPatience'),0);
     resumeButton.emit('click');
 
-    step(.8);
-    assert.equal(run('visitors.phase'),'ordering');
-    for(let i=0;i<6&&run('visitors.phase')==='ordering';i++)step(.04);
+    document.hidden=true;document.emit('visibilitychange');step(1);
+    assert.equal(run('visitors.exercise.remaining'),remainingAnswer);
+    assert.equal(run('career.remaining'),pausedAt);
+    document.hidden=false;document.emit('visibilitychange');
+    tap(boardPoint(.35,.30));tap(boardPoint(.80,.88));
     assert.equal(run('visitors.phase'),'waiting');
+    assert.equal(taskHud.hidden,false);
+    assert.equal(cardTitles.at(-1),'Капучино');
+    assert.equal(run('visitors.root.getObjectByName("customer-order-bubble").visible'),true);
     assert.equal(run('visitors.root.getObjectByName("customer-patience").visible'),true);
     assert.equal(run('visitors.remainingPatience'),PATIENCE_SECONDS);
     assert.equal(run('visitors.canReceive()'),true);
     step(.4);
     assert.ok(run('visitors.remainingPatience')<PATIENCE_SECONDS);
+
+    run('visitors.update(0,undefined,{patienceDt:visitors.remainingPatience})');
+    for(let i=0;i<1200&&!run('visitors.exercise');i++)step(.04);
+    assert.equal(run('visitors.exercise.multiple'),true);
+    assert.equal(run('visitors.exercise.remaining'),20);
+    host.emit('keydown',{key:'1'});host.emit('keydown',{key:'Enter'});
+    assert.equal(run('visitors.exercise.incorrect'),true,'a subset is incorrect');
+    host.emit('keydown',{key:'2'});host.emit('keydown',{key:'3'});host.emit('keydown',{key:'Enter'});
+    assert.equal(run('visitors.exercise.incorrect'),true,'a wrong extra choice is incorrect');
+    host.emit('keydown',{key:'2'});host.emit('keydown',{key:'Enter'});
+    assert.equal(run('visitors.remainingPatience'),PATIENCE_SECONDS);
+    assert.ok(run('visitors.order'));
+
+    run('visitors.update(0,undefined,{patienceDt:visitors.remainingPatience})');
+    for(let i=0;i<1200&&!run('visitors.exercise');i++)step(.04);
+    assert.equal(run('visitors.exercise.multiple'),false);
+    const lostBefore=run('career.snapshot().shift.lost');
+    const shiftTime=run('career.remaining');
+    now+=20000;run(`frame(${now})`);
+    assert.equal(run('visitors.exercise'),null);
+    assert.equal(run('visitors.order'),null);
+    assert.equal(run('visitors.remainingPatience'),0);
+    assert.equal(run('career.remaining'),shiftTime-20);
+    assert.equal(run('career.snapshot().shift.lost'),lostBefore+1);
+    assert.equal(run('career.snapshot().shift.revenue'),0);
   }finally{
     cafe.setOrder=setOrder;
     run('finishShift("manual");returnToMenu()');

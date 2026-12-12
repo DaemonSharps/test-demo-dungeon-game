@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from '../games/coffee-ritual/assets/three.module.min.js';
 import { createVisitors as createSceneVisitors } from '../games/coffee-ritual/visitors.js';
 import { CUSTOMER_PROFILES } from '../games/coffee-ritual/customer-rig.js';
-import {customerAsset,texturePixels} from './coffee-customer-fixture.mjs';
+import {answerVisitorExercise,customerAsset,texturePixels} from './coffee-customer-fixture.mjs';
 import { batchStaticMeshes } from '../games/coffee-ritual/render-quality.js';
 
 // These tests exercise real Three.js actors and walking routes without a renderer.
@@ -17,8 +17,12 @@ globalThis.document = {
   }
 };
 const actors = visitors => visitors.root.children.filter(x => x.userData.cafeVisitorId !== undefined);
+function update(visitors,...args){
+  visitors.update(...args);
+  answerVisitorExercise(visitors);
+}
 const step = (visitors, seconds, inspect = () => {}) => {
-  for (let time = .05; time <= seconds + 1e-7; time += .05) { visitors.update(.05);inspect(); }
+  for (let time = .05; time <= seconds + 1e-7; time += .05) { update(visitors,.05);inspect(); }
 };
 const counts = root => {
   let meshes=0;const geometries=new Set(),materials=new Set();
@@ -32,7 +36,7 @@ test('a visible passer becomes the same customer and physically crosses the open
   const id=first.uuid,previous=first.position.clone();let crossed=false,waitedAt=0;
   assert.equal(initial.length,5);assert.equal(first.userData.cafeRole,'passerby');
   for(let time=.05;time<21;time+=.05){
-    visitors.update(.05,time);
+    update(visitors,.05,time);
     assert.equal(first.uuid,id);
     assert.ok(first.position.distanceTo(previous)<=.161,'arrival must not teleport');
     if(previous.z < -20.2 && first.position.z >= -20.2){
@@ -94,7 +98,7 @@ test('waiting customers do not stop the street and the actor/texture pool stays 
 
 test('real static batching preserves each connected body and its live skeleton', () => {
   const visitors=createVisitors(T,{mobile:false,canvas:false});
-  visitors.update(.05,.05);visitors.root.updateMatrixWorld(true);
+  update(visitors,.05,.05);visitors.root.updateMatrixWorld(true);
   const first=actors(visitors).find(x=>x.userData.cafeVisitorId===0),bodies=[];
   first.traverse(object=>{if(object.userData.customerBody)bodies.push(object);});
   assert.equal(bodies.length,1,'torso, head, arms and legs share one skinned body');
@@ -133,7 +137,7 @@ test('repeated orders preserve cup ownership, exit through the door, and recycle
   const previous=new Map(actors(visitors).map(x=>[x.uuid,x.position.clone()]));
   let offered=0,taken=0,done=0,exits=0;
   for(let time=.05;time<420;time+=.05){
-    visitors.update(.05,time);
+    update(visitors,.05,time);
     for(const actor of actors(visitors)){
       const p=previous.get(actor.uuid);
       if(p.z>=-20.2&&actor.position.z< -20.2){
@@ -171,7 +175,7 @@ test('compact shifts rotate all eight counter guests and the children keep cups 
   const counterProfiles=CUSTOMER_PROFILES.filter(profile=>!profile.streetOnly);
   const children=counterProfiles.filter(profile=>profile.ageGroup==='child').map(profile=>profile.name);
   for(let time=.05;time<=240;time+=.05){
-    visitors.update(.05,time);
+    update(visitors,.05,time);
     if(visitors.canReceive()){
       const guest=initial.find(actor=>actor.userData.cafePhase==='waiting');
       seen.add(guest.userData.customerProfile);
@@ -186,7 +190,7 @@ test('compact shifts rotate all eight counter guests and the children keep cups 
   const firstCustomers=new Set();
   for(let completedShifts=0;completedShifts<counterProfiles.length;completedShifts++){
     visitors.reset({completedShifts});
-    for(let time=.05;time<21&&!visitors.canReceive();time+=.05)visitors.update(.05,time);
+    for(let time=.05;time<21&&!visitors.canReceive();time+=.05)update(visitors,.05,time);
     assert.ok(visitors.canReceive());
     firstCustomers.add(visitors.currentName);
     if(children.includes(visitors.currentName)){

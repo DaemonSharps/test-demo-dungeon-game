@@ -1,7 +1,7 @@
 import {createModels} from './models.js?v=20261202-ultra-aa';
-import {createCafeRoom} from './cafe-room.js?v=20261201-controls-guide';
-import {createCafeCameraController,createFacadeVisibility} from './cafe-camera.js?v=20261130-wall-menu';
-import {createVisitors} from './visitors.js?v=20261212-order-timing';
+import {createCafeRoom} from './cafe-room.js?v=20261212-exercise';
+import {createCafeCameraController,createFacadeVisibility} from './cafe-camera.js?v=20261212-exercise';
+import {createVisitors} from './visitors.js?v=20261212-exercise';
 import {loadCustomerAsset} from './customer-asset.js?v=20261204-autumn-people';
 import {createStreet} from './street.js?v=20261130-geometry';
 import {createCafeAtmosphere} from './atmosphere.js?v=20261128-manual-aa';
@@ -17,7 +17,7 @@ export async function createCafeLocation(T,{renderer,profile,onLeave,reduced=fal
   const worldProfile={compact:true,canvas:profile.canvas};
   const street=createStreet(T,{...worldProfile,facadeCulling:!profile.canvas,loadingManager});scene.add(street.root);
   const cafe=createCafeRoom(T,{canvas:profile.canvas});scene.add(cafe.root);
-  const cameraController=createCafeCameraController(T,camera,cafe.roomBounds,cafe.menuCard);
+  const cameraController=createCafeCameraController(T,camera,cafe.roomBounds,cafe.menuCard,cafe.orderBoard);
   const facadeView=profile.canvas?null:createFacadeVisibility(T,cafe.facadeZ,cafe.openings);
   const visitors=createVisitors(T,{...worldProfile,open:false,onLeave,customerAsset});visitors.root.renderOrder=-1500;scene.add(visitors.root);
   const lighting=createCafeLighting(T,renderer,scene,profile,loadingManager);

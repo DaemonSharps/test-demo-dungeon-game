@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../games/coffee-ritual/assets/three.module.min.js';
 import {createVisitors as createSceneVisitors, PATIENCE_SECONDS} from '../games/coffee-ritual/visitors.js';
-import {customerAsset,texturePixels} from './coffee-customer-fixture.mjs';
+import {answerVisitorExercise,customerAsset,texturePixels} from './coffee-customer-fixture.mjs';
 import {batchStaticMeshes} from '../games/coffee-ritual/render-quality.js';
 
 let canvasCount=0;
@@ -12,7 +12,7 @@ globalThis.document={createElement:()=>{canvasCount++;return {width:0,height:0,g
 const actors=visitors=>visitors.root.children.filter(object=>object.userData.cafeVisitorId!==undefined);
 const step=(visitors,seconds)=>{for(let t=0;t<seconds-1e-9;t+=.05)visitors.update(Math.min(.05,seconds-t));};
 function waitForCustomer(visitors){
-  for(let t=0;t<90;t+=.05){visitors.update(.05);if(visitors.canReceive())return actors(visitors).find(actor=>actor.userData.cafePhase==='waiting');}
+  for(let t=0;t<90;t+=.05){visitors.update(.05);answerVisitorExercise(visitors);if(visitors.canReceive())return actors(visitors).find(actor=>actor.userData.cafePhase==='waiting');}
   assert.fail('No customer reached the counter');
 }
 function cupFor(visitors,ready=true){

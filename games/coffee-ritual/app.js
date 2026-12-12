@@ -16,8 +16,10 @@ const focusOutline=document.getElementById('cafe-focus');
 const menuBack=document.getElementById('cafe-menu-back'),menuDescription=document.getElementById('cafe-menu-description');
 const pauseToggle=document.getElementById('pause-toggle'),pausePanel=document.getElementById('shift-pause'),resumeButton=document.getElementById('resume-shift');
 const controlsGuide=document.getElementById('controls-guide');
+const orderExerciseStatus=document.getElementById('order-exercise-status');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let menuInspecting=false,menuBlend=0,shiftPaused=false;
+let exerciseFocused=false,exerciseBlend=0,firstPatienceAt=null;
 let career,onCareerChange=()=>{},onFpsChange=()=>{};
 export function connectMenu({career:currentCareer,onCareerChange:render=()=>{},onFpsChange:fps=()=>{}}){
   career=currentCareer;onCareerChange=render;onFpsChange=fps;
@@ -123,7 +125,8 @@ function cameraUpdate(){
     orbit.yaw=T.MathUtils.lerp(orbit.yaw,orbit.targetYaw,.10);orbit.pitch=T.MathUtils.lerp(orbit.pitch,orbit.targetPitch,.10);
     orbit.zoom=T.MathUtils.lerp(orbit.zoom,orbit.targetZoom,.12);orbit.x=T.MathUtils.lerp(orbit.x,orbit.targetX,.10);
   }
-  cameraController.update(orbit,width,height,menuBlend*menuBlend*(3-2*menuBlend));
+  cameraController.update(orbit,width,height,menuBlend*menuBlend*(3-2*menuBlend),
+    exerciseBlend*exerciseBlend*(3-2*exerciseBlend));
 }
 function cameraHome(){const wideUltra=profile.quality==='ultra'&&width/height>1.55;
   orbit.focusY=wideUltra?1.16:.75;
@@ -162,7 +165,7 @@ function updateTask(main,sub=''){
 function say(main,sub='',seconds=4){hintUntil=elapsed+seconds;lastInstruction='';updateTask(main,sub);}
 let lastInstruction='',lastMode='',lastOrder='';
 function guide(){
-  if(!career.active)return;
+  if(!career.active||exerciseFocused)return;
   if(elapsed<hintUntil)return;
   let main,sub='';
   const wantsWater=game.needsWater||game.cupRecipe==='espresso'&&visitors.order?.id==='americano';
@@ -380,6 +383,11 @@ function moveGrab(d,x,y){
 }
 function endGrab(cancel=false){
   const d=drag;if(!d)return;
+  if(d.type==='exercise'){
+    drag=null;
+    if(!cancel&&orderExerciseActionAt(d.lastX,d.lastY)===d.action)interactWithOrderExercise(d.action);
+    return;
+  }
   if(d.type==='dial'){if(cancel){models.knob.rotation.z=d.startAngle;drag=null;return;}const mode=d.moved?modeFromAngle(models.knob.rotation.z):d.tapMode;drag=null;selectMachineMode(mode);return;}
   if(d.type==='switch'){if(!cancel&&Math.hypot(d.lastX-d.startX,d.lastY-d.startY)<12)clickAction(d.kind);drag=null;return;}
   if(d.type==='view'){drag=null;return;}
@@ -413,6 +421,56 @@ function endGrab(cancel=false){
 }
 
 const pointers=new Map();let pinchDistance=0,lastTap=0;
+function orderExerciseActionAt(x,y){
+  if(!visitors.exercise)return null;
+  ray(x,y);
+  return cafe.orderExerciseAction(raycaster.intersectObject(cafe.orderBoard,false)[0]?.uv);
+}
+function announceOrderExercise(exercise){
+  if(!orderExerciseStatus)return;
+  if(!exercise){orderExerciseStatus.textContent='';return;}
+  const prompt=exercise.multiple?'Выберите все правильные варианты.':'Выберите один правильный вариант.';
+  const selected=exercise.selected.map(index=>index+1).join(', ');
+  const feedback=exercise.incorrect?'Неверно. Попробуйте ещё.':'';
+  orderExerciseStatus.textContent=`${feedback} ${prompt} ${exercise.options.join('. ')}. ${selected?`Выбрано: ${selected}.`:''} Нажмите 1, 2 или 3 для выбора, Enter для ответа.`;
+}
+function interactWithOrderExercise(action){
+  const exercise=visitors.exercise;
+  if(!career.active||shiftPaused||document.hidden||!exercise)return;
+  const now=performance.now();
+  if((now-previousTime)/1000>=Math.min(exercise.remaining,career.remaining))return;
+  if(action==='submit'){
+    const result=visitors.submitExercise();
+    if(result==='correct'){
+      firstPatienceAt=now;
+      updateOrderExerciseFocus(0);
+      cameraUpdate();
+      refreshOrderBoard();
+      return;
+    }
+  }else visitors.selectExerciseOption(action);
+  announceOrderExercise(visitors.exercise);
+  if(visitors.exercise)cafe.setOrderExercise(visitors.exercise);
+}
+function updateOrderExerciseFocus(dt){
+  const exercise=visitors.exercise;
+  if(!!exercise!==exerciseFocused){
+    if(exercise){
+      endGrab(true);pointers.clear();pinchDistance=0;
+      if(menuInspecting||menuBlend>0){setMenuInspection(false,true);host.focus({preventScroll:true});}
+      setCafeFocus(null);
+      lastOrder='';
+    }else if(drag?.type==='exercise'){
+      endGrab(true);pointers.clear();
+    }
+    exerciseFocused=!!exercise;
+    if(taskHud)taskHud.hidden=exerciseFocused||menuInspecting;
+    if(exerciseFocused)statusText.textContent='';
+    else lastInstruction='';
+    announceOrderExercise(exercise);
+  }
+  exerciseBlend=!exerciseFocused?0:reduced?1:Math.min(1,exerciseBlend+dt/.30);
+}
 renderer.domElement.addEventListener('pointerdown',e=>{
   if(!career.active||shiftPaused)return;
   if(menuInspecting){e.preventDefault();setMenuInspection(false);return;}
@@ -421,6 +479,11 @@ renderer.domElement.addEventListener('pointerdown',e=>{
   if(!ready)return;e.preventDefault();host.focus({preventScroll:true});wakeAudio();
   const x=e.clientX,y=e.clientY;pointers.set(e.pointerId,{x,y});renderer.domElement.setPointerCapture(e.pointerId);
   if(pointers.size>1){endGrab(true);const ps=[...pointers.values()];pinchDistance=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);return;}
+  if(visitors.exercise){
+    const action=orderExerciseActionAt(x,y);
+    if(action!==null)drag={type:'exercise',action,lastX:x,lastY:y};
+    return;
+  }
   const hit=pick(x,y);
   if(hit){const kind=hit.kind;
     if(draggableKinds.has(kind)){const o=kind==='cup'?activeCup:movable[kind];if(o)drag=startGrab(kind,o,x,y);}
@@ -431,6 +494,10 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 renderer.domElement.addEventListener('pointermove',e=>{
   if(!career.active||shiftPaused||menuInspecting||menuBlend>0)return;
   const x=e.clientX,y=e.clientY;
+  if(visitors.exercise){
+    renderer.domElement.style.cursor=orderExerciseActionAt(x,y)===null?'default':'pointer';
+    return;
+  }
   if(!pointers.has(e.pointerId)){
     const hit=pick(x,y);
     setCafeFocus(e.pointerType==='touch'?null:hit);
@@ -445,10 +512,17 @@ renderer.domElement.addEventListener('pointermove',e=>{
   else if(drag.type==='switch'){drag.lastX=x;drag.lastY=y;}
   else moveGrab(drag,x,y);
 });
-function release(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!pointers.size){endGrab(e.type==='pointercancel');pinchDistance=0;}}
+function release(e){
+  if(!pointers.has(e.pointerId))return;
+  pointers.delete(e.pointerId);
+  if(!pointers.size){
+    if(drag?.type==='exercise'){drag.lastX=e.clientX;drag.lastY=e.clientY;}
+    endGrab(e.type==='pointercancel');pinchDistance=0;
+  }
+}
 renderer.domElement.addEventListener('pointerup',release);renderer.domElement.addEventListener('pointercancel',release);
 renderer.domElement.addEventListener('pointerleave',()=>setCafeFocus(null));
-renderer.domElement.addEventListener('wheel',e=>{if(!career.active||shiftPaused||menuInspecting||menuBlend>0)return;e.preventDefault();setCafeFocus(null);orbit.targetZoom=T.MathUtils.clamp(orbit.targetZoom-e.deltaY*.001,.7,2.5);},{passive:false});
+renderer.domElement.addEventListener('wheel',e=>{if(!career.active||shiftPaused||menuInspecting||menuBlend>0)return;e.preventDefault();if(visitors.exercise)return;setCafeFocus(null);orbit.targetZoom=T.MathUtils.clamp(orbit.targetZoom-e.deltaY*.001,.7,2.5);},{passive:false});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function pauseMachinery(){endGrab(true);game.grinding=false;selectMachineMode('heat',false);audio.stopAll();}
 function setShiftPaused(paused,reset=false){
@@ -480,6 +554,13 @@ document.addEventListener('keydown',e=>{
 function cafeKeydown(e){
   if(!career.active||shiftPaused)return;
   const key=e.key.toLowerCase();
+  if(visitors.exercise){
+    if(key==='enter'||['1','2','3'].includes(key)){
+      e.preventDefault();
+      if(!e.repeat)interactWithOrderExercise(key==='enter'?'submit':Number(key)-1);
+    }
+    return;
+  }
   if(menuInspecting){if(key==='m'){e.preventDefault();setMenuInspection(false);}return;}
   if(menuBlend>0)return;
   setCafeFocus(null);
@@ -543,7 +624,8 @@ function renderCareer(force=false){
 function visitorLeft(event){
   if(!career.active)return;
   career.recordLost(event.reason);renderCareer(true);
-  if(event.reason==='timeout')say('Гость не дождался и ушёл','Следующий заказ будет случайным. Подготовь рожок заранее',4);
+  if(event.reason==='timeout')say('Гость не дождался и ушёл',
+    event.orderId===null?'Время на ответ вышло':'Подготовь рожок для следующего гостя',4);
 }
 function resetWorktop(){
   pauseMachinery();pointers.clear();pinchDistance=0;tweens.length=0;
@@ -738,6 +820,8 @@ function showScene(location,label){
 }
 function hideScene(){
   stopFrames();
+  exerciseFocused=false;exerciseBlend=0;firstPatienceAt=null;
+  announceOrderExercise(null);
   setShiftPaused(false,true);
   setMenuInspection(false,true);
   if(taskHud)taskHud.hidden=true;
@@ -776,6 +860,15 @@ function reportRendering(time){
   onFpsChange(fps);
   lastRenderReport=time;reportFrames=0;reportCalls=0;reportTriangles=0;
 }
+function refreshOrderBoard(){
+  const exercise=visitors.exercise;
+  if(exercise){cafe.setOrderExercise(exercise);return;}
+  const order=!career.active?'Кофейня закрыта':visitors.phase==='collect'?'Спасибо!':visitors.order?.label||'Гость скоро придёт';
+  const detail=!career.active?'Начни новую смену в меню':visitors.phase==='collect'?'Заказ оплачен':
+    visitors.order?`${recipeNote(visitors.order)} · ${visitors.order.price} ₽`:'Меню — в книжке на стойке';
+  const key=`${order}|${detail}`;
+  if(key!==lastOrder){cafe.setOrder(order,detail);lastOrder=key;}
+}
 function frame(time){
   animationFrame=null;
   if(document.hidden||!ready||(!career.active&&!shop?.active))return;
@@ -790,16 +883,19 @@ function frame(time){
     return;
   }
   const patienceDt=career.active?Math.min(activeSeconds,career.remaining):0;
+  const visitorDt=firstPatienceAt===null?patienceDt:Math.max(0,Math.min(patienceDt,(time-firstPatienceAt)/1000));
+  firstPatienceAt=null;
   let visitorsAdvanced=false;
   if(career.active){
     // A guest whose deadline falls inside the final interval must leave before
     // the report settles. Payment remains below tick(), so closing wins ties.
-    if(!career.exhaustedResource){visitors.update(Math.min(dt,patienceDt),elapsed,{patienceDt});visitorsAdvanced=true;}
+    if(!career.exhaustedResource){visitors.update(Math.min(dt,patienceDt),elapsed,{patienceDt:visitorDt});visitorsAdvanced=true;}
     career.tick(activeSeconds);if(!career.active){finishShift(career.report?.reason||'time');return;}
   }
   let edgePan=false;
   if(drag?.type==='grab'&&drag.moved&&!drag.target&&!drag.tampAttached&&width<750){const edge=Math.min(42,width*.11);const direction=drag.lastX<edge?-1:drag.lastX>width-edge?1:0;if(direction){orbit.targetX=T.MathUtils.clamp(orbit.targetX+direction*dt*3,-4,4);edgePan=true;}}
   menuBlend=T.MathUtils.clamp(menuBlend+(menuInspecting?1:-1)*activeSeconds/.5,0,1);
+  updateOrderExerciseFocus(activeSeconds);
   cameraUpdate();if(edgePan)moveGrab(drag,drag.lastX,drag.lastY);
   if(career.active){
     const previousMachineMode=game.mode;
@@ -825,7 +921,7 @@ function frame(time){
   if(atmosphere.root.visible)atmosphere.update(dt,elapsed);
   offerCup();drawState(dt);syncSounds();
   const mode=machineModes[game.mode].label;if(mode!==lastMode){models.setModeLabel(mode);lastMode=mode;}
-  const order=!career.active?'Кофейня закрыта':visitors.phase==='collect'?'Спасибо!':visitors.order?.label||'Гость скоро придёт',orderSub=!career.active?'Начни новую смену в меню':visitors.phase==='collect'?'Заказ оплачен':visitors.order?`${recipeNote(visitors.order)} · ${visitors.order.price} ₽`:'Меню — в книжке на стойке';if(order+'|'+orderSub!==lastOrder){cafe.setOrder(order,orderSub);lastOrder=order+'|'+orderSub;}
+  refreshOrderBoard();
   guide();renderCareer();if(focusHit)drawCafeFocus();antialiasing.render(scene,camera);
   reportRendering(time);
 }

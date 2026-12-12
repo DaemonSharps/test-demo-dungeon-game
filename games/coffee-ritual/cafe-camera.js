@@ -3,7 +3,7 @@
 const ROOM_BOUNDS={minX:-14.99,maxX:14.99,minY:-6.5,maxY:9,minZ:-20.04,maxZ:10.54};
 const finite=(value,fallback)=>Number.isFinite(value)?value:fallback;
 
-export function createCafeCameraController(T,camera,roomBounds=ROOM_BOUNDS,menu) {
+export function createCafeCameraController(T,camera,roomBounds=ROOM_BOUNDS,menu,orderBoard) {
   const bounds={...ROOM_BOUNDS,...roomBounds};
   const interior={minX:bounds.minX+.55,maxX:bounds.maxX-.55,
     minY:Math.max(2,bounds.minY+.75),maxY:bounds.maxY-.75,
@@ -15,9 +15,12 @@ export function createCafeCameraController(T,camera,roomBounds=ROOM_BOUNDS,menu)
   const menuHalfSize=menuBounds?.getSize(new T.Vector3()).multiplyScalar(.5);
   const menuRotation=menu?.getWorldQuaternion(new T.Quaternion());
   const menuEye=new T.Vector3();
+  const orderCenter=orderBoard?.getWorldPosition(new T.Vector3());
+  const orderRotation=orderBoard?.getWorldQuaternion(new T.Quaternion());
+  const orderEye=new T.Vector3();
   return {
     bounds:interior,
-    update(orbit,width,height,menuFocus=0){
+    update(orbit,width,height,menuFocus=0,orderFocus=0){
       const aspect=Math.max(.05,finite(width,1)/Math.max(1,finite(height,1)));
       const x=clamp(finite(orbit.x,0),-4,4),y=clamp(finite(orbit.focusY,.75),.75,1.23),z=-.7;
       const yaw=clamp(finite(orbit.yaw,.1),-.65,.65);
@@ -44,6 +47,16 @@ export function createCafeCameraController(T,camera,roomBounds=ROOM_BOUNDS,menu)
         camera.position.lerp(menuEye,menuFocus);
         camera.quaternion.slerp(menuRotation,menuFocus);
         fov=T.MathUtils.lerp(fov,menuFov,menuFocus);
+      }
+      if(orderCenter&&orderFocus>0){
+        const {width:boardWidth,height:boardHeight}=orderBoard.geometry.parameters;
+        const halfView=Math.max(boardHeight/1.26,boardWidth/(1.82*aspect));
+        const boardDistance=4.5;
+        orderEye.set(0,0,boardDistance).applyQuaternion(orderRotation).add(orderCenter);
+        const orderFov=T.MathUtils.radToDeg(2*Math.atan(halfView/boardDistance));
+        camera.position.lerp(orderEye,orderFocus);
+        camera.quaternion.slerp(orderRotation,orderFocus);
+        fov=T.MathUtils.lerp(fov,orderFov,orderFocus);
       }
       if(camera.aspect!==aspect||Math.abs(camera.fov-fov)>.00001){
         camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();

@@ -1,9 +1,9 @@
 /* Café guests keep their scene nodes between visits and shifts. */
 import { DRINKS } from './recipes.js?v=20261129-shifts';
 import { createCustomerLibrary, CUSTOMER_PROFILES } from './customer-rig.js?v=20261204-autumn-people';
+import { createOrderExercise, selectExerciseOption, isExerciseCorrect } from './order-exercise.js?v=20261212-exercise';
 
 export const PATIENCE_SECONDS = 40;
-const ORDER_REQUEST_SECONDS = 2;
 const STREET_ROSTER=['mira','nika','lev','danya','timur','rita','oleg','asya','baby'];
 
 export function createVisitors(T, options = {}) {
@@ -18,7 +18,7 @@ export function createVisitors(T, options = {}) {
   const queue = new T.Vector3(5, floorY, -3.8);
   const seats = [new T.Vector3(6.35, floorY, -11.2), new T.Vector3(-3, floorY, -12.6)];
   const guests = [];
-  let active = null, clock = 0, spawnAfter = .45, serial = 0, disposed = false, doorOpen = false;
+  let active = null, exercise = null, exerciseNumber = 0, clock = 0, spawnAfter = .45, serial = 0, disposed = false, doorOpen = false;
   let open = options.open !== false;
   const randomWord = new Uint32Array(1), cryptoSource = options.crypto ?? globalThis.crypto;
   function nextOrder() {
@@ -171,13 +171,14 @@ export function createVisitors(T, options = {}) {
     active=guest;
   }
   function leaveUnserved(guest,reason){
-    if(guest.phase!=='waiting'||guest.leftReported)return false;
+    if((guest.phase!=='waiting'&&guest.phase!=='exercise')||guest.leftReported)return false;
     guest.leftReported=true;guest.angry=true;guest.phase='leaving';guest.age=0;guest.seatIndex=-1;
     patienceBar.visible=false;
     guest.bubble.set(reason==='timeout'?'Я не дождался…':'Это не мой заказ');guest.bubble.object.visible=true;
     makePath(guest,[[3.3,-8],[3.3,-15.5],[doorX,-17.4],[doorX,-21.7],[doorX,sidewalkNear],[streetEdge,sidewalkNear]]);
-    if(active===guest)active=null;spawnAfter=2.8;
-    if(typeof options.onLeave==='function')options.onLeave({reason,orderId:guest.order.id,token:guest.group.userData.orderToken});
+    if(active===guest){active=null;exercise=null;}
+    spawnAfter=2.8;
+    if(typeof options.onLeave==='function')options.onLeave({reason,orderId:guest.order?.id??null,token:guest.group.userData.orderToken});
     return true;
   }
   function choosePasser() {
@@ -327,7 +328,7 @@ export function createVisitors(T, options = {}) {
       }
       doorOpen=false;
       for(const guest of guests){
-        if(open||guest.phase!=='ordering')guest.age+=dt;
+        guest.age+=dt;
         if(guest.phase==='passing'){
           if(pathMove(guest,dt,2.25+(guest.index%3)*.13)){
             const nextRig=spareRigs.shift();
@@ -337,14 +338,12 @@ export function createVisitors(T, options = {}) {
           }
         }else if(guest.phase==='arriving'){
           if(pathMove(guest,dt)){
-            guest.phase='ordering';guest.age=0;guest.group.position.copy(queue);guest.group.rotation.y=0;
-            guest.order=nextOrder();
-            guest.group.userData.orderId=guest.order.id;
-            guest.group.userData.orderToken=`order-${serial++}`;
-            guest.bubble.set(orderRequest(guest));guest.bubble.object.visible=true;
+            guest.phase='exercise';guest.age=0;guest.group.position.copy(queue);guest.group.rotation.y=0;
+            exercise=createOrderExercise(exerciseNumber++);
           }
-        }else if(guest.phase==='ordering'&&open&&guest.age>=ORDER_REQUEST_SECONDS-1e-9){
-          guest.phase='waiting';guest.age=0;updatePatience(guest);
+        }else if(guest.phase==='exercise'&&open){
+          exercise.remaining=Math.max(0,exercise.remaining-waitDelta);
+          if(exercise.remaining<=1e-9)leaveUnserved(guest,'timeout');
         }else if(guest.phase==='waiting'){
           if(open)guest.waited=Math.min(PATIENCE_SECONDS,guest.waited+waitDelta);
           updatePatience(guest);
@@ -381,6 +380,25 @@ export function createVisitors(T, options = {}) {
         arms(guest,time);cupPose(guest);updateOrderLayer(guest);
       }
     },
+    selectExerciseOption(index){
+      return !!(open&&exercise&&selectExerciseOption(exercise,index));
+    },
+    submitExercise(){
+      if(!open||!exercise?.selected.length)return 'pending';
+      if(!isExerciseCorrect(exercise)){
+        exercise.incorrect=true;
+        return 'incorrect';
+      }
+      const guest=active;
+      guest.order=nextOrder();
+      guest.group.userData.orderId=guest.order.id;
+      guest.group.userData.orderToken=`order-${serial++}`;
+      guest.bubble.set(orderRequest(guest));guest.bubble.object.visible=true;
+      guest.phase='waiting';guest.age=0;
+      updateOrderLayer(guest);updatePatience(guest);
+      exercise=null;
+      return 'correct';
+    },
     canReceive(){return !disposed&&open&&!!active&&active.phase==='waiting'&&active.waited<PATIENCE_SECONDS-1e-9&&!active.cup;},
     remindOrder(){
       if(disposed||!api.canReceive())return false;
@@ -405,7 +423,7 @@ export function createVisitors(T, options = {}) {
     setOpen(value){open=!!value;if(!open)patienceBar.visible=false;return open;},
     reset({open:nextOpen=true,completedShifts=0}={}){
       if(disposed)return false;
-      open=!!nextOpen;active=null;doorOpen=false;spawnAfter=.45;clock=0;
+      open=!!nextOpen;active=null;exercise=null;exerciseNumber=0;doorOpen=false;spawnAfter=.45;clock=0;
       sharedBubble.object.visible=false;patienceBar.visible=false;
       root.add(orderOverlay);
       visitsByProfile.clear();
@@ -425,6 +443,7 @@ export function createVisitors(T, options = {}) {
     get waitingCount(){return api.canReceive()?1:0;},
     get currentName(){return active?.name||null;},
     get order(){return active?.order||null;},
+    get exercise(){return exercise;},
     get phase(){return active?.phase||'quiet';},
     get orderToken(){return active?.group.userData.orderToken??null;},
     get remainingPatience(){return active?.phase==='waiting'?Math.max(0,PATIENCE_SECONDS-active.waited):0;},
@@ -436,7 +455,7 @@ export function createVisitors(T, options = {}) {
     dispose(){
       if(disposed)return;disposed=true;
       for(const guest of guests){finishCup(guest);guest.group.removeFromParent();}
-      guests.length=0;active=null;doorOpen=false;orderOverlay.removeFromParent();sharedBubble.dispose();
+      guests.length=0;active=null;exercise=null;doorOpen=false;orderOverlay.removeFromParent();sharedBubble.dispose();
       patienceTrackMaterial.dispose();patienceFillMaterial.dispose();
       characters.dispose();
       for(const geometry of geometries)geometry.dispose();for(const material of materials.values())material.dispose();
