@@ -1,5 +1,5 @@
-import {DRINKS} from './recipes.js?v=20261129-shifts';
-import {SHIFT_RULES} from './cafe-shift.js?v=20261129-shop';
+import {DRINKS} from './recipes.js?v=20261212-drink-prices';
+import {SHIFT_RULES} from './cafe-shift.js?v=20261212-drink-prices';
 
 const number=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 const finite=value=>Number.isFinite(Number(value))?Number(value):0;
@@ -38,7 +38,6 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
   listen(overlay,'keydown',event=>event.stopPropagation());
 
   for(const drink of DRINKS)text(`price-${drink.id}`,money(drink.price));
-  for(const key of resources)text(`rate-${key}`,money(SHIFT_RULES.resourceRates[key]*1000));
   text('rate-rent',money(SHIFT_RULES.rent));text('rate-electricity',money(SHIFT_RULES.electricityPerShift));
 
   function renderMenu(value){
@@ -73,12 +72,17 @@ export function createShiftUI({onStart=()=>{},onContinue=()=>{},onEnd=()=>{},onS
     text('report-reason',reason);text('report-profit',money(report.profit));
     get('report-profit')?.setAttribute('data-result',finite(report.profit)<0?'negative':'positive');
     text('report-overview',`${cups(report.sold)} за ${duration(report.elapsed)}`);
-    for(const drink of DRINKS){const count=finite(byDrink[drink.id]);text(`sold-${drink.id}`,`${count} × ${money(drink.price)}`);text(`income-${drink.id}`,money(count*drink.price));}
-    for(const key of resources){text(`used-${key}`,quantity(key,used[key]));text(`cost-${key}`,money(costs[key]));}
+    for(const drink of DRINKS){
+      const count=finite(byDrink[drink.id]),price=report.prices?.[drink.id]??drink.price;
+      text(`sold-${drink.id}`,`${count} × ${money(price)}`);
+      text(`income-${drink.id}`,money(count*price));
+    }
+    for(const key of resources)text(`used-${key}`,quantity(key,used[key]));
     text('cost-rent',money(costs.rent));text('cost-electricity',money(costs.electricity));
+    const legacyRow=get('report-legacy-row');
+    if(legacyRow)legacyRow.hidden=finite(costs.legacy)<=0;
+    text('report-legacy-cost',money(costs.legacy));
     text('report-revenue',money(report.revenue));text('report-expenses',money(report.expenses??costs.total));
-    text('report-prepaid',money(report.prepaidCosts));
-    text('report-cash-expenses',money(report.cashExpenses??report.expenses??costs.total));
     text('report-guests',`Не дождались: ${finite(report.lost)}. Ушли из-за неверного напитка: ${finite(report.wrong)}.`);
     text('report-balance',money(report.balanceAfter??value.balance));
   }

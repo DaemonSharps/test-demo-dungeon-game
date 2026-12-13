@@ -1,6 +1,6 @@
 /* Physical preparation state. The optional resource callback is supplied by the
    shift ledger; transfers and discards never charge ingredients a second time. */
-import { drinkById } from './recipes.js?v=20261129-shifts';
+import { drinkById } from './recipes.js?v=20261212-drink-prices';
 
 const EPSILON = 1e-8;
 const RECIPE_TOLERANCE = .012;

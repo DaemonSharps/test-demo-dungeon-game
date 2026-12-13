@@ -185,7 +185,7 @@ const beforeMenu=run('camera.position.clone()'),menuMount=run('world(cafe.menuCa
 const beforeMenuTime=run('career.remaining');
 host.emit('keydown',{key:'m'});
 assert.equal(menuBack.hidden,false);assert.equal(taskHud.hidden,true);
-assert.match(menuDescription.textContent,/Эспрессо, 200 ₽.*Капучино, 350 ₽/);
+assert.match(menuDescription.textContent,/Эспрессо, 250 ₽.*Американо, 300 ₽.*Капучино, 450 ₽/);
 assert.doesNotMatch(menuDescription.textContent,/поверни|регулятор/i);
 run('clickAction("power")');assert.equal(run('game.power'),false,'the close-up blocks preparation input');
 step(.64);
@@ -226,7 +226,7 @@ assert.equal(run('models.knob.rotation.z'),0);assert.equal(run('game.canServe'),
 placeCupAtService();assert.equal(run('game.cupClaimed'),true);step(1.6);assert.equal(run('game.served'),1);results.push('espresso accepted and replacement cup created');
 
 prepare();awaitOrder('americano');tapDial(.18);step(3);
-assert.equal(run('game.cupCoffee'),.30);assert.equal(run('career.snapshot().shift.revenue'),200);
+assert.equal(run('game.cupCoffee'),.30);assert.equal(run('career.snapshot().shift.revenue'),250);
 cancelPourChecks('water');results.push('water pointercancel stops held pouring and lifted automatic pouring without restarting');
 startPour('water');step(.36);assert.equal(run('game.cupRecipe'),'americano');assert.equal(run('game.canServe'),false);assert.equal(run('game.cupClaimed'),false);
 assert.ok(run('world(models.waterKettle.getObjectByName("water-kettle-spout")).distanceTo(world(activeCup).add(new T.Vector3(0,.97,0)))')<.001,'the spout points into the cup while pouring');
@@ -246,7 +246,7 @@ placeCupAtService();assert.equal(run('game.cupClaimed'),false);assert.match(stat
 startPour('water');step(2.0);assert.equal(run('waterPouring'),false);assert.equal(run('world(models.waterKettle).distanceTo(homes.water)<1e-9'),true);assert.equal(run('game.canServe'),true);placeCupAtService();assert.equal(run('game.cupClaimed'),true);step(1.6);assert.equal(run('game.served'),2);results.push('paused water pour resumes without losing its progress and completes americano');
 
 prepare();awaitOrder('cappuccino');tapDial(.18);step(3);
-assert.equal(run('career.snapshot().shift.revenue'),450);
+assert.equal(run('career.snapshot().shift.revenue'),550);
 run(`setWorld(models.milkPitcher,homes.pitcher);clickAction('milk');setWorld(models.milkPitcher,steamDock);scene.updateMatrixWorld(true);`);
 assert.equal(run('models.machine.getObjectByName("steam-selector")'),undefined);
 assert.equal(run('models.steamWand.userData.action'),'steam');
@@ -265,7 +265,7 @@ placeCupAtService();assert.equal(run('game.cupClaimed'),false);assert.match(stat
 startPour('pitcher');step(2);assert.equal(run('milkPouring'),false);assert.equal(run('world(models.milkPitcher).distanceTo(homes.pitcher)<1e-9'),true);assert.equal(run('game.canServe'),true);placeCupAtService();assert.equal(run('game.cupClaimed'),true);step(1.6);assert.equal(run('game.served'),3);results.push('partial milk blocks serving, page pause stops safely, resumed milk returns pitcher and completes cappuccino');
 
 assert.equal(run('game.served'),3);assert.equal(run('game.mode'),'heat');
-assert.equal(run('career.snapshot().shift.sold'),3);assert.equal(run('career.snapshot().shift.revenue'),800);
+assert.equal(run('career.snapshot().shift.sold'),3);assert.equal(run('career.snapshot().shift.revenue'),1000);
 assert.ok(run('career.snapshot().shift.used.beans')>0);assert.ok(run('career.snapshot().shift.used.water')>0);
 assert.equal(run('career.snapshot().shift.used.milk'),300);
 });
@@ -392,8 +392,8 @@ test('shift transitions preserve stock, reject wrong drinks without payment and 
   const savedScene=run('scene'),savedRenderer=run('renderer'),savedVisitors=run('visitors.root');
   const remainingStock=run('career.snapshot().stock');
   const firstReport=run('finishShift("manual")');
-  assert.equal(firstReport.sold,3);assert.equal(firstReport.revenue,800);
-  assert.equal(firstReport.costs.rent,150);
+  assert.equal(firstReport.sold,3);assert.equal(firstReport.revenue,1000);
+  assert.equal(firstReport.costs.rent,1000);
   assert.equal(run('career.phase'),'results');assert.equal(run('game.power'),false);
   assert.equal(run('game.grinding||game.brewing||game.steaming'),false);
   run('returnToMenu()');step(4);
@@ -427,7 +427,7 @@ test('shift transitions preserve stock, reject wrong drinks without payment and 
   assert.equal(run('career.snapshot().shift.revenue'),0);
   assert.deepEqual(run('career.snapshot().stock'),preparedStock);
   pauseToggle.emit('click');assert.equal(pausePanel.hidden,false);
-  const report=run('finishShift("manual")');assert.equal(report.sold,0);assert.ok(report.expenses>150);
+  const report=run('finishShift("manual")');assert.equal(report.sold,0);assert.ok(report.expenses>1000);
   assert.equal(pausePanel.hidden,true);assert.equal(run('shiftPaused'),false);
   assert.equal(report.wrong,1);assert.equal(report.lost,1);
 });
@@ -439,8 +439,8 @@ test('the 240-second boundary and stock exhaustion settle once and stop preparat
   now+=250000;run(`frame(${now})`);
   const timed=run('career.report');
   assert.equal(run('career.phase'),'results');assert.equal(timed.reason,'time');
-  assert.equal(timed.elapsed,240);assert.equal(timed.costs.electricity,15);assert.equal(timed.costs.rent,150);
-  assert.equal(timed.costs.total,165);assert.equal(timed.revenue,0);
+  assert.equal(timed.elapsed,240);assert.equal(timed.costs.electricity,15);assert.equal(timed.costs.rent,1000);
+  assert.equal(timed.costs.total,1015);assert.equal(timed.revenue,0);
   assert.equal(run('career.snapshot().totals.shifts'),shiftsBefore+1);
   const balance=run('career.snapshot().balance');run('finishShift("manual")');step(.2);
   assert.equal(run('career.snapshot().balance'),balance,'later frames never settle the same shift twice');
@@ -466,6 +466,7 @@ test('the 240-second boundary and stock exhaustion settle once and stop preparat
 });
 
 test('the store reuses the renderer, pauses cafe work, restores depleted stock and returns to a playable shift',async()=>{
+  run('connectMenu({career:new CafeCareer({storage:null})});career.startShift();career.consume("milk",3000);career.tick(0);returnToMenu()');
   const savedScene=run('scene'),savedRenderer=run('renderer'),balanceBefore=run('career.snapshot().balance');
   const shiftsBefore=run('career.snapshot().totals.shifts');
   assert.equal(run('career.snapshot().stock.milk'),0);
@@ -492,8 +493,9 @@ test('the store reuses the renderer, pauses cafe work, restores depleted stock a
   assert.equal(run('career.snapshot().stock.milk'),1000,'paid goods survive the next visit');
   run('leaveShop()');assert.equal(await openCafe(),true);
   run('clickAction("milk")');assert.equal(run('career.snapshot().stock.milk'),700);
-  const report=run('finishShift("manual")');assert.equal(report.prepaidCosts,30);
-  assert.equal(report.costs.milk,30);assert.equal(report.cashExpenses,report.expenses-30,'restocked milk is never charged a second time');
+  const report=run('finishShift("manual")');assert.equal(report.used.milk,300);
+  assert.deepEqual(report.costs,{rent:1000,electricity:0,total:1000});
+  assert.equal(report.balanceAfter,afterPurchase.balance-1000,'restocked milk is only charged on checkout');
 });
 
 test('the 3D service board checks both exercise types before revealing orders and times out unanswered visits',async()=>{
@@ -551,6 +553,7 @@ test('the 3D service board checks both exercise types before revealing orders an
     assert.equal(run('visitors.phase'),'waiting');
     assert.equal(taskHud.hidden,false);
     assert.equal(cardTitles.at(-1),'Капучино');
+    assert.match(run('lastOrder'),/450 ₽$/);
     assert.equal(run('visitors.root.getObjectByName("customer-order-bubble").visible'),true);
     assert.equal(run('visitors.root.getObjectByName("customer-patience").visible'),true);
     assert.equal(run('visitors.remainingPatience'),PATIENCE_SECONDS);

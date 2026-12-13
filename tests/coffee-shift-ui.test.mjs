@@ -33,8 +33,11 @@ test('career menu shows persistent totals and stocks, starts only when available
   assert.equal(get('shift-timer').hidden,true);
   assert.equal(get('pause-toggle').hidden,true);
   assert.equal(normalized(get('career-balance').textContent),'3 000 ₽');
+  assert.equal(normalized(get('rate-rent').textContent),'1 000 ₽');
   assert.equal(get('career-beans').textContent,'500 г');assert.equal(get('career-water').textContent,'5 л');
-  assert.equal(get('price-cappuccino').textContent,'350 ₽');
+  assert.equal(get('price-espresso').textContent,'250 ₽');
+  assert.equal(get('price-americano').textContent,'300 ₽');
+  assert.equal(get('price-cappuccino').textContent,'450 ₽');
   get('start-shift').click();get('shop-button').click();assert.deepEqual(events,['start','shop']);
   ui.render({...value,stock:{...value.stock,beans:0},canStart:false});
   assert.equal(get('start-shift').disabled,true);get('start-shift').click();assert.deepEqual(events,['start','shop']);
@@ -78,28 +81,35 @@ test('active shifts display one countdown in the HUD and keep sales and stock in
   ui.dispose();assert.equal(get('shift-timer').hidden,true);get('end-shift').click();assert.deepEqual(events,['end'],'dispose removes callbacks');
 });
 
-test('end-of-shift receipt separates revenue, every resource cost, fixed costs, losses and remaining balance',()=>{
+test('end-of-shift receipt separates sales, ingredient quantities and charged expenses',()=>{
   const {get,events,ui}=fixture(),value=fresh();
-  const report={number:2,elapsed:145.75,remaining:94.25,sold:3,revenue:800,
-    used:{beans:54,water:245,milk:300},costs:{beans:64.8,water:4.9,milk:30,rent:150,electricity:9.11,total:258.81},
-    expenses:258.81,profit:541.19,prepaidCosts:64.8,cashExpenses:194.01,byDrink:{espresso:1,americano:1,cappuccino:1},lost:2,wrong:1,
-    reason:'resources',exhaustedResource:'milk',balanceAfter:3605.99};
-  ui.render({...value,phase:'results',report,balance:3605.99});
+  const report={number:2,elapsed:145.75,remaining:94.25,sold:3,revenue:1000,prices:{espresso:250,americano:300,cappuccino:450},
+    used:{beans:54,water:245,milk:300},costs:{rent:1000,electricity:9.11,total:1009.11},
+    expenses:1009.11,profit:-9.11,byDrink:{espresso:1,americano:1,cappuccino:1},lost:2,wrong:1,
+    reason:'resources',exhaustedResource:'milk',balanceAfter:2990.89};
+  ui.render({...value,phase:'results',report,balance:2990.89});
   assert.equal(get('career-menu').hidden,true);assert.equal(get('career-results').hidden,false);assert.equal(get('settings-shift').hidden,true);
   assert.equal(get('shift-timer').hidden,true);
   assert.equal(get('pause-toggle').hidden,true);
   assert.equal(get('report-reason').textContent,'Закончилось молоко.');
   assert.equal(get('report-title').textContent,'Смена 2 завершена');
-  assert.equal(get('report-profit').textContent,'541,19 ₽');assert.equal(get('report-overview').textContent,'3 чашки за 2:25');
-  assert.equal(get('sold-americano').textContent,'1 × 250 ₽');assert.equal(get('income-cappuccino').textContent,'350 ₽');
-  assert.equal(get('used-beans').textContent,'54 г');assert.equal(get('cost-beans').textContent,'64,8 ₽');
-  assert.equal(get('cost-rent').textContent,'150 ₽');assert.equal(get('cost-electricity').textContent,'9,11 ₽');
-  assert.equal(get('report-expenses').textContent,'258,81 ₽');assert.equal(normalized(get('report-balance').textContent),'3 605,99 ₽');
-  assert.equal(get('report-prepaid').textContent,'64,8 ₽');assert.equal(get('report-cash-expenses').textContent,'194,01 ₽');
+  assert.equal(get('report-profit').textContent,'-9,11 ₽');assert.equal(get('report-overview').textContent,'3 чашки за 2:25');
+  assert.equal(get('sold-americano').textContent,'1 × 300 ₽');assert.equal(get('income-cappuccino').textContent,'450 ₽');
+  assert.equal(get('used-beans').textContent,'54 г');
+  assert.equal(get('used-water').textContent,'245 мл');
+  assert.equal(get('used-milk').textContent,'300 мл');
+  for(const resource of ['beans','water','milk'])assert.equal(get(`cost-${resource}`),undefined);
+  assert.equal(normalized(get('cost-rent').textContent),'1 000 ₽');assert.equal(get('cost-electricity').textContent,'9,11 ₽');
+  assert.equal(normalized(get('report-expenses').textContent),'1 009,11 ₽');assert.equal(normalized(get('report-balance').textContent),'2 990,89 ₽');
+  assert.equal(get('report-legacy-row').hidden,true);
   assert.match(get('report-guests').textContent,/2.*1/);assert.equal(get('report-title').focusCount,1);
   get('continue-menu').click();assert.deepEqual(events,['continue']);
-  ui.render({...value,phase:'results',report:{...report,reason:'interrupted',profit:-150}});
-  assert.match(get('report-reason').textContent,/прервалась/);assert.equal(get('report-profit').attributes['data-result'],'negative');
+  ui.render({...value,phase:'results',report:{...report,reason:'interrupted',revenue:800,prices:{espresso:200,americano:250,cappuccino:350},
+    costs:{rent:150,electricity:9.11,legacy:20,total:179.11},expenses:179.11,profit:620.89}});
+  assert.equal(get('sold-americano').textContent,'1 × 250 ₽');
+  assert.equal(get('income-cappuccino').textContent,'350 ₽');
+  assert.equal(get('report-legacy-row').hidden,false);assert.equal(get('report-legacy-cost').textContent,'20 ₽');
+  assert.match(get('report-reason').textContent,/прервалась/);assert.equal(get('report-profit').attributes['data-result'],'positive');
   assert.equal(get('report-title').focusCount,1);
 });
 

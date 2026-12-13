@@ -10,7 +10,7 @@
   <title>Пауза на кофе</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2381372d'/%3E%3Cpath d='M25 35h43v30a17 17 0 0 1-17 17h-9a17 17 0 0 1-17-17zm43 5h6a12 12 0 0 1 0 24h-6M39 14v10m14-10v10' fill='none' stroke='%23fff4dd' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="manifest" href="./app.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=20261201-menu-scene">
+  <link rel="stylesheet" href="./style.css?v=20261212-shift-economy">
 </head>
 <body>
   <div id="game-screen">
@@ -54,10 +54,10 @@
         </dl>
         <div class="career-pairs">
           <section><h2>Запасы</h2><dl><div><dt>Зёрна</dt><dd id="career-beans">500 г</dd></div><div><dt>Вода</dt><dd id="career-water">5 л</dd></div><div><dt>Молоко</dt><dd id="career-milk">3 л</dd></div></dl></section>
-          <section><h2>Цены</h2><dl><div><dt>Эспрессо</dt><dd id="price-espresso">200 ₽</dd></div><div><dt>Американо</dt><dd id="price-americano">250 ₽</dd></div><div><dt>Капучино</dt><dd id="price-cappuccino">350 ₽</dd></div></dl></section>
+          <section><h2>Цены</h2><dl><div><dt>Эспрессо</dt><dd id="price-espresso">250 ₽</dd></div><div><dt>Американо</dt><dd id="price-americano">300 ₽</dd></div><div><dt>Капучино</dt><dd id="price-cappuccino">450 ₽</dd></div></dl></section>
         </div>
         <p id="career-stock-note" class="career-caption" hidden></p>
-        <details class="career-rates"><summary>Расходы кофейни</summary><p class="career-caption">Тарифы для стартовых запасов.</p><dl><div><dt>Зёрна, 1 кг</dt><dd id="rate-beans">1 200 ₽</dd></div><div><dt>Вода, 1 л</dt><dd id="rate-water">20 ₽</dd></div><div><dt>Молоко, 1 л</dt><dd id="rate-milk">100 ₽</dd></div><div><dt>Аренда за смену</dt><dd id="rate-rent">150 ₽</dd></div><div><dt>Свет за 4 минуты</dt><dd id="rate-electricity">15 ₽</dd></div></dl><p class="career-caption">Покупки оплачиваются в магазине и повторно не списываются. Стартовые запасы, аренда и свет оплачиваются при закрытии смены.</p></details>
+        <details class="career-rates"><summary>Расходы кофейни</summary><dl><div><dt>Аренда за смену</dt><dd id="rate-rent">1 000 ₽</dd></div><div><dt>Свет за 4 минуты</dt><dd id="rate-electricity">15 ₽</dd></div></dl><p class="career-caption">Покупки оплачиваются на кассе магазина. При закрытии смены списываются аренда и электричество.</p></details>
       </aside>
       </div>
     </div>
@@ -65,12 +65,22 @@
       <header class="receipt-header"><h1 id="report-title" tabindex="-1">Смена 1 завершена</h1><p id="report-reason">Время смены истекло.</p></header>
       <div class="receipt-highlight"><span>Результат смены</span><strong id="report-profit">0 ₽</strong><p id="report-overview">0 чашек за 4:00</p></div>
       <div class="receipt-columns">
-        <section><h2>Продажи</h2><dl class="receipt-lines"><div><dt>Эспрессо <span id="sold-espresso" class="receipt-quantity">0 × 200 ₽</span></dt><dd id="income-espresso">0 ₽</dd></div><div><dt>Американо <span id="sold-americano" class="receipt-quantity">0 × 250 ₽</span></dt><dd id="income-americano">0 ₽</dd></div><div><dt>Капучино <span id="sold-cappuccino" class="receipt-quantity">0 × 350 ₽</span></dt><dd id="income-cappuccino">0 ₽</dd></div><div class="receipt-total"><dt>Выручка</dt><dd id="report-revenue">0 ₽</dd></div></dl><p id="report-guests" class="career-caption">Ушли без заказа: 0. Неверный напиток: 0.</p></section>
-        <section><h2>Расходы</h2><dl class="receipt-lines"><div><dt>Зёрна <span id="used-beans" class="receipt-quantity">0 г</span></dt><dd id="cost-beans">0 ₽</dd></div><div><dt>Вода <span id="used-water" class="receipt-quantity">0 мл</span></dt><dd id="cost-water">0 ₽</dd></div><div><dt>Молоко <span id="used-milk" class="receipt-quantity">0 мл</span></dt><dd id="cost-milk">0 ₽</dd></div><div><dt>Аренда</dt><dd id="cost-rent">0 ₽</dd></div><div><dt>Электричество</dt><dd id="cost-electricity">0 ₽</dd></div><div class="receipt-total"><dt>Всего расходов</dt><dd id="report-expenses">0 ₽</dd></div></dl></section>
+        <section><h2>Продажи</h2><dl class="receipt-lines"><div><dt>Эспрессо <span id="sold-espresso" class="receipt-quantity">0 × 250 ₽</span></dt><dd id="income-espresso">0 ₽</dd></div><div><dt>Американо <span id="sold-americano" class="receipt-quantity">0 × 300 ₽</span></dt><dd id="income-americano">0 ₽</dd></div><div><dt>Капучино <span id="sold-cappuccino" class="receipt-quantity">0 × 450 ₽</span></dt><dd id="income-cappuccino">0 ₽</dd></div><div class="receipt-total"><dt>Выручка</dt><dd id="report-revenue">0 ₽</dd></div></dl><p id="report-guests" class="career-caption">Ушли без заказа: 0. Неверный напиток: 0.</p></section>
+        <div>
+          <section><h2>Расходы</h2><dl class="receipt-lines">
+            <div><dt>Аренда</dt><dd id="cost-rent">0 ₽</dd></div>
+            <div><dt>Электричество</dt><dd id="cost-electricity">0 ₽</dd></div>
+            <div id="report-legacy-row" hidden><dt>Списания по прежним правилам</dt><dd id="report-legacy-cost">0 ₽</dd></div>
+            <div class="receipt-total"><dt>Всего расходов</dt><dd id="report-expenses">0 ₽</dd></div>
+          </dl></section>
+          <section class="receipt-stock"><h2>Израсходовано</h2><dl class="receipt-lines">
+            <div><dt>Зёрна</dt><dd id="used-beans">0 г</dd></div>
+            <div><dt>Вода</dt><dd id="used-water">0 мл</dd></div>
+            <div><dt>Молоко</dt><dd id="used-milk">0 мл</dd></div>
+          </dl></section>
+        </div>
       </div>
-      <dl class="receipt-payment"><div><dt>Из них уже оплачено в магазине</dt><dd id="report-prepaid">0 ₽</dd></div><div><dt>К списанию за смену</dt><dd id="report-cash-expenses">0 ₽</dd></div></dl>
       <div class="receipt-balance"><span>Баланс после смены</span><strong id="report-balance">0 ₽</strong></div>
-      <p class="career-caption receipt-note">В прибыли учтена стоимость всего использованного. Оплаченные в магазине продукты повторно не списываются с баланса.</p>
       <button id="continue-menu" class="career-button career-primary" type="button">В главное меню</button>
     </div>
   </section>
@@ -152,6 +162,6 @@
   <div id="loading" role="status"><p>Готовим главное меню…</p></div>
   <noscript>Для кофейни нужно включить JavaScript.</noscript>
   </div>
-  <script type="module">import('./menu.js?v=20261212-exercise').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
+  <script type="module">import('./menu.js?v=20261212-drink-prices').catch(error=>{console.error(error);const loading=document.getElementById('loading');loading.querySelector('p').textContent='Не удалось открыть игру. Обновите страницу.';loading.hidden=false;});</script>
 </body>
 </html>

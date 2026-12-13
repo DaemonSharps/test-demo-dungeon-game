@@ -14,8 +14,8 @@ test('a shift lasts 240 active seconds and settles rent and elapsed electricity 
   career.tick(239.75);near(career.remaining,.25);assert.equal(career.active,true);
   const report=career.tick(2);
   assert.equal(career.phase,'results');assert.equal(report.reason,'time');assert.equal(report.elapsed,240);
-  assert.deepEqual(report.costs,{beans:0,water:0,milk:0,rent:150,electricity:15,total:165});
-  assert.equal(report.profit,-165);assert.equal(report.balanceAfter,2835);
+  assert.deepEqual(report.costs,{rent:1000,electricity:15,total:1015});
+  assert.equal(report.profit,-1015);assert.equal(report.balanceAfter,1985);
   const settled=career.snapshot();assert.deepEqual(career.endShift('manual'),report);assert.equal(career.tick(100),null);
   assert.deepEqual(career.snapshot(),settled);
   assert.equal(career.returnToMenu(),true);assert.equal(career.startShift(),true);
@@ -24,18 +24,18 @@ test('a shift lasts 240 active seconds and settles rent and elapsed electricity 
 
 test('accepted handoffs use the three requested prices and duplicate tokens cannot pay twice',()=>{
   const career=new CafeCareer({storage:null});career.startShift();
-  assert.deepEqual(DRINKS.map(drink=>drink.price),[200,250,350]);
+  assert.deepEqual(DRINKS.map(drink=>drink.price),[250,300,450]);
   for(const drink of DRINKS){assert.equal(career.recordSale(drink.id,drink.id),true);assert.equal(career.recordSale(drink.id,drink.id),false);}
   assert.equal(career.recordSale('invalid','latte'),false);assert.equal(career.recordSale(NaN,'espresso'),false);
-  const shift=career.snapshot().shift;assert.equal(shift.sold,3);assert.equal(shift.revenue,800);
+  const shift=career.snapshot().shift;assert.equal(shift.sold,3);assert.equal(shift.revenue,1000);
   assert.deepEqual(shift.byDrink,{espresso:1,americano:1,cappuccino:1});
   career.tick(120);const report=career.endShift('manual');
-  assert.equal(report.costs.electricity,7.5);assert.equal(report.expenses,157.5);assert.equal(report.profit,642.5);
-  assert.equal(career.snapshot().balance,3642.5);assert.equal(career.snapshot().totals.revenue,800);
+  assert.equal(report.costs.electricity,7.5);assert.equal(report.expenses,1007.5);assert.equal(report.profit,-7.5);
+  assert.equal(career.snapshot().balance,2992.5);assert.equal(career.snapshot().totals.revenue,1000);
   assert.equal(career.recordSale('after','espresso'),false);
 });
 
-test('ingredients leave stock immediately and waste costs are not conditional on a successful sale',()=>{
+test('starter stock is consumed even when a guest leaves, with only rent and electricity debited',()=>{
   const career=new CafeCareer({storage:null});career.startShift();
   assert.equal(career.consume('beans',18),18);assert.equal(career.consume('water',165),165);assert.equal(career.consume('milk',300),300);
   assert.deepEqual(career.snapshot().stock,{beans:482,water:4835,milk:2700});
@@ -43,18 +43,28 @@ test('ingredients leave stock immediately and waste costs are not conditional on
   career.recordLost('timeout');career.recordLost('wrong');assert.equal(career.recordLost('unknown'),false);
   career.tick(40);const report=career.endShift();
   assert.equal(report.sold,0);assert.equal(report.revenue,0);assert.equal(report.lost,1);assert.equal(report.wrong,1);
-  assert.deepEqual(report.costs,{beans:21.6,water:3.3,milk:30,rent:150,electricity:2.5,total:207.4});
-  assert.equal(report.profit,-207.4);assert.equal(report.balanceAfter,2792.6);
+  assert.deepEqual(report.costs,{rent:1000,electricity:2.5,total:1002.5});
+  assert.equal(report.profit,-1002.5);assert.equal(report.balanceAfter,1997.5);
   career.returnToMenu();career.startShift();assert.deepEqual(career.snapshot().stock,{beans:482,water:4835,milk:2700});
 });
 
-test('costs round aggregate usage to kopecks instead of rounding every animation frame',()=>{
+test('consumption retains fractional quantities and electricity rounds once for the shift',()=>{
   const career=new CafeCareer({storage:null});career.startShift();
-  for(let i=0;i<1000;i++){career.consume('beans',.001);career.consume('water',.001);career.consume('milk',.001);}
+  for(let i=0;i<1000;i++){career.consume('beans',.001);career.consume('water',.001);career.consume('milk',.001);career.tick(.012);}
   const report=career.endShift();assert.deepEqual(report.used,{beans:1,water:1,milk:1});
-  assert.deepEqual(report.costs,{beans:1.2,water:.02,milk:.1,rent:150,electricity:0,total:151.32});
-  assert.equal(report.expenses,report.costs.total);
-  near(report.expenses,report.costs.beans+report.costs.water+report.costs.milk+report.costs.rent+report.costs.electricity);
+  assert.deepEqual(report.costs,{rent:1000,electricity:.75,total:1000.75});
+});
+
+test('a full shift with 2050 rubles in sales credits 1035 rubles regardless of ingredient usage',()=>{
+  const career=new CafeCareer({storage:null});career.startShift();
+  for(const [index,drink] of ['espresso','espresso','espresso','espresso','americano','americano','cappuccino'].entries()){
+    assert.equal(career.recordSale(index,drink),true);
+  }
+  career.consume('beans',144);career.consume('water',524.1);career.consume('milk',300);
+  const report=career.tick(240);
+  assert.deepEqual(report.used,{beans:144,water:524.1,milk:300});
+  assert.equal(report.revenue,2050);assert.equal(report.expenses,1015);
+  assert.equal(report.profit,1035);assert.equal(report.balanceAfter,4035);
 });
 
 test('resource exhaustion truncates the final action, stops later consumption and closes the shift',()=>{
@@ -81,8 +91,8 @@ test('an interrupted saved shift keeps consumed stock and settles once when reop
   first.consume('beans',18);first.consume('water',40);first.recordSale('guest-1','espresso');first.tick(60);first.save();
   const reopened=new CafeCareer({storage:saved});
   assert.equal(reopened.phase,'results');assert.equal(reopened.report.reason,'interrupted');assert.equal(reopened.report.elapsed,60);
-  assert.equal(reopened.report.sold,1);assert.equal(reopened.report.revenue,200);assert.equal(reopened.report.expenses,176.15);
-  assert.equal(reopened.snapshot().balance,3023.85);assert.deepEqual(reopened.snapshot().stock,{beans:482,water:4960,milk:3000});
+  assert.equal(reopened.report.sold,1);assert.equal(reopened.report.revenue,250);assert.equal(reopened.report.expenses,1003.75);
+  assert.equal(reopened.snapshot().balance,2246.25);assert.deepEqual(reopened.snapshot().stock,{beans:482,water:4960,milk:3000});
   assert.equal(reopened.snapshot().totals.shifts,1);
   const again=new CafeCareer({storage:saved});assert.deepEqual(again.snapshot(),reopened.snapshot());
   again.returnToMenu();again.startShift();assert.equal(again.snapshot().shift.number,2);
@@ -106,4 +116,17 @@ test('blocked storage and invalid saves do not break play, and snapshots cannot 
   assert.equal(fresh.snapshot().stock.beans,500);assert.equal(fresh.snapshot().totals.sold,0);
   const malformed={version:1,profile:{balanceK:300000,stock:{beans:-1,water:2,milk:3},totals:{}}};
   saved.setItem(CAREER_STORAGE_KEY,JSON.stringify(malformed));assert.deepEqual(new CafeCareer({storage:saved}).snapshot().stock,SHIFT_RULES.starterStock);
+});
+
+test('an unfinished shift saved before the price increase pays out at its old prices',()=>{
+  const saved=storage(),original=new CafeCareer({storage:saved});original.startShift();
+  original.recordSale('guest','espresso');
+  const previousSave=JSON.parse(saved.getItem(CAREER_STORAGE_KEY));
+  delete previousSave.shift.prices;
+  saved.setItem(CAREER_STORAGE_KEY,JSON.stringify(previousSave));
+
+  const reopened=new CafeCareer({storage:saved}),report=reopened.report;
+  assert.deepEqual(report.prices,{espresso:200,americano:250,cappuccino:350});
+  assert.equal(report.revenue,200);assert.equal(report.balanceAfter,2200);
+  assert.deepEqual(new CafeCareer({storage:saved}).report,report);
 });

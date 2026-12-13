@@ -1,5 +1,5 @@
 /* Original procedural café environment. Text lives on objects inside the room. */
-import { DRINKS } from './recipes.js?v=20261129-shifts';
+import { DRINKS } from './recipes.js?v=20261212-drink-prices';
 import { createCafeDecor } from './cafe-decor.js?v=20261130-plants';
 
 export function createCafeRoom(T, options={}) {

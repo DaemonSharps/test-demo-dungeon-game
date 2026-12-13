@@ -322,29 +322,19 @@ button { color: inherit; font: inherit; cursor: pointer; touch-action: manipulat
 .receipt-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 23px; }
 .receipt-columns h2 { margin: 0 0 4px; font: bold 20px/1.2 var(--heading); }
 .receipt-lines { margin: 0; }
-.receipt-lines > div, .receipt-payment div, .receipt-balance {
+.receipt-lines > div, .receipt-balance {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 9px;
 }
 .receipt-lines > div { padding: 6px 0; border-bottom: 1px solid var(--rule); }
-.receipt-lines dd, .receipt-payment dd { min-width: 0; margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.receipt-lines dd { min-width: 0; margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .receipt-quantity { display: block; margin-top: 1px; color: var(--ink-soft); font-size: 12px; }
 .receipt-lines .receipt-total { padding-top: 9px; border: 0; font-weight: 700; }
-.receipt-payment {
-  display: grid;
-  gap: 5px;
-  margin: 13px 0 0;
-  padding: 9px 0 0;
-  border-top: 1px dashed var(--rule);
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-.receipt-payment div:last-child { color: var(--ink); font-weight: 700; }
-.receipt-balance { flex-wrap: wrap; margin-top: 10px; }
+.receipt-stock { margin-top: 12px; }
+.receipt-balance { flex-wrap: wrap; margin: 12px 0; padding-top: 9px; border-top: 1px dashed var(--rule); }
 .receipt-balance strong { font: bold 22px/1.2 var(--heading); }
-.receipt-note { margin: 5px 0 12px; }
 
 #quality-controls {
   position: absolute;

@@ -1,5 +1,5 @@
 /* Café guests keep their scene nodes between visits and shifts. */
-import { DRINKS } from './recipes.js?v=20261129-shifts';
+import { DRINKS } from './recipes.js?v=20261212-drink-prices';
 import { createCustomerLibrary, CUSTOMER_PROFILES } from './customer-rig.js?v=20261204-autumn-people';
 import { createOrderExercise, selectExerciseOption, isExerciseCorrect } from './order-exercise.js?v=20261212-exercise';
 

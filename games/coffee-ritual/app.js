@@ -4,8 +4,8 @@ import {createGameRenderer} from './renderer-setup.js?v=20261130-perf';
 import {createSceneAntialiasing} from './antialiasing.js?v=20261202-ultra-aa';
 import {readQuality} from './quality-settings.js?v=20261130-session';
 import {CoffeeAudio} from './audio.js?v=20261130-recipes-hud';
-import {CafeState} from './cafe-state.js?v=20261201-controls-guide';
-import {DRINKS} from './recipes.js?v=20261129-shifts';
+import {CafeState} from './cafe-state.js?v=20261212-drink-prices';
+import {DRINKS} from './recipes.js?v=20261212-drink-prices';
 import {createCafeSurfaceMaterials} from './surface-materials.js?v=20261202-ultra-aa';
 import {qualityProfile,createRenderBudget,batchStaticMeshes,sortOpaqueInteriorFirst} from './render-quality.js?v=20261202-ultra-aa';
 
