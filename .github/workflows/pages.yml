@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+      - 'feature/**'
+  delete:
   workflow_dispatch:
 
 permissions:
@@ -17,6 +19,9 @@ concurrency:
 
 jobs:
   deploy:
+    if: >-
+      github.event_name != 'delete' ||
+      (github.event.ref_type == 'branch' && startsWith(github.event.ref, 'feature/'))
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -24,8 +29,37 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Add feature branch previews
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p previews
+          cat > previews/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Feature previews</title>
+          <h1>Feature previews</h1>
+          <ul>
+          HTML
+
+          while IFS= read -r branch; do
+            [[ -n "$branch" ]] || continue
+            encoded_branch="$(python -c 'import sys; from urllib.parse import quote; print(quote(sys.argv[1], safe="/"))' "$branch")"
+            label="$(python -c 'import html, sys; print(html.escape(sys.argv[1]))' "$branch")"
+            destination="previews/$branch"
+            mkdir -p "$destination"
+            git archive --format=tar "origin/$branch" | tar -xf - -C "$destination"
+            printf '<li><a href="./%s/">%s</a></li>\n' "$encoded_branch" "$label" >> previews/index.html
+          done < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin/feature/)
+
+          printf '</ul></html>\n' >> previews/index.html
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -33,3 +67,9 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Publish deployment links
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          echo "Production site: $PAGE_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Feature previews: ${PAGE_URL%/}/previews/" >> "$GITHUB_STEP_SUMMARY"
