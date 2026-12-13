@@ -1,5 +1,5 @@
 import {CafeCareer} from './cafe-shift.js?v=20261212-drink-prices';
-import {createQualitySettings,readQuality} from './quality-settings.js?v=20261201-ui-copy';
+import {createQualitySettings,readQuality} from './quality-settings.js?v=20261214-cache-fix';
 import {createShiftUI} from './shift-ui.js?v=20261212-drink-prices';
 import {setupFullscreen} from './fullscreen.js?v=20261201-mobile-fullscreen';
 
@@ -71,7 +71,7 @@ renderCareer(savedCareer);
 
 async function loadLocation(cafe){
   const [app,sceneModule]=await Promise.all([
-    runtime??import('./app.js?v=20261212-drink-prices'),
+    runtime??import('./app.js?v=20261214-cache-fix'),
     cafe?(cafeFactory?null:import('./cafe-location.js?v=20261212-drink-prices')):
       (shopFactory?null:import('./shop-experience.js?v=20261202-checkout'))
   ]);

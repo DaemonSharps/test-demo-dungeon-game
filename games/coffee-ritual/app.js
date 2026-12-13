@@ -2,7 +2,7 @@ import * as T from './assets/three.module.min.js';
 import {CanvasRenderer} from './canvas-renderer.js?v=20261201-frame-budget';
 import {createGameRenderer} from './renderer-setup.js?v=20261130-perf';
 import {createSceneAntialiasing} from './antialiasing.js?v=20261202-ultra-aa';
-import {readQuality} from './quality-settings.js?v=20261130-session';
+import {readQuality} from './quality-settings.js?v=20261214-cache-fix';
 import {CoffeeAudio} from './audio.js?v=20261130-recipes-hud';
 import {CafeState} from './cafe-state.js?v=20261212-drink-prices';
 import {DRINKS} from './recipes.js?v=20261212-drink-prices';
