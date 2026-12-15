@@ -1,10 +1,12 @@
 import * as T from 'three'
-import {scene,camera,clamp,time,resolution,path,hill,sin,cos,wind,gust} from './base.js'
+import {camera,clamp,time,resolution,wind,gust} from './base.js'
 import {night,ground} from './world.js'
 import {village} from './village.js'
 import {trees} from './trees.js'
 import {weather} from './weather.js'
 import {film} from './film.js'
+import {forester} from './forester.js'
+import {follow} from './follow.js'
 import {sound} from './audio.js'
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),loading=$('loading')
@@ -19,6 +21,7 @@ async function boot(){
  await wait()
  ground()
  weather()
+ const animate=forester(),track=follow()
  const draw=film(renderer),audio=sound()
  function resize(){
   camera.aspect=innerWidth/innerHeight
@@ -30,7 +33,8 @@ async function boot(){
  }
  resize();addEventListener('resize',resize)
  const keys=new Set()
- let d=0,speed=0,steps=0,offset=0,yaw=0,pitch=0,lookX=0,lookY=0
+ const start=2.55
+ let d=start,speed=0,steps=.16,zoom=3.63,offset=0,yaw=0,pitch=0,lookX=0,lookY=0
  let auto=false,drag=null,hold=0,soundOn=false,chosen=false,hide=0,started=false
  function controls(){
   document.body.classList.remove('gone')
@@ -49,7 +53,7 @@ async function boot(){
  function walk(on){
   auto=on;state('walk',on,on?'Остановиться (Пробел)':'Автопрогулка (Пробел)')
   if(on){
-   if(d>=44.99){d=0;yaw=0;pitch=0;offset=0}
+   if(d>=48.79){d=start;yaw=lookX=0;pitch=lookY=0;offset=0;zoom=3.63;steps=.16}
    begin()
   }
  }
@@ -85,13 +89,18 @@ async function boot(){
  canvas.onpointermove=e=>{
   if(drag&&e.pointerId===drag.pointerId){
    const f=1.36/Math.min(innerHeight,innerWidth)
-   yaw+=(e.clientX-drag.clientX)*f
-   pitch=clamp(pitch+(e.clientY-drag.clientY)*f,-1.16,1.27)
+   yaw-=(e.clientX-drag.clientX)*f
+   pitch=clamp(pitch+(e.clientY-drag.clientY)*f,-.209,.936)
    drag=e
   }
  }
  canvas.onlostpointercapture=()=>drag=null
- canvas.ondblclick=()=>{yaw=0;pitch=0}
+ canvas.ondblclick=()=>{yaw=0;pitch=0;zoom=3.63}
+ canvas.onwheel=e=>{
+  e.preventDefault()
+  zoom=clamp(zoom*Math.exp(clamp(e.deltaY*.0012,-.25,.25)),1.92,4.35)
+  controls()
+ }
  const key=(a,b)=>Number(keys.has(a)||keys.has(b))
  const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
  const cpu=info&&/swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
@@ -101,23 +110,22 @@ async function boot(){
   if(document.hidden){requestAnimationFrame(frame);return}
   time.value+=dt;gust.value=wind(time.value)
   const mv=hold||key('KeyW','ArrowUp')-key('KeyS','ArrowDown')
-  speed+=((auto?1:mv*1.52)-speed)*(1-Math.exp(-dt*5.1))
-  const old=d;d=clamp(d+speed*dt,0,45)
-  if(d>=45&&auto)walk(false)
+  speed+=((auto?clamp((48.8-d)*1.64,.18,1):mv*1.32)-speed)*(1-Math.exp(-dt*5.1))
+  const old=d;d=clamp(d+speed*dt,start,48.8)
+  if(d>=48.8&&auto){walk(false);controls()}
   const step=Math.floor(steps)
-  steps+=Math.abs(d-old)/.676
+  steps+=Math.abs(d-old)/.58
   if(step!==Math.floor(steps))audio.step(step)
   offset=clamp(offset+(key('KeyD','')-key('KeyA',''))*dt,-.49,.49)
   yaw+=(key('ArrowLeft','')-key('ArrowRight',''))*1.08*dt
   const f=1-Math.exp(-dt*14)
   lookX+=(yaw-lookX)*f;lookY+=(pitch-lookY)*f
-  if(Math.abs(speed)<.006||(d===0&&speed<0)||(d===45&&speed>0))speed=0
-  const walking=Math.min(1,Math.abs(speed)),bob=sin(steps*Math.PI)
-  camera.position.set(path(d)+offset+bob*.028*walking,hill(d)+1.62+walking*.024*cos(steps*2*Math.PI),-d)
-  const aim=Math.atan2(path(d+8)-path(d),8)
-  camera.rotation.set(lookY-.032+.078*clamp((d-33)/12),lookX-aim*.64+.079*Math.exp(-d*.51)+Math.max(0,.65-camera.aspect)*.78*Math.exp(-d*.49),.0017*walking*bob,'YXZ')
+  if(Math.abs(speed)<.006||(d===start&&speed<0)||(d===48.8&&speed>0))speed=0
+  const walking=Math.min(1,Math.abs(speed))
+  animate(d,offset,dt?(d-old)/dt:0,dt,time.value)
+  track(d,offset,lookX,lookY,zoom,dt)
   sky.position.copy(camera.position)
-  audio.update(time.value,gust.value,d,camera.rotation.y)
+  audio.update(time.value,gust.value,d,Math.atan2(camera.matrixWorld.elements[8],camera.matrixWorld.elements[10]))
   const moving=walking>0||drag||Math.abs(lookX-yaw)+Math.abs(lookY-pitch)>.001
   if(moving&&last>0){
    slow+=dt>.055?1:-.2

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {scene,camera,mesh,shader,resolution} from './base.js'
+import {walkerScene} from './forester.js'
 import {atmosphere} from './weather.js'
 
 // Retain the colour and depth of a stationary view. Snow can still pass
@@ -43,6 +44,7 @@ export function film(renderer){
   }
   renderer.clear()
   renderer.render(screen,ortho)
+  renderer.render(walkerScene,camera)
   renderer.render(atmosphere,camera)
  }
 }
