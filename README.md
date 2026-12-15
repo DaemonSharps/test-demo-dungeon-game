@@ -21,3 +21,9 @@ node --test tests/coffee-ritual.test.mjs
 [Играть в DUSTLINE](games/dustline-shooter/)
 
 Научно-фантастический шутер 4×4: один игрок и семь ботов, пистолет и нож. Обновлённая Material Edition добавляет детализированные модели, собственные PBR-текстуры и эффекты освещения. Исходники и отдельные GLB-модели находятся в `games/dustline-shooter/dustline/`; [инструкции](games/dustline-shooter/README.md).
+
+## Зимняя тропа
+
+[Открыть прогулку](https://daemonsharps.github.io/test-demo-dungeon-game/games/winter-trail/) · [Управление и исходники](games/winter-trail/README.md)
+
+Пройдите по заснеженной тропе через сосновый лес к деревне. Нажмите **W**, чтобы идти вперёд, или **пробел**, чтобы включить автопрогулку. Звук включается при первом взаимодействии со сценой.

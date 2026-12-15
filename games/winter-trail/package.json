@@ -1,0 +1,6 @@
+{
+  "name":"zimnyaya-tropa","version":"1.0.0","private":true,"type":"module",
+  "scripts":{"bake":"node bake.js","build":"node build.js","start":"node server.js","test":"node test.js"},
+  "dependencies":{"three":"0.180.0"},
+  "devDependencies":{"esbuild":"0.28.2","playwright-core":"1.66.0"}
+}
