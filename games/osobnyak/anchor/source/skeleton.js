@@ -167,21 +167,23 @@ module.exports=function anchor(z){
  for(let s of [1,-1]){
    const near=s===-1
    const limb=near?'left':'right'
-   const [hx,hy]=anchorAt(near?209:274,1094)
+   const [hx,hy]=anchorAt(near?209+17*run:274-17*run,1094)
    bone('hip-'+limb,cx,cy,hx,hy,'','torso')
    let ax=near?177:294,ay=1162,rollBoot=0
-   let kx=ax+4+s*(6+17*dip+34*reach),ky=(hy+ay)/2-5*reach
+   let kx=ax+3+s*(6+14*dip+11*reach),ky=(hy+ay)/2-3*reach
    if(run){
       let stepPhase=(f+(near?0:.5))%1
       let stance=stepPhase<.5
       let ang=PI*2*stepPhase
       let kick=stance?0:sin(ang)**2
       let toe=stance?0:sin(ang)
-      ax=236+9*s+63*cos(ang)
-      ay=1162-32*kick-13*Math.abs(toe)
-      rollBoot=stance?0:toe*(6+28*cos(ang))
-      kx=(ax+hx)/2+17+19*kick
-      ky=(ay+hy)/2-9-13*kick
+      ax=249+7*s+53*cos(ang)
+      ay=1162-29*kick-5*toe*toe
+      rollBoot=toe*(-6+22*cos(ang))
+      const x=ax-hx,y=ay-hy,len=max(1,hypot(x,y))
+      const offset=Math.sqrt(49+max(0,40*40-len*len/4))
+      kx=(ax+hx)/2+offset*y/len
+      ky=(ay+hy)/2-offset*x/len
    }else if(dance){
      let kick=max(0,-rock*s)**2
      ax+=s*25*kick
@@ -191,10 +193,10 @@ module.exports=function anchor(z){
      ky-=17*kick
    }else{
      let tuck=height*(1+.28*s*sin(air*PI*2))
-     ax+=s*(tuck*29+reach*24)
+     ax+=s*(tuck*23+reach*15)
      ay-=31*tuck
      rollBoot=s*18*tuck
-     kx+=s*(35*tuck+10*reach)
+     kx+=s*(27*tuck+6*reach)
      ky-=25*tuck
    }
    pants+=leg(s,hx,hy,kx,ky,ax,ay,rollBoot,run)
@@ -205,28 +207,29 @@ module.exports=function anchor(z){
    if(idle){
      ex+=s*3*sin(3*u-.67)
      if(near){
-       ex=mix(ex,116+dx,band(f,.441,.535,.675,.782))
-       ey=mix(ey,1011+dy-5*cos(12*u),salute)
        const a=headAngle*rad,fx=247+dx-47*cos(a)-11*sin(a),fy=945+dy-47*sin(a)+11*cos(a)
-       wx=mix(wx,fx+5*sin(19*u),salute)-48*4*salute*(1-salute)
+       // The hand rubs the eye. Swing the elbow clear of the pocket first.
+       ex=mix(ex,145+dx,salute)-15*sin(PI*salute)
+       ey=mix(ey,1002+dy-3*cos(12*u),salute)
+       wx=mix(wx,fx+4*sin(19*u),salute)-16*sin(PI*salute)
        wy=mix(wy,fy+2*sin(23*u),salute)
-       dir=-145*salute
-       cover=1-smooth(salute,0,.19)
+       dir=68*salute
+       cover=1-smooth(salute,0,.18)
      }
    }
    if(run){
      let swing=s*cos(u-.16)
      ex=sx+10+43*swing-18
-     ey=sy+46-20*swing*swing
-     wx=ex+37+14*swing
-     wy=ey-7-28*swing
+     ey=sy+48-15*swing*swing
+     wx=ex+40+13*swing
+     wy=ey-5-17*swing
      dir=52-40*swing
      cover=0
    }
    if(dance){
      let fist=.5+.5*s*sin(u-.6)
-     let alpha=rad*(33-57*fist+15*beat)
-     let beta=rad*(50-132*fist-28*hop)
+     let alpha=rad*(31-48*fist+11*beat)
+     let beta=rad*(41-107*fist-14*hop)
      ex=sx+s*55*cos(alpha)
      ey=sy+55*sin(alpha)
      wx=ex+s*54*cos(beta)
@@ -239,18 +242,18 @@ module.exports=function anchor(z){
      let fling=smooth(f,.18,.34)-smooth(f,.59,.78)
      ex+=s*(20*dip+34*fling+8*rise)
      ey+=11*dip-39*fling
-     wx+=s*(35*dip+(near?105:82)*fling+2*rise)
+     wx+=s*(35*dip+(near?105:82)*fling+2*rise+(near?16:0)*sin(PI*rise))
      wy+=7*dip-131*rise
      dir=s*(170*free-140*rise)
      cover=1-free
    }
    if(name==='pickup'){
      let alpha=grasp
-     let xx=ix+s*34,yy=iy+2
+     let xx=ix+s*39,yy=iy+2
      wx=mix(wx,xx,alpha)
      wy=mix(wy,yy,alpha)
-     ex=mix(ex,(wx+sx)*.5+s*(18+22*raised),alpha)
-     ey=mix(ey,(wy+sy)*.5+17*raised,alpha)
+     ex=mix(ex,(wx+sx)*.5+s*(near?18+12*raised:18+28*raised),alpha)
+     ey=mix(ey,(wy+sy)*.5+(near?18:2)*raised,alpha)
      dir=s*(180-49*raised)
      cover=1-smooth(grasp,.05,.6)
    }
@@ -263,12 +266,12 @@ module.exports=function anchor(z){
    const lower=part('forearm-'+limb,sleeve(ex,ey,wx,wy,19,16,true))
    const hand=g(grip,punch)
    let back=near?0:1
-   if(back && name!=='pickup')shoulders+=upper+lower
+   if(back)shoulders+=upper+(name==='pickup'?'':lower)
    else front+=upper
    if(near || name==='pickup')forearms+=lower
    if(cover===1)tucked+=part('hand-'+limb,hand)
-   else if(run && !near)shoulders+=part('hand-'+limb,hand)
-   else hands+=part('hand-'+limb,g('',hand,clamp((1-cover)*7)))
+   else if(back && name!=='pickup')shoulders+=part('hand-'+limb,hand)
+   else hands+=part('hand-'+limb,g('',hand,clamp((1-cover)*1.6)))
    if(cover>0) pockets+=part('pocket-'+limb,g(trs,
     near?(P('M151 1106 Q173 1081 202 1068 Q215 1085 204 1101 L183 1118 Q164 1125 145 1122Z',url('pants'))+
       L('M145 1122 Q147 1104 181 1081 L202 1068 Q211 1084 216 1104',2.45)

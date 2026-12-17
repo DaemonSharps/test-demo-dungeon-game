@@ -115,7 +115,7 @@ function boot(x,y,side,angle){
 }
 // Panelled culottes follow hip, knee and shoe independently.
 function leg(x,y,hx,hy,s,knee,flare,turn,side){
- const dx=x-hx,dy=y-48-hy, w=42+flare*7, q=dy*.5
+ const dx=x-hx,dy=y-48-hy, w=41+flare*5, q=dy*.5
  const a=n=>n*s
  const slope=max(-.67,min(.48,(knee*1.1-dx*.72)/max(75,dy)*s))
  const hem=(v,h)=>[dx+a(w*v*(1-.37*slope*slope)),dy+h+w*v*slope].join(' ')
@@ -131,7 +131,7 @@ function leg(x,y,hx,hy,s,knee,flare,turn,side){
  const [r0,r1,r2,r3,r4]=split(14,0,dx*.45+knee+a(40),1,-8)
  const top=`M${r2} Q${r1} ${r0} L${l0} Q${l1} ${l2}`
  const bottom=`M${l2} Q${l3} ${l4} L${hem(-.59,7)} L${hem(-.59,4)} L${hem(.39,1)} L${hem(.46,-4)} L${hem(.52,-1)} L${r4} Q${r3} ${r2}`
- const shift=(v,dy)=>[v[0],v[1]+dy]
+ const shift=(v,delta)=>[v[0],v[1]+delta*min(1,q/47)]
  let thigh=F(top+` C${shift(l2,36)} ${shift(r2,36)} ${r2}Z`,u(3))
   +F('M'+a(-26)+' -3 L'+a(13)+' 0 L'+(dx*.22+knee*.4+a(22))+' '+q*.54+' L'+(dx*.25+knee*.43-a(16))+' '+q*.77+'Z','#393541')
  let shin=F(bottom+` C${shift(r2,-32)} ${shift(l2,-32)} ${l2}Z`,u(3))
@@ -139,7 +139,7 @@ function leg(x,y,hx,hy,s,knee,flare,turn,side){
    const [start,m,j,n,end]=split(i,12,dx*.4+knee+a(i),v,h)
    const seam=d=>L(d,1.05,'#2d2932')+g(T(1.7*s,0),L(d,.68,'#827784'))
    thigh+=seam(`M${start} Q${m} ${j}`)
-   const ext=j.map((x,k)=>x+.5*(x-n[k]))
+   const ext=j.map((x,k)=>x+.17*(x-n[k]))
    shin+=seam(`M${ext} L${j} Q${n} ${end}`)
  }
  thigh+=L(top,2.1)
@@ -193,14 +193,14 @@ module.exports=function(z){
  const inspect=idle*(band(.15,.26,.38,.51)-.54*band(.55,.65,.79,.87)),drum=idle*band(.37,.45,.57,.65)
  const beat=sin(4*p), sway=sin(p),stride=sin(p),move=cos(p),swing=cos(2*p),h=4*air*(1-air)
  const px=615+idle*(4*sway+3*look)+run*3*move+dance*(17*sway-5*sin(2*p))+reach*7-4*dip+4*H
- const py=215+idle*(2.5*sin(3*p)-inspect*2)+run*(2+6*swing)+dance*(7-17*hop)+40*dip-6*H+81*reach-5*wow
+ const py=215+idle*(2.5*sin(3*p)-inspect*2)+run*(1+5*swing)+dance*(7-17*hop)+40*dip-6*H+81*reach-5*wow
  const lean=idle*(-2*sway+3*inspect)+run*(9+1.9*swing)+dance*(9*sway+3*sin(3*p)) + 6*dip+H*(-6+4*sin(air*PI*2))+18*reach-4*wow
  const point=(x,y)=>[px+(x-615)*cos(lean*rad)-(y-215)*sin(lean*rad),py+(x-615)*sin(lean*rad)+(y-215)*cos(lean*rad)]
  const torso=T(px,py)+R(lean)+T(-615,-215)
  const nx=run*(-8)+3*look+3*dance*sin(p-.8)
  const nod=idle*(-7*inspect+1.5*sin(3*p-.5))+dance*(5*sin(p-.78)+3*beat)+run*(-11+3*sin(2*p-.4))+5*dip-6*H+7*reach-5*wow
  const necklace=T(628+nx,131+2*sin(3*p-.8)*idle+2.6*beat*dance)+R(nod)+S(1-2*run,1)+T(-628,-131)
- const flow=idle*(3*cos(3*p)+3*look)+run*(9+6*swing)+dance*(-8*beat+8*cos(p))+jump*(9*sin(2*PI*air)-3*dip)-7*reach
+ const flow=idle*(3*cos(3*p)+3*look)+run*(10+5*cos(2*p-.48))+dance*(-8*beat+8*cos(p))+jump*(9*sin(2*PI*air)-3*dip)-7*reach
  const wave=idle*(3*cos(3*p-.61))+run*3*sin(2*p)+dance*(8*cos(4*p))+jump*8*sin(2*PI*air)-4*reach+wow*4
  const anchorX=628+nx,anchorY=131+2*sin(3*p-.8)*idle+2.6*beat*dance
  bone('torso',615,215,anchorX,anchorY,torso)
@@ -222,27 +222,28 @@ module.exports=function(z){
   const tap=drum*(1+sin(11*p))*.5*(s===1?1:0)
   const bounce=max(0,move*s),kick=max(0,s*sin(p))*hop
   const side=run?1:s
-  const turn=-5*s*tap+run*(19*bounce-12*stride*s)+s*H*(14+9*s)+dance*s*(-21*kick+7*hop)
-  const ankle=run?629+68*stride*s: s<0?574:675
-  const x=ankle+dance*(s*42*kick+9*sway)+s*H*24+s*reach*5
-  const y=393-run*(45*bounce*bounce+8*stride**6)-6*tap-H*(45+18*s)-dance*(64*kick+5*hop)-max(0,sin(turn*rad)*38*side,-sin(turn*rad)*20*side-3)
-  const knee=(19*dip+32*reach)*s+run*(32*bounce+10)+H*(s*31+21)+dance*(28*s*kick+3*sway)
-  const hx=px+26*s,hy=py-4
+  const turn=-5*s*tap+run*bounce*(14-20*stride*s)+s*H*(12+6*s)+dance*s*(-20*kick+5*hop)
+  const stance=pick&&s>0?band(.03,.192,.81,.97):0
+  const ankle=run?625+61*stride*s: s<0?574:675
+  const x=ankle+dance*(s*42*kick+9*sway)+s*H*24+33*stance
+  const y=393-11*sin(PI*stance)-run*(41*bounce*bounce)-6*tap-H*(40+12*s)-dance*(47*kick+4*hop)-max(0,sin(turn*rad)*38*side,-sin(turn*rad)*20*side-3)
+  const knee=(18*dip+21*reach)*s+run*(44*bounce+11)+H*(s*22+18)+dance*(28*s*kick+3*sway)
+  const hx=px+(26-12*run)*s,hy=py-4
   bone('hip-'+sideId(s),px,py,hx,hy,'','torso')
   legs.push(leg(x,y,hx,hy,s,knee,H+reach+dance*hop,turn,side))
   const [sx,sy]=point(s===1?667:593,162)
   if(!idle)bone('shoulder-'+sideId(s),...point(anchorX,anchorY),sx,sy,'','torso')
   let a=15,b=-5
-  if(jump){a=14+98*rise+37*dip+s*14*H;b=-4+155*rise+25*dip-s*12*H}
-  if(run){a=-21*s-49*stride; b=41*s-40*stride}
+  if(jump){a=14+94*rise+35*dip+s*9*H;b=-4+141*rise+25*dip+s*9*H}
+  if(run){a=-12*s-54*sin(p-.1); b=58*s-45*sin(p-.29)}
   if(dance){
     let high=.5+.5*s*sin(p-.36)
-    a=29+72*high+21*hop+13*s*sin(2*p)
-    b=-12+145*high+30*hop+21*s*sin(2*p-.39)
+    a=28+73*high+14*hop+10*s*sin(2*p)
+    b=-7+139*high+18*hop+16*s*sin(2*p-.59)
   }
-  if(!idle)arms.push(pick?grab(sx,sy,s,mix(sx+s*3,z.ix+22*s,grasp),mix(sy+98,z.iy+5,grasp)):poseArm(sx,sy,s,a,b))
+  if(!idle)arms.push(pick?grab(sx,sy,s,mix(sx+s*3,z.ix+26*s,grasp),mix(sy+98,z.iy-4,grasp)):poseArm(sx,sy,s,a,b))
  }
- const layer=run?arms[1]+legs[1]+legs[0]:legs[0]+legs[1]
+ const layer=run?legs[1]+legs[0]:legs[0]+legs[1]
  const crossing=torso+T(0,-1.7*sin(3*p-.5))+R(-.88*look,627,171)
  if(idle){
    const a=.88*look*rad,bx=anchorX-627,by=anchorY-171+1.7*sin(3*p-.5)
@@ -256,8 +257,9 @@ module.exports=function(z){
    bone('forearm-right',656,200,608,174,crossing,'arm-right')
    bone('hand-right',608,174,592,167,crossing,'forearm-right')
  }
- const hands=idle?g(crossing,folded()):run?arms[0]:arms.join('')
- const bridge=g(T(px,py)+S(1,1-reach*.48-H*.54-dip*.23-dance*.36),P('M-28 0 L-15 33 Q0 55 15 33 L30 0Z','#29232a',1.5))
- return defs+part('waist',bridge)+layer+coat+face+z.item+hands
+ const far=run?arms[1]:jump||dance?arms[0]:''
+ const hands=idle?g(crossing,folded()):run?arms[0]:pick?arms.join(''):arms[1]
+ const bridge=g(T(px,py)+S(1,1-reach*.40-H*.54-dip*.23-dance*.36),P('M-28 0 L-15 33 Q0 55 15 33 L30 0Z','#29232a',1.5))
+ return defs+part('waist',bridge)+far+layer+coat+(idle?face+hands:hands+face)+z.item
 }
 })

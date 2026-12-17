@@ -7,7 +7,7 @@
   }
 })(globalThis, function(module, require) {
 const {bone,part}=require('./layers')
-const {ink,P,E,G,R,T,S,U,gradient,shine,mix,ease,band,motion,tail,targets,sleeve}=require('./spirit')
+const {ink,P,E,G,R,T,S,U,gradient,shine,mix,ease,band,motion,tail,sleeve}=require('./spirit')
 const {sin,cos,PI}=Math
 const black=U('shade'),cream=U('trWool'),white='#ffead8',sage=U('sage'),oil='#635949',gold=U('brass')
 const defs='<defs>'+gradient('tailPaint','524041 3b3033 30252a',8,102).replace('<linearGradient ','<linearGradient gradientUnits="userSpaceOnUse" y1="-15" ')+gradient('sage','8c8067 b1a286 8a7f68 786d5a',.58,.85)+gradient('shade','524041 3b3033 30252a',.42,.96)+gradient('trWool','ffeeda e9ceb9 e2c2a9',.18,.85)+gradient('brass','f6b65b fbe5a0 e9a44f',.73,.69)+'</defs>'
@@ -59,27 +59,44 @@ module.exports=z=>{
  const {u,a,b,c,r,d,i,f,rock,rise,dip,reach,grasp,tr}=z
  const scared=i*band(f,.24,.31,.52,.62),tremble=2.3*scared*sin(34*u)
  bone('torso',1024,710,1020,557,tr)
- let jacket='',mitts='',charm=''
+ let shoulders='',jacket='',mitts='',charm=''
  for(let s of [-1,1]){
-   const wave=d*(1+s*sin(u+.45))/2
-   let ex=1037-14*d-9*d*rock+s*(102+4*c+8*rise+14*wave+23*d)-r*29,ey=651+5*b-10*scared-58*rise-27*wave-7*d
-   let wx=1055-34*d+s*(22+71*rise+71*d+33*wave)-d*22*rock+tremble+r*(s===1?10:-118)
-   let wy=637+5*sin(a-.88)-25*scared+11*dip-101*rise+d*57-178*wave+r*(s===1?-55:-26)
-   wx+=s*(32*sin(PI*rise)+33*sin(PI*grasp))
-   ;[ex,ey,wx,wy]=targets(z,s,ex,ey,wx,wy,75,35,0)
-   if(r&&s<0){ex-=12;wx-=56;wy+=32}
-   let hand=G(T(wx,wy)+R(s*(-8+22*rise-16*wave))+S(-s,1),fist)
-   let ang=20+5*c-18*wave+12*rise+grasp*24+3*tremble
-   const x=wx+s*(16-12*d-17*rise)+r*15,y=wy+5+8*rise
-   const {arm,fore}=sleeve(s,1033+s*84,613,ex,ey,x,y,34,cream,'#b89582','#fff2dd',cream,'',1,tr)
+   const k=PI/180, wave=d*(1+s*sin(u+.45))/2
+   const sx=1033+s*84,sy=613
+   const lift=70+3*b-8*scared-45*rise-(s<0?19:12)*d-26*wave+7*dip-(s<0?33:8)*r+(s<0?12*i:0)
+   let ex=sx+s*64*cos(lift*k),ey=sy+64*sin(lift*k)
+   // Keep the key in one fist. Only the free hand follows the star.
+   let x=1055+s*40+tremble,y=645+4*sin(a-.88)-22*scared+7*dip
+   const sweep=(s<0?19:-119)*r+d*(-199+102*wave)
+   if(r||d){
+     const length=s<0?78-11*r:60
+     x=ex+s*length*cos(k*sweep)
+     y=ey+length*sin(k*sweep)
+   }else if(s<0){
+     ex=mix(ex,967-37*z.raised,grasp)
+     ey=mix(ey,sy+(z.iy-sy)*.56+39*z.raised,grasp)
+     x=mix(x,z.ix-52,grasp)
+     y=mix(y,z.iy+4,grasp)
+   }else{
+     x+=38*grasp
+     y-=31*grasp
+   }
+   x=mix(x,ex+s*16,rise)
+   y=mix(y,ey-63,rise)
+   const theta=Math.atan2(y-ey,x-ex)
+   const wx=x+17*cos(theta),wy=y+17*sin(theta)
+   const hand=G(T(wx,wy)+R(s*(-8+22*rise-16*wave))+S(-s,1),fist)
+   const ang=15+5*c-18*wave+9*rise+grasp*5+2*tremble
+   const {arm,fore}=sleeve(s,sx,sy,ex,ey,x,y,34,cream,'#b89582','#fff2dd',cream,'',1,tr)
    const id=s<0?'left':'right'
-   bone('hand-'+id,x,y,wx-s*17,wy-4,tr,'forearm-'+id)
-   jacket+=arm+fore
+   bone('hand-'+id,x,y,wx+15*cos(theta),wy+15*sin(theta),tr,'forearm-'+id)
+   shoulders+=arm
+   jacket+=fore
    const wrist='M'+x+' '+y+' L'+wx+' '+wy
    mitts+=part('hand-'+id,P(wrist,'none',24)+P(wrist,'none',20,'#3b3033')+hand)
-   if(s===1)charm=key(wx-19+18*d+12*rise,wy-13,ang,u)
-   if(s===1)bone('key',0,0,0,-39,tr+T(wx-19+18*d+12*rise,wy-13)+R(ang),'hand-right')
+   if(s===1)charm=key(wx-10,wy-10,ang,u)
+   if(s===1)bone('key',0,0,0,-39,tr+T(wx-10,wy-10)+R(ang),'hand-right')
  }
- return defs+G(tr,base+tail(z,1024,710,77,U('tailPaint'),1.16)+head(z,scared)+coat+part('collar',collar)+jacket+part('key',charm))+z.item+G(tr,mitts)
+ return defs+G(tr,base+tail(z,1024,710,77,U('tailPaint'),1.16)+head(z,scared)+coat+shoulders+part('collar',collar)+jacket+part('key',charm))+z.item+G(tr,mitts)
 }
 })

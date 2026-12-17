@@ -94,16 +94,19 @@ function axis(x,y,x2,y2){
 }
 function leg(side,state){
  const {hipX,hipY,run,hop,dance,roll,step,u,rise,dip,height,air,reach}=state
- const phase=step*side,swing=max(0,-cos(u)*side),kick=max(0,-side*sin(2*u-.5))
+ // In stance the sole travels backwards along the ground. On the
+ // return stroke the heel leads, the knee stays in front of the hip.
+ const phase=step*side,swing=max(0,cos(u)*side),kick=max(0,-side*sin(2*u-.5))
  const walk=run*swing*swing, dancing=dance*kick*kick
- const footX=1008+side*(42-37*run+6*reach)+run*63*phase-14*run+side*24*dancing+height*(side*14-17)
- const footAngle=run*(40*walk-9*max(0,phase)**2)+dance*side*(-27*dancing)+height*(side*24+11)
+ const footX=1008+side*(42-37*run+12*reach)+run*51*phase-14*run+side*25*dancing+height*(side*14-17)
+ const footAngle=run*swing*(13-26*phase)-side*16*dancing+height*(side*18+9)
  const advance=run ? 1:side
- const footY=387.5-40*walk-29*dancing-21*height-height*(side===1?10:1)-Math.abs(footAngle)*.65
+ const footY=387.5-32*walk-23*dancing-height*(side===1?25:19)-Math.abs(footAngle)*.48
  const ax=footX+sin(rad*footAngle)*35, ay=footY-cos(rad*footAngle)*35
- const hx=hipX+side*26,hy=hipY+side*roll*.21
- const kx=mix(hx,ax,.66)+side*(2+14*dip+20*reach)+run*(21*swing+4)+height*24
- const ky=mix(hy,ay,.61)-12*walk-5*reach-5*height
+ const hx=hipX+side*(26-16*run),hy=hipY+side*roll*.21
+ const vx=ax-hx,vy=ay-hy,dist=max(1,hypot(vx,vy))
+ const bend=run?sqrt(36+max(0,38**2-(dist*.5)**2)):side*(4+16*dip+14*reach+14*dancing+11*height)
+ const kx=hx+vx*.55+bend*vy/dist,ky=hy+vy*.55-bend*vx/dist
  const shin=G(axis(kx,ky,ax,ay)+S(1,max(.75,hypot(ax-kx,ay-ky)/26)),P('M-11 0 Q-10 -19 11 -10 L13 29 Q0 39 -13 31Z',col('edge'),2.35)
  +P('M-12 -4 L11 -4 L11 13 Q-1 6 -12 14Z','#714535')+L('M-11 15 Q-4 10 11 15 M-12 18 Q-7 14 -1 15',1.5,'#4a3228'))
  const len=max(.65,min(1.37,hypot(kx-hx,ky-hy)/41))
@@ -153,9 +156,9 @@ module.exports=function patch(z){
  const run=+(name==='right'),dance=+(name==='dance'),idle=+(name==='idle')
  const step=sin(u),breath=(idle?1:.6)*sin(3*u),bounce=cos(2*u)
  const ease=(a,b)=>{let t=max(0,min(1,(f-a)/(b-a)));return t*t*(3-2*t)}
- const wave=idle*(ease(.225,.32)-ease(.48,.62))
+ const wave=idle*(ease(.192,.34)-ease(.475,.635))
  const hipX=1008+3*breath+run*(-15+5*sin(2*u))+dance*17*rock+height*4+10*reach
- const hipY=291+2*breath+run*(6*bounce-6)+dance*(4-14*hop)+26*dip+35*reach-5*wow-4*rise
+ const hipY=291+2*breath+run*(-5*bounce-5)+dance*(4-14*hop)+26*dip+35*reach-5*wow-4*rise
  const roll=idle*(1.9*breath+1.6*look)+run*(18+3*sin(u-.3))+dance*(11*rock+4*beat)+dip*8+height*5+19*reach-wow*3+wave*3
  const sy=1+.016*breath-.19*dip-.27*reach+height*.025
  const pivot=T(hipX,hipY)+R(roll)+S(1,sy)+T(-1008,-291)
@@ -183,13 +186,15 @@ module.exports=function patch(z){
   if(name==='pickup'){ wx=sx+s*(22+14*sin(grasp*PI)); wy=y+54 }
   const saluting=s===1?wave:0
   if(saluting>0){
-    wx=mix(wx,sx+56+13*sin(12*u),saluting)+31*saluting*(1-saluting)*4
-    wy=mix(wy,y-41+7*cos(12*u),saluting)
+    const angle=mix(atan2(wy-y,wx-sx),rad*(-35-9*sin(9*u)),saluting)
+    const length=mix(hypot(wx-sx,wy-y),68+4*sin(9*u-.4),saluting)
+    wx=sx+length*cos(angle)
+    wy=y+length*sin(angle)
   }
   if(run){
    const lunge=-s*sin(u-.22)
-   wx=sx+10+66*lunge
-   wy=y+48-35*lunge*lunge-12*lunge
+   wx=sx+8+57*lunge
+   wy=y+52-31*lunge*lunge-9*lunge
   }
   if(name==='jump'){
    wx=sx+s*(22+34*rise+16*dip+19*sin(PI*rise))
@@ -201,17 +206,17 @@ module.exports=function patch(z){
     wy=y+82*cos(ang)
   }
   if(grasp){
-    wx=mix(wx,ix+s*24,grasp)
+    wx=mix(wx,ix+s*29,grasp)
     wy=mix(wy,iy+1,grasp)
   }
   return arm(s,sx,y,wx,wy)
  }
  const a=limb(-1),b=limb(1)
  const shirt=G(pivot,part('shirt',tee)+part('neck',neck)+part('shirt-emblem',emblem))
- const rear=run||idle?b.upper+b.fist:''
+ const rear=name!=='pickup'?b.upper+b.fist:''
  const tucked=idle?a.upper+a.fist:''
- const front=(idle?'':a.upper)+(idle||run?'':b.upper)
- const fists=(idle?'':a.fist)+(idle||run?'':b.fist)
- return defs+legsGroup+rear+tucked+shirt+front+headWorld+item+fists
+ const front=(idle?'':a.upper)+(name==='pickup'?b.upper:'')
+ const fists=(idle?'':a.fist)+(name==='pickup'?b.fist:'')
+ return defs+legsGroup+rear+tucked+shirt+front+headWorld+fists+item
 }
 })

@@ -7,7 +7,7 @@
   }
 })(globalThis, function(module, require) {
 const {bone,part}=require('./layers')
-const {ink,P,E,G,R,T,S,U,gradient,shine,mix,ease,band,motion,tail,targets,sleeve}=require('./spirit')
+const {ink,P,E,G,R,T,S,U,gradient,shine,mix,ease,band,motion,tail,sleeve}=require('./spirit')
 const {sin,cos}=Math
 const color=U('sweat'),ash=U('bone'),dark='#662d32',lit='#d57662',milk='#ffead8'
 const defs='<defs>'+gradient('tailPaint','fff6e8 f8e1d3 e6c6b7',8,102).replace('<linearGradient ','<linearGradient gradientUnits="userSpaceOnUse" y1="-15" ')+gradient('sweat','a54944 b55b4b 8b3c39',.51,.74)+gradient('rib','803632 a54b43 883634',.91,.36)+gradient('bone','fff6e8 f8e1d3 e6c6b7')+gradient('flame','fff7e8 f7e4d7 eed1c1',.46,.92)+'</defs>'
@@ -53,19 +53,29 @@ module.exports=z=>{
  bone('torso',254,305,259,155,tr)
  let arms='',front=''
  for(let s of [-1,1]){
-  const wave=d*(1+s*sin(u-.32))/2
-  let ex=260+s*(86+6*c+12*rise+13*wave+14*shrug)-r*40,ey=244+4*b-9*shrug-45*rise-43*wave+16*dip+4*d
-  let wx=ex+s*(4+7*sin(a-.56)+14*rise+d*26-14*wave+11*shrug)-r*45,wy=ey-42-10*shrug+72*dip+47*r+d*65-125*wave-13*rise
-  wx+=-s*32*laugh+40*s*sin(dip*2.7)-s*8*r;wy-=18*laugh
-  ;[ex,ey,wx,wy]=targets(z,s,ex,ey,wx,wy,60,27,9)
-  wx+=s*35*sin(Math.PI*grasp)
-  const {arm,fore}=sleeve(s,260+s*45,213,ex,ey,wx,wy,29,color,dark,lit,U('rib'),'#512329',0,tr)
-  const wrist=T(wx,wy)+R(s*(9*sin(a-1)-11*shrug-23*rise+31*d-59*wave)+r*(s>0?129:-26)+grasp*s*61)+S(s,1)
+  const k=Math.PI/180, wave=d*(1+s*sin(u-.32))/2
+  // Rotate around the elbows, including the sweep down to the prize.
+  const sx=260+s*45, sy=213
+  const lift=36+4*b-9*shrug-48*rise-53*wave+12*dip+3*d-28*r
+  const sx2=sx+s*56*cos(k*lift), sy2=sy+56*sin(k*lift)
+  const reachY=z.iy+7,reachX=z.ix+s*29
+  const ex=mix(sx2,sx+s*(7+30*z.raised)+(reachX-sx)*.31,grasp)
+  const ey=mix(sy2,sy+(reachY-sy)*.51+23*z.raised,grasp)
+  const dx=s*(reachX-ex),dy=reachY-ey
+  const arc=Math.atan2(dy,dx)
+  const bend=mix(k*(-78+9*sin(a-.56)-20*laugh+87*dip+63*r+96*d-89*wave-3*rise),arc<0?arc+2*Math.PI:arc,grasp)
+  const span=mix(52+4*shrug,Math.hypot(dx,dy),grasp)
+  const wx=ex+s*span*cos(bend),wy=ey+span*sin(bend)
+  const {arm,fore}=sleeve(s,sx,sy,ex,ey,wx,wy,29,color,dark,lit,U('rib'),'#512329',0,tr)
+  const wrist=T(wx,wy)+R(s*(9*sin(a-1)-11*shrug-23*rise+31*d-59*wave)+r*9+grasp*s*61)+S(s,1)
   const id=s<0?'left':'right'
   bone('hand-'+id,0,0,30-18*grasp,-5,tr+wrist,'forearm-'+id)
   const digits=G(wrist,G(S(1-.7*grasp,1-.38*grasp),part(s<0?'palm-left':'palm-right',palm),1-band(grasp,.64,.78,1.1,1.2))+G('',part(s<0?'fist-left':'fist-right',fist),band(grasp,.5,.68,1.1,1.2)))
-  let layer=arm+fore+digits
-  if(s===1&&r)arms+=layer;else front+=layer
+  if(s===1){
+    arms+=arm
+    if(z.p)front+=fore+digits
+    else arms+=fore+digits
+  }else front+=arm+fore+digits
  }
  return defs+G(tr,arms+tail(z,254,305,78,U('tailPaint'))+hoodie+cords(z)+head(z,laugh))+z.item+G(tr,front)
 }

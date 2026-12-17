@@ -128,7 +128,7 @@ function feet(z,m){
  let a=''
  for(let side of [-1,1]){
     let tilt=m.ft+side*m.fs,step=m.step*side
-    let x=(side<0?597:642)+m.lx+m.kick*side
+    let x=(side<0?593:645)+m.lx+m.kick*side
     let y=772+m.ly-max(0,step)
     const ankleY=y-Math.max(0,-tilt*.56,tilt*.2)
     let upper=tr(x,ankleY)+rot(tilt)
@@ -140,7 +140,7 @@ function feet(z,m){
     const hipX=609+m.dx+dx*cos(b)-dy*sin(b)
     const hipY=676+m.dy+dx*sin(b)+dy*cos(b)
     bone('hip-'+id,609,704,609+dx,676+dy,m.body,'torso')
-    const kx=mix(hipX,x,.47)-side*2,ky=mix(hipY,ankleY,.47)
+    const kx=mix(hipX,x,.47)-side*(3+11*z.height+6*z.dip+max(0,step)*.34),ky=mix(hipY,ankleY,.47)
     bone('leg-'+id,hipX,hipY,kx,ky,'','hip-'+id)
     bone('shin-'+id,kx,ky,x,ankleY,'','leg-'+id)
     bone('foot-'+id,0,0,-31,15,upper,'shin-'+id)
@@ -165,21 +165,26 @@ const ribbon=p('M578 621 Q556 648 549 680 L562 674 L570 679 Q571 643 581 627Z',c
  +p('M578 624 Q556 650 558 666 Q564 647 574 642 L573 651Z','#401c20')
  +l('M565 674 Q565 660 568 652',1,'#a55350')
 function arms(z,m){
- let result=''
+ let shoulders='',paws=''
  for(let side of [-1,1]){
-    let ax=mix(584+side*7,605+side*47,z.grasp),ay=mix(637,640,z.grasp)
-    let theta=(side<0?21:-34)+(side<0?m.la:m.ra)
-    let len=side<0?69:80
-    let x=ax-sin(theta*rad)*len,y=ay+cos(theta*rad)*len
+    const ax=mix(side<0?577:597,607+side*39,z.grasp),ay=637-4*z.grasp
+    const theta=(side<0?17:-30)+(side<0?m.la:m.ra)
+    const len=side<0?71:78
+    const x=ax-sin(theta*rad)*len,y=ay+cos(theta*rad)*len
     const a=cos(m.roll*rad),b=sin(m.roll*rad)
-    let dx=z.ix+side*(28-3*z.raised)-m.dx-609,dy=z.iy+6-m.dy-676
-    let wx=mix(x,609+dx*a+dy*b,z.grasp),wy=mix(y,676+dy*a-dx*b,z.grasp)
-    let h=hypot(wx-ax,wy-ay),ang=atan2(ax-wx,wy-ay)/rad
-    const id=side<0?'left':'right',axis=tr(ax,ay)+rot(ang)+sc(side<0?.85:-1,1)
-    const elbow=h*.48,wrist=h*.86,joint=m.body+axis
-    bone('arm-'+id,0,0,0,elbow,joint,'torso')
-    bone('forearm-'+id,0,elbow,0,wrist,joint,'arm-'+id)
-    bone('hand-'+id,0,wrist,0,h+10,joint,'forearm-'+id)
+    const dx=z.ix+side*29-m.dx-609,dy=z.iy+5-m.dy-676
+    const wx=mix(x,609+dx*a+dy*b,z.grasp),wy=mix(y,676+dy*a-dx*b,z.grasp)
+    // Bend two overlapping pieces away from the torso as the paws meet.
+    const vx=wx-ax,vy=wy-ay,dist=max(1,hypot(vx,vy))
+    const fold=side*(8+z.grasp*24*(1-ease(dist,30,96)))
+    const ex=ax+vx*.49+fold*vy/dist,ey=ay+vy*.49-fold*vx/dist
+    const id=side<0?'left':'right',flip=sc(side<0?.85:-1,1)
+    const top=tr(ax,ay)+rot(atan2(ax-ex,ey-ay)/rad)+flip
+    const elbow=hypot(ex-ax,ey-ay),h=elbow+hypot(wx-ex,wy-ey),wrist=h-10
+    const axis=tr(ex,ey)+rot(atan2(ex-wx,wy-ey)/rad)+flip+tr(0,-elbow)
+    bone('arm-'+id,0,0,0,elbow,m.body+top,'torso')
+    bone('forearm-'+id,0,elbow,0,wrist,m.body+axis,'arm-'+id)
+    bone('hand-'+id,0,wrist,0,h+10,m.body+axis,'forearm-'+id)
     const upper=p(`M-12 -3 Q-19 10 -16 ${elbow} C-15 ${elbow+20} 16 ${elbow+20} 16 ${elbow} Q16 10 9 -3 Q-3 -14 -12 -3Z`,color('head'),1.85)
       +p(`M-11 0 Q-18 17 -13 ${elbow} L-6 ${elbow+3} Q-9 12 -3 -5Z`,'#cfae92')
     const outline=`M-16 ${elbow-3} L-19 ${elbow-6} Q-21 ${h*.72} -16 ${wrist} Q1 ${wrist+12} 16 ${wrist} L19 ${wrist+3} Q21 ${h*.59} 13 ${elbow-2} L16 ${elbow}`
@@ -189,9 +194,10 @@ function arms(z,m){
     const paw=g(tr(0,h),p('M-16 -12 C-17 -32 14 -33 16 -12 Q16 10 6 8 Q0 17 -6 8 Q-16 13 -20 -13Z',color('head'),1.85)
       +p('M-17 -10 Q-10 4 -4 5 L-6 7 Q-14 11 -17 -10','#cfae92')
       +l('M-9 7 l1 -5 M-1 10 l-1 -6 M4 9 l0 -4 M11 -5 l0 4',.86,'#a4755c'))
-    result+=g(axis,part('arm-'+id,upper)+part('forearm-'+id,fore)+part('hand-'+id,paw))
+    shoulders+=g(top,part('arm-'+id,upper))
+    paws+=g(axis,part('forearm-'+id,fore)+part('hand-'+id,paw))
  }
- return result
+ return {shoulders,paws}
 }
 function pose(z){
  const {name,u,f,dip,height,rise,air,hop,rock,look,reach,grasp,raised,wow}=z
@@ -210,16 +216,16 @@ function pose(z){
    let beat=sin(3*u+.2),flap=sin(3*u-.54)
    Object.assign(m,{dx:-7+10*rock,dy:-38+10*rock+6*beat,roll:22+4*a,
       head:-15-4*beat,hx:9,hy:4*a,yaw:10,al:-12-7*a,ar:-13+6*beat,ps:.72,
-      wl:35+50*flap,wr:-18-46*flap,wls:1.19,wrs:.58+.11*beat,la:11+14*flap,ra:14+11*flap,
+      wl:33+37*flap,wr:-26-33*sin(3*u-.76),wls:1.12,wrs:.68+.10*beat,la:10+9*flap,ra:5+8*flap,
       skirt:8+6*flap,bow:-8+9*flap,stream:22+8*sin(3*u-1.6),lx:-77+10*rock,ly:-48+8*rock+7*flap,step:12*flap,kick:-3,ft:38+11*flap,fs:3*a})
  }
  if(name==='jump'){
    let flutter=sin(6*u)*height,settle=(ease(f,.728,.82)-ease(f,.833,.97)),idle=1-height
    Object.assign(m,{dy:27*dip+4*bob*height-7*settle,roll:2*dip-5*sin(air*PI*2)-2*settle,head:-5*rise+7*dip-5*settle+1.6*s*idle,hy:7*dip-4*rise-3*settle,
       al:-15*dip+10*rise-7*flutter+5*swing*idle,ar:13*dip-10*rise+8*flutter-5*swing*idle,ps:1-.24*dip,
-      wl:9*dip+75*rise+28*flutter+15*settle,wr:-12*dip-67*rise-27*flutter-16*settle,
+      wl:9*dip+70*rise+19*flutter+15*settle,wr:-12*dip-65*rise-19*flutter-16*settle,
       la:72*rise-14*dip+9*settle,ra:-65*rise+18*dip-7*settle,skirt:3*flutter,bow:6*rise+3*flutter,stream:23*rise+7*flutter+6*swing*idle,
-      lx:11*sin(air*PI*2),ly:-10*height,step:14*height,kick:17*height,ft:-21*height,fs:-8*height})
+      lx:11*sin(air*PI*2),ly:-5*height,step:10*height,kick:17*height,ft:-21*height,fs:-8*height})
  }
  if(name==='pickup'){
     let focus=ease(f,.032,.18)-ease(f,.39,.61)
@@ -235,7 +241,7 @@ function pose(z){
       head:6*shimmy-13*rock,hx:3*shimmy,hy:3*cos(4*u),yaw:6*rock,
       al:3*shimmy-8*swing,ar:-3*shimmy+8*swing,ps:.98+.057*swing,
       wl:35+24*shimmy+25*hop,wr:-35+24*shimmy-25*hop,
-      la:34+35*rock+21*hop,ra:-33+35*rock-18*hop,
+      la:31+29*rock+15*hop,ra:-31+29*rock-13*hop,
       skirt:7*shimmy,bow:5*shimmy,stream:10*swing-6*rock,
       lx:14*rock,ly:-9*hop,step:24*shimmy,kick:10*hop,ft:-7*shimmy,fs:-7*hop})
  }
@@ -253,9 +259,10 @@ module.exports=function luna(z){
  const stream=rot(m.stream,579,623)
  bone('ribbon',579,623,560,675,body+bow+stream,'torso')
  const tails=g(bow,g(stream,ribbon))
- const armsFront=arms(z,m)
- return defs+g(body,part('underskirt',fringe))+feet(z,m)+
-    g(body,part('skirt',layer)+wings(m)+part('torso',torso)+part('collar',collar)+head(z,m)+part('ribbon',tails))
-    +z.item+g(body,armsFront+part('bow',g(bow,bowTie)))
+ const {shoulders,paws}=arms(z,m)
+ const back=wings(m)+part('underskirt',fringe)
+ const front=part('skirt',layer)+part('torso',torso)+shoulders+part('collar',collar)
+ const trim=part('bow',g(bow,bowTie))
+ return defs+g(body,back)+feet(z,m)+g(body,front+part('ribbon',tails)+paws+head(z,m)+trim)+z.item
 }
 })
