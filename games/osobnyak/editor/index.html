@@ -3414,13 +3414,18 @@ module.exports={ink,P,E,G,R,T,S,U,gradient,shine,mix,ease,band,motion,tail,targe
   }
 })(globalThis, function(module, require) {
 const {bone,part}=require('./layers')
-const {ink,P,E,G,R,T,S,U,gradient,shine,mix,ease,band,motion,tail,targets,sleeve}=require('./spirit')
+const {ink,P,E,G,R,T,S,U,gradient,shine,mix,ease,band,motion,tail,sleeve}=require('./spirit')
 const {sin,cos,PI}=Math
 const plum=U('pullover'),dark='#392631',shadow='#50333f',cuff=U('waffle'),rose=U('locks'),candy=U('pink'),milk=U('cream')
-const defs='<defs>'+gradient('tailPaint','ac7b95 e0b3c9 f7d8e6',8,102).replace('<linearGradient ','<linearGradient gradientUnits="userSpaceOnUse" y1="-15" ')+gradient('locks','aa738d dcaac0 eec3d4 c998b3',.37,.96)+gradient('pink','ac7b95 e0b3c9 f7d8e6')+gradient('side','a66e88 c991ab e2b7c8',.22,.93)+gradient('shell','a86c89 d496ae f4c7cc',.43,.85)+gradient('cream','c9907c fff3d8 f6d1bc',.48,.63)+gradient('pullover','825760 61414e 4b323e 6c4852',.97,.25)+gradient('waffle','77515a 5f424d 48323b',.85,.54)+'</defs>'
-const body=P('M608 988 Q637 982 675 1002 Q721 1047 723 1109 Q715 1137 666 1140 Q614 1168 552 1132 Q512 1102 547 1069 Q565 1032 608 988Z',plum,3.8)
-+P('M590 1026 Q551 1086 551 1124 L544 1081 L573 1047 M622 1012 Q667 1072 699 1033 L721 1098 L695 1132 Q674 1136 657 1133 L645 1073 Q638 1101 640 1119 Q614 1121 603 1127Z',dark)
-+P('M567 1085 L589 1048 L584 1083 M633 1019 L649 1062 L653 1034',shadow)
+const defs='<defs>'+gradient('tailPaint','ac7b95 e0b3c9 f7d8e6',8,102).replace('<linearGradient ','<linearGradient gradientUnits="userSpaceOnUse" y1="-15" ')+gradient('locks','aa738d dcaac0 eec3d4 c998b3',.37,.96)+gradient('pink','ac7b95 e0b3c9 f7d8e6')+gradient('side','a66e88 c991ab e2b7c8',.22,.93)+gradient('shell','a86c89 d496ae f4c7cc',.43,.85)+gradient('cream','c9907c fff3d8 f6d1bc',.48,.63)+gradient('farSleeve','715361 533a48 402a38 604656',.97,.25)+gradient('pullover','825760 61414e 4b323e 6c4852',.97,.25)+gradient('waffle','77515a 5f424d 48323b',.85,.54)+'</defs>'
+// Leave a full sweater underneath both sleeves, including a continuous
+// ribbed hem. Shadows follow the fall of the fabric from the collar.
+const body=P('M577 1027 Q591 988 624 988 Q673 982 693 1015 C711 1043 722 1083 720 1107 Q712 1138 671 1143 Q612 1167 557 1134 Q523 1114 544 1076Z',plum,3.4)
+ +P('M576 1030 Q598 1012 607 1009 Q633 1024 682 1011 Q684 1024 663 1031 Q622 1044 603 1032 Q624 1065 605 1123 Q584 1137 555 1129 Q534 1109 547 1075Z',dark)
+ +P('M685 1020 Q713 1056 719 1107 L705 1121 Q693 1101 675 1071 Q693 1084 701 1095 Q690 1045 685 1020 M609 1037 Q644 1071 645 1119 Q630 1080 609 1037',shadow)
+ +P('M656 1036 Q680 1047 688 1077 Q674 1050 656 1036 M627 1116 Q662 1117 690 1107 Q671 1119 627 1116','#895d6c')
+ +P('M552 1111 Q613 1143 710 1109 L708 1125 Q696 1146 641 1152 Q574 1159 553 1131Z',cuff,2.4)
+ +Array.from({length:14},(_,i)=>P(`M${563+i*10.4} ${1117+Math.sin((i+1)*PI/15)*10-i*.3} l${2-i*.31} ${13+7*Math.sin((i+1)*PI/15)}`,'none',1.25,'#392734')).join('')
 function hair(z){
  const {a,r,roll,d}=z
  return part('hair-back',P('M528 902 Q570 840 661 863 C744 865 794 983 724 1005 Q710 1068 634 1034 L574 1039 Q506 1042 528 902Z',U('side'),3))
@@ -3480,30 +3485,65 @@ module.exports=z=>{
  bone('head',625,988,630,868,tr+ht,'torso')
  bone('hair-left',547,930,504,1004,tr+ht+R(4*sin(a-.67)+r*15+d*5*cos(a),547,930),'head')
  bone('hair-right',704,960,711,1021,tr+ht+R(3*sin(a-.22),704,960),'head')
- let behind='',arms=''
+ // The sleeve on the right is on the far side of the torso. Pose it
+ // outwards so the cuff reads in silhouette without crossing the sweater.
+ let far='',nearShoulder='',nearFore=''
  for(let s of [-1,1]){
-  const wave=d*(1+s*sin(u-.25))/2
-  let ex=635+s*(69+3*c+24*rise+29*wave)-r*45,ey=1083+2*b-11*lift-43*rise-38*wave-14*d
-  let wx=635+s*(58+7*c+74*rise+80*d-33*wave)-r*(s<0?112:81)
-  let wy=1146+4*b-175*rise-75*d-89*wave-61*r
-  wx+=s*(70*sin(PI*rise)+56*d*sin(PI*wave))
-  if(s<0){ex+=44*lift;ey-=4*lift;wx+=87*lift+63*sin(PI*lift);wy-=162*lift}
-  else {wx+=16*lift;wy+=3*lift}
-  ;[ex,ey,wx,wy]=targets(z,s,ex,ey,wx,wy,63,33+12*reach,1)
-  const {arm,fore}=sleeve(s,633+s*37,1043,ex,ey,wx,wy,40,plum,dark,'#89626d',cuff,'#35202c',2,tr)
+  const near=s<0,wave=d*(1+s*sin(u-.25))/2
+  const sx=near?579:684,sy=1047
+  let upper=(near?24:29)+4*c+s*3*b,lower=(near?-24:9)+5*sin(a-.8)
+  let length=53,span=near?65:60
+  if(r){
+    upper=near?68+4*c:-28+5*c
+    lower=near?91+8*b:-36+6*b
+    length=near?68:50
+    span=near?62:51
+  }else if(d){
+    upper=62+38*wave+5*cos(2*u)
+    lower=79+62*wave+7*sin(2*u-.4)
+    length=61
+    span=67
+  }else{
+    upper+=rise*(near?79:68)+9*dip
+    lower+=rise*(near?172:136)+16*dip
+    if(near){
+      upper=mix(upper,-67,lift)
+      lower=mix(lower,-166,lift)
+      length+=5*lift
+      span+=20*lift
+    }else{
+      upper+=10*lift+26*reach+7*z.raised
+      lower+=7*lift+39*reach+9*z.raised
+    }
+  }
+  const along=(x,y,n,degrees)=>[x+s*n*sin(degrees*PI/180),y+n*cos(degrees*PI/180)]
+  let [ex,ey]=along(sx,sy,length,upper),[wx,wy]=along(ex,ey,span,lower)
+  // Place the left palm against the star. Move the elbow on a separate
+  // arc so it stays bent as the star travels up to the chest.
+  if(near&&grasp){
+    const aim=(-36-72*z.raised)*PI/180
+    const tx=z.ix+35*sin(aim),ty=z.iy-35*cos(aim)
+    ex=mix(ex,tx+(62+6*reach)*sin(aim),grasp)
+    ey=mix(ey,ty-(62+6*reach)*cos(aim),grasp)
+    wx=mix(wx,tx,grasp);wy=mix(wy,ty,grasp)
+  }
+  const {arm,fore}=sleeve(s,sx,sy,ex,ey,wx,wy,near?38:34,near?plum:U('farSleeve'),dark,near?'#89626d':'#765462',cuff,'#35202c',2,tr)
   const id=s<0?'left':'right'
   const wrist=T(wx,wy)+R(Math.atan2(wy-ey,wx-ex)*180/PI)+S(1,s)
   bone('hand-'+id,0,0,18,0,tr+wrist,'forearm-'+id)
   // Fingers stay tucked under the knitted cuff until the hand reaches out.
-  const show=Math.max(grasp,s<0?lift:0)
+  const show=near?Math.max(grasp,lift):0
   const palm=P('M-16 -10 Q-6 -19 6 -13 Q13 -16 17 -8 Q23 -5 19 2 Q20 10 12 11 Q9 17 -2 14 L-16 9Z',candy,2.1)
     +P('M13 -12 Q9 -10 8 -6 M18 -6 Q13 -6 11 -1 M18 3 Q14 1 11 5','none',1.45)
   const hand=part('hand-'+id,G(wrist+T(-17+17*show,0),palm))
   const flash=s<0?G(T(ex*.64+wx*.36,ey*.64+wy*.36)+R(9+15*sin(a-.7)+z.roll),shine(0,0,22+4*cos(a),'#ffd8e4')+shine(-13,15,6,'#fff5ed')):''
-  if(r&&s===1)behind+=arm+hand+fore
-  else arms+=arm+hand+fore+part('sleeve-star',flash)
+  if(near){
+    nearShoulder=arm
+    nearFore=hand+fore+part('sleeve-star',flash)
+  }else far=arm+hand+fore
  }
- return defs+G(tr,behind+G(ht,hair(z))+tail(z,634,1130,85,U('tailPaint'),1.09)+part('sweater',body)+G(ht,face(z))+part('collar',collar(z)))+z.item+G(tr,arms)
+ return defs+G(tr,far+G(ht,hair(z))+tail(z,634,1130,85,U('tailPaint'),1.09)
+   +part('sweater',body)+nearShoulder+G(ht,face(z))+part('collar',collar(z)))+z.item+G(tr,nearFore)
 }
 })
 
@@ -3685,7 +3725,7 @@ const e=(x,y,w,h,c,b=0,s=ink)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+w+'" ry="'+
 const g=(t,body,k=1)=>'<g opacity="'+k+'" transform="'+t+'">'+body+'</g>'
 const T=(x,y)=>' translate('+x+' '+y+')', R=(a,x=0,y=0)=>' rotate('+a+' '+x+' '+y+')',S=(x,y=x)=>' scale('+x+' '+y+')',A=(x)=>'url(#lc'+x+')'
 const gradient=(id,a,b,c)=>'<linearGradient id="lc'+id+'" x1="20%" x2="70%" y1="0%" y2="100%"><stop stop-color="#'+a+'"/><stop offset=".58" stop-color="#'+b+'"/><stop offset="1" stop-color="#'+c+'"/></linearGradient>'
-const defs='<defs>'+gradient('skin','fed5ad','f0bb98','dc9074')+gradient('jean','747588','505266','37374a')+gradient('leg','68504c','4f4040','342828')+gradient('hood','fff2e3','efd4b8','bc957a')+gradient('hair','bd6a42','94482f','52291f')+gradient('glass','91808c','736070','4d404e')+gradient('coin','ffe49f','f5b64e','b06a32')+'</defs>'
+const defs='<defs>'+gradient('skin','fed5ad','f0bb98','dc9074')+gradient('distant','65677c','46485c','302f40')+gradient('jean','747588','505266','37374a')+gradient('leg','68504c','4f4040','342828')+gradient('hood','fff2e3','efd4b8','bc957a')+gradient('hair','bd6a42','94482f','52291f')+gradient('glass','91808c','736070','4d404e')+gradient('coin','ffe49f','f5b64e','b06a32')+'</defs>'
 const skin=A('skin'),denim=A('jean'),hood=A('hood'),hair=A('hair')
 function head(z,q,tuft,shout){
  shout+= (z.extraSmile||0)*(1-shout)
@@ -3770,15 +3810,21 @@ const fist=p('M-12 2 Q-19 -2 -17 -14 Q-21 -23 -12 -32 C-9 -39 -2 -42 6 -42 Q16 -
  +f('M20 -34 Q19 -8 12 -9 L1 -15 L5 -6 Q-7 -4 -16 -12 Q-12 7 11 5 Q23 -5 22 -21Z','#ba765a')
  +line('M-16 -18 Q-7 -26 11 -22 M-14 -11 Q-9 -18 7 -14 M-13 -27 Q-8 -34 12 -31 M-9 -3 L-4 -4',1.55)
 const thumb=p('M-6 -10 Q-14 -11 -17 -27 Q-14 -32 -19 -44 Q-25 -60 -14 -61 Q-2 -63 -2 -43 Q-6 -38 3 -32Z',skin,2.05)
-const clenched=p('M-9 -3 Q-19 -10 -17 -24 L-24 -28 Q-22 -41 -10 -43 Q3 -49 13 -41 Q19 -37 18 -33 Q19 -26 14 -25 Q13 -19 6 -20 Q-10 -24 -2 -6Z',skin,1.9)
- +line('M-12 -40 Q6 -40 12 -33 M-11 -31 L7 -27 M-18 -9 Q-13 -15 -10 -16')
+// The closed hand has a full palm and wrist. Its base overlaps the
+// dark cuff even when the grip turns inside the opening.
+const clenched=p('M-13 4 Q-14 -2 -17 -7 Q-22 -13 -18 -21 Q-24 -30 -17 -37 Q-11 -44 -4 -42 Q2 -46 8 -42 Q17 -43 19 -35 Q25 -32 21 -22 Q24 -12 15 -6 L12 4 Q0 11 -13 4Z',skin,2.2)
+ +f('M-18 -14 Q-11 -8 -4 -11 L8 -16 Q18 -23 20 -29 Q21 -18 18 -13 Q16 -9 12 -6 L11 2 Q-1 8 -12 3 L-12 -3Z','#c48263')
+ +p('M-16 -23 Q-5 -33 5 -25 Q11 -20 2 -18 L-5 -17 Q-4 -9 -12 -9',skin,1.65)
+ +line('M-5 -41 L-6 -33 M8 -40 L6 -32 M18 -34 L16 -28 M-16 -28 Q-12 -33 -7 -31 M-2 -16 Q7 -11 13 -19 M8 -6 Q4 -3 -5 -5',1.25,'#613832')
+ +line('M-14 -35 L-11 -37 M0 -38 L3 -38 M10 -36 L13 -35',1.65,'#ffe4be')
 const coin=g('',e(1.5,2,11,15,shade,1.6)+e(0,0,10.5,15,A('coin'),1.8)+e(0,.1,7.8,11.8,'none',1.25,'#af5a2a')+e(-1,-1,6.6,10.3,'none',1.1,'#ffe39a')+p('M-1 -7 L.5 -2 L4 -.5 L1 2 L0 7 L-2 2 L-5 0 L-2 -2Z','#a15a2c',1,'#ad612e')+line('M-8 -4 Q-7 -12 -1 -13',1.7,'#fffada'))
 function sleeve(h,k,a,side){
  const t=local(h,k),b=local(k,a),w=angle(k,a)
- const upper=p(`M${t(0,-29)} Q${t(-.49,-19)} ${t(-.41,12)} Q${t(-.26,36)} ${t(.21,37)} L${t(.76,41)} L${t(1.15,31)} Q${t(1.59,14)} ${t(1.32,-14)} L${t(.87,-34)} Q${t(.14,-32)} ${t(0,-29)}Z`,denim,2.25)
+ const fabric=side==='right'?A('distant'):denim
+ const upper=p(`M${t(0,-29)} Q${t(-.49,-19)} ${t(-.41,12)} Q${t(-.26,36)} ${t(.21,37)} L${t(.76,41)} L${t(1.15,31)} Q${t(1.59,14)} ${t(1.32,-14)} L${t(.87,-34)} Q${t(.14,-32)} ${t(0,-29)}Z`,fabric,2.25)
  +f(`M${t(.21,-30)} L${t(.59,-33)} L${t(.31,-15)} L${t(.74,-32)} L${t(.57,11)} L${t(.76,23)} L${t(.9,37)} L${t(1.09,29)} L${t(1.32,-13)} L${t(.86,-32)}Z`,'#33313e')
  +line(`M${t(-.13,27)} Q${t(.23,43)} ${t(.64,29)} M${t(.07,-28)} L${t(.34,-25)}`,1.3)
- const lower=p(`M${b(.07,34)} L${b(.34,38)} L${b(.83,28)} L${b(1.01,24)} L${b(1.05,-22)} L${b(.88,-25)} L${b(.68,-31)} Q${b(-.28,-47)} ${b(-.38,1)}`,denim,2.1)
+ const lower=p(`M${b(.07,34)} L${b(.34,38)} L${b(.83,28)} L${b(1.01,24)} L${b(1.05,-22)} L${b(.88,-25)} L${b(.68,-31)} Q${b(-.28,-47)} ${b(-.38,1)} Q${b(-.45,25)} ${b(.07,34)}Z`,fabric,2.1)
  +f(`M${b(-.23,-15)} Q${b(.15,-42)} ${b(.71,-28)} L${b(.06,-20)} L${b(.32,-27)}Z M${b(.09,28)} L${b(.21,8)} L${b(.24,19)} L${b(.54,6)} L${b(.49,21)} L${b(.87,-13)} L${b(.91,24)} L${b(.36,36)}Z`,'#302d39')
  +line(`M${b(.14,28)} L${b(.27,24)} M${b(.24,-29)} L${b(.57,-25)} M${b(.59,20)} Q${b(.39,-4)} ${b(.68,-25)}`,1.3)
  +g(T(...a)+R(w),p('M-14 -25 L4 -24 Q14 0 3 26 L-15 25 Q-25 2 -14 -25Z','#4d4d60',2)+e(1,0,10,23,'#2d2429',1.65)+line('M-14 -21 Q-22 0 -14 21',.95))
@@ -3848,8 +3894,8 @@ module.exports=function lucky(z){
  let pelvis=g(root,p('M968 1083 L1091 1066 L1100 1116 L1048 1140 L1014 1137 L970 1124Z','#382e2d',2.2)+line('M1068 1080 Q1065 1102 1052 1115 M1059 1080 L1044 1108',2))
  const legs=lower(false)+part('pelvis',pelvis)+lower(true)
  function arm(near){
-  const s=near?-1:1,h=loc(near?954:1080,near?1007:999)
-  let k=near?loc(921,1066):loc(1129,1030),a=near?loc(972,1077):loc(1133,985)
+  const s=near?-1:1,h=loc(near?954:1082,near?1007:1002)
+  let k=near?loc(921,1066):loc(1139,1034),a=near?loc(972,1077):loc(1140,983)
   let hand=near?30:0,thumbUp=idle&&!near,hide=near&&idle
   if(idle&&!near){
    k=add(k,3*look+2*two,7*prep-4*toss)
@@ -3857,34 +3903,44 @@ module.exports=function lucky(z){
    hand=6*two+12*toss-8*prep
   }
   if(run){
-   let alpha=86+67*step*s,beta=alpha-82+19*sin(2*u-.53)*s
+   let alpha=90+62*step*s,beta=alpha-82+19*sin(2*u-.53)*s
    k=point(h,alpha,64)
    a=point(k,beta,48)
    hand=beta+90
   }
+  // Sweep the forearm about the elbow. Linear wrist interpolation used
+  // to collapse the sleeve to a point midway through the jump.
+  const link=(origin,degrees,n)=>add(origin,s*cos(degrees*d)*n,sin(degrees*d)*n)
   if(jump){
-   k=blend(near?loc(907,1068):loc(1122,1047),near?loc(888,970):loc(1146,955),rise)
-   k=add(k,-s*6*dip,0)
-   a=blend(near?loc(941,1090):loc(1109,1092),near?loc(890,909):loc(1149,890),rise)
-   hand=(near?125:-136)*(1-rise)+s*15*rise
+   const upper=near?51-84*rise+7*dip:49-82*rise-18*dip
+   const fore=near?126-213*rise:66-150*rise-24*dip
+   k=link(h,upper,69)
+   a=link(k,fore,54)
+   hand=s*(fore+90)
   }
   if(dance){
-   const wave=.5+.5*sin(u-.28)
-   const high=(near?1-wave:wave)
-   k=add(h,s*(55+9*hop),63-88*high)
-   a=add(h,s*(14+43*high+8*hop),85-174*high-12*hop)
-   a[0]=min(1179,max(861,a[0]))
-   hand=-s*(90*(1-high)-24*high)+11*beat
+   const high=.5+.5*s*sin(u-.28)
+   const upper=56-79*high,fore=near?12-111*high:4-100*high
+   k=link(h,upper,65+3*hop)
+   a=link(k,fore,49)
+   hand=s*(35-41*high)+8*beat
    thumbUp=true
   }
   if(pick){
-   const target=[ix+s*50,iy+5+9*raised]
-   a=blend(near?loc(953,1093):loc(1154,1080),target,grasp)
-   const mid=blend(h,a,.52),l=measure(h,a)
-   k=add(mid,s*max(16,min(45,99-l*.5)),12*grasp+8*raised)
-   hand=(near?129:-144)*(1-grasp)-s*(45+15*raised)*grasp
+   if(near){
+    hand=132*(1-grasp)+(149-91*raised)*grasp
+    const target=point([ix,iy],hand+90,55)
+    a=blend(loc(953,1093),target,grasp)
+    const mid=blend(h,a,.5),l=measure(h,a)
+    k=add(mid,-max(13,min(42,84-l*.49)),16*grasp+12*raised)
+   }else{
+    // Counterbalance the reach with the far arm, clear of the jacket.
+    k=link(h,45-18*reach,67)
+    a=link(k,67-45*reach-34*raised,50)
+    hand=139-52*reach-33*raised
+   }
   }
-  const cover=g(T(...a)+R(hand)+(near?S(-1,1):''),thumbUp?fist:clenched+fist)
+  const cover=g(T(...a)+R(hand)+(near?S(-1,1):''),thumbUp?fist:clenched)
   const tucked=g(T(...a)+R(27),p('M-3 -13 Q8 -17 22 -6 L28 8 Q15 17 2 14Z',skin,1.8)+p('M15 -22 L32 -16 L31 20 L14 23Z',denim,1.9)+line('M20 -17 l-1 35',.9))
   const side=near?'left':'right'
   bone('shoulder-'+side,...loc(1014,959),...h,'','torso')
@@ -3908,8 +3964,9 @@ module.exports=function lucky(z){
   money=part('coin',g(coinMatrix,coin)
     +g(T(v[0]+5+toss*7,v[1]-56*toss+7*prep-11)+S(glint),f('M0 -12 Q1 0 9 0 Q1 1 0 12 Q-1 1 -9 0 Q-1 -1 0 -12','#fff8d5')))
  }
- const frontHand=front.hand
- return defs+legs+((!pick&&!dance)?back.sleeve:'')+((run||jump)?back.hand:'')+body+crown+((pick||dance)?back.sleeve:'')+front.sleeve+item+((run||jump)?'':back.hand)+frontHand+money
+ // Keep the entire far arm on one side of the jacket in every action.
+ // The coin has a free trajectory independent of the sleeve's depth.
+ return defs+back.sleeve+back.hand+legs+body+crown+front.sleeve+item+front.hand+money
 }
 })
 

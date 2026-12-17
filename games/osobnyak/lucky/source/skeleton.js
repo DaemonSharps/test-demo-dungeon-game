@@ -17,7 +17,7 @@ const e=(x,y,w,h,c,b=0,s=ink)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+w+'" ry="'+
 const g=(t,body,k=1)=>'<g opacity="'+k+'" transform="'+t+'">'+body+'</g>'
 const T=(x,y)=>' translate('+x+' '+y+')', R=(a,x=0,y=0)=>' rotate('+a+' '+x+' '+y+')',S=(x,y=x)=>' scale('+x+' '+y+')',A=(x)=>'url(#lc'+x+')'
 const gradient=(id,a,b,c)=>'<linearGradient id="lc'+id+'" x1="20%" x2="70%" y1="0%" y2="100%"><stop stop-color="#'+a+'"/><stop offset=".58" stop-color="#'+b+'"/><stop offset="1" stop-color="#'+c+'"/></linearGradient>'
-const defs='<defs>'+gradient('skin','fed5ad','f0bb98','dc9074')+gradient('jean','747588','505266','37374a')+gradient('leg','68504c','4f4040','342828')+gradient('hood','fff2e3','efd4b8','bc957a')+gradient('hair','bd6a42','94482f','52291f')+gradient('glass','91808c','736070','4d404e')+gradient('coin','ffe49f','f5b64e','b06a32')+'</defs>'
+const defs='<defs>'+gradient('skin','fed5ad','f0bb98','dc9074')+gradient('distant','65677c','46485c','302f40')+gradient('jean','747588','505266','37374a')+gradient('leg','68504c','4f4040','342828')+gradient('hood','fff2e3','efd4b8','bc957a')+gradient('hair','bd6a42','94482f','52291f')+gradient('glass','91808c','736070','4d404e')+gradient('coin','ffe49f','f5b64e','b06a32')+'</defs>'
 const skin=A('skin'),denim=A('jean'),hood=A('hood'),hair=A('hair')
 function head(z,q,tuft,shout){
  const blink=z.blink,gleam=max(0,cos(z.u*3-.4))**12
@@ -101,15 +101,21 @@ const fist=p('M-12 2 Q-19 -2 -17 -14 Q-21 -23 -12 -32 C-9 -39 -2 -42 6 -42 Q16 -
  +f('M20 -34 Q19 -8 12 -9 L1 -15 L5 -6 Q-7 -4 -16 -12 Q-12 7 11 5 Q23 -5 22 -21Z','#ba765a')
  +line('M-16 -18 Q-7 -26 11 -22 M-14 -11 Q-9 -18 7 -14 M-13 -27 Q-8 -34 12 -31 M-9 -3 L-4 -4',1.55)
 const thumb=p('M-6 -10 Q-14 -11 -17 -27 Q-14 -32 -19 -44 Q-25 -60 -14 -61 Q-2 -63 -2 -43 Q-6 -38 3 -32Z',skin,2.05)
-const clenched=p('M-9 -3 Q-19 -10 -17 -24 L-24 -28 Q-22 -41 -10 -43 Q3 -49 13 -41 Q19 -37 18 -33 Q19 -26 14 -25 Q13 -19 6 -20 Q-10 -24 -2 -6Z',skin,1.9)
- +line('M-12 -40 Q6 -40 12 -33 M-11 -31 L7 -27 M-18 -9 Q-13 -15 -10 -16')
+// The closed hand has a full palm and wrist. Its base overlaps the
+// dark cuff even when the grip turns inside the opening.
+const clenched=p('M-13 4 Q-14 -2 -17 -7 Q-22 -13 -18 -21 Q-24 -30 -17 -37 Q-11 -44 -4 -42 Q2 -46 8 -42 Q17 -43 19 -35 Q25 -32 21 -22 Q24 -12 15 -6 L12 4 Q0 11 -13 4Z',skin,2.2)
+ +f('M-18 -14 Q-11 -8 -4 -11 L8 -16 Q18 -23 20 -29 Q21 -18 18 -13 Q16 -9 12 -6 L11 2 Q-1 8 -12 3 L-12 -3Z','#c48263')
+ +p('M-16 -23 Q-5 -33 5 -25 Q11 -20 2 -18 L-5 -17 Q-4 -9 -12 -9',skin,1.65)
+ +line('M-5 -41 L-6 -33 M8 -40 L6 -32 M18 -34 L16 -28 M-16 -28 Q-12 -33 -7 -31 M-2 -16 Q7 -11 13 -19 M8 -6 Q4 -3 -5 -5',1.25,'#613832')
+ +line('M-14 -35 L-11 -37 M0 -38 L3 -38 M10 -36 L13 -35',1.65,'#ffe4be')
 const coin=g('',e(1.5,2,11,15,shade,1.6)+e(0,0,10.5,15,A('coin'),1.8)+e(0,.1,7.8,11.8,'none',1.25,'#af5a2a')+e(-1,-1,6.6,10.3,'none',1.1,'#ffe39a')+p('M-1 -7 L.5 -2 L4 -.5 L1 2 L0 7 L-2 2 L-5 0 L-2 -2Z','#a15a2c',1,'#ad612e')+line('M-8 -4 Q-7 -12 -1 -13',1.7,'#fffada'))
 function sleeve(h,k,a,side){
  const t=local(h,k),b=local(k,a),w=angle(k,a)
- const upper=p(`M${t(0,-29)} Q${t(-.49,-19)} ${t(-.41,12)} Q${t(-.26,36)} ${t(.21,37)} L${t(.76,41)} L${t(1.15,31)} Q${t(1.59,14)} ${t(1.32,-14)} L${t(.87,-34)} Q${t(.14,-32)} ${t(0,-29)}Z`,denim,2.25)
+ const fabric=side==='right'?A('distant'):denim
+ const upper=p(`M${t(0,-29)} Q${t(-.49,-19)} ${t(-.41,12)} Q${t(-.26,36)} ${t(.21,37)} L${t(.76,41)} L${t(1.15,31)} Q${t(1.59,14)} ${t(1.32,-14)} L${t(.87,-34)} Q${t(.14,-32)} ${t(0,-29)}Z`,fabric,2.25)
  +f(`M${t(.21,-30)} L${t(.59,-33)} L${t(.31,-15)} L${t(.74,-32)} L${t(.57,11)} L${t(.76,23)} L${t(.9,37)} L${t(1.09,29)} L${t(1.32,-13)} L${t(.86,-32)}Z`,'#33313e')
  +line(`M${t(-.13,27)} Q${t(.23,43)} ${t(.64,29)} M${t(.07,-28)} L${t(.34,-25)}`,1.3)
- const lower=p(`M${b(.07,34)} L${b(.34,38)} L${b(.83,28)} L${b(1.01,24)} L${b(1.05,-22)} L${b(.88,-25)} L${b(.68,-31)} Q${b(-.28,-47)} ${b(-.38,1)}`,denim,2.1)
+ const lower=p(`M${b(.07,34)} L${b(.34,38)} L${b(.83,28)} L${b(1.01,24)} L${b(1.05,-22)} L${b(.88,-25)} L${b(.68,-31)} Q${b(-.28,-47)} ${b(-.38,1)} Q${b(-.45,25)} ${b(.07,34)}Z`,fabric,2.1)
  +f(`M${b(-.23,-15)} Q${b(.15,-42)} ${b(.71,-28)} L${b(.06,-20)} L${b(.32,-27)}Z M${b(.09,28)} L${b(.21,8)} L${b(.24,19)} L${b(.54,6)} L${b(.49,21)} L${b(.87,-13)} L${b(.91,24)} L${b(.36,36)}Z`,'#302d39')
  +line(`M${b(.14,28)} L${b(.27,24)} M${b(.24,-29)} L${b(.57,-25)} M${b(.59,20)} Q${b(.39,-4)} ${b(.68,-25)}`,1.3)
  +g(T(...a)+R(w),p('M-14 -25 L4 -24 Q14 0 3 26 L-15 25 Q-25 2 -14 -25Z','#4d4d60',2)+e(1,0,10,23,'#2d2429',1.65)+line('M-14 -21 Q-22 0 -14 21',.95))
@@ -179,8 +185,8 @@ module.exports=function lucky(z){
  let pelvis=g(root,p('M968 1083 L1091 1066 L1100 1116 L1048 1140 L1014 1137 L970 1124Z','#382e2d',2.2)+line('M1068 1080 Q1065 1102 1052 1115 M1059 1080 L1044 1108',2))
  const legs=lower(false)+part('pelvis',pelvis)+lower(true)
  function arm(near){
-  const s=near?-1:1,h=loc(near?954:1080,near?1007:999)
-  let k=near?loc(921,1066):loc(1129,1030),a=near?loc(972,1077):loc(1133,985)
+  const s=near?-1:1,h=loc(near?954:1082,near?1007:1002)
+  let k=near?loc(921,1066):loc(1139,1034),a=near?loc(972,1077):loc(1140,983)
   let hand=near?30:0,thumbUp=idle&&!near,hide=near&&idle
   if(idle&&!near){
    k=add(k,3*look+2*two,7*prep-4*toss)
@@ -188,34 +194,44 @@ module.exports=function lucky(z){
    hand=6*two+12*toss-8*prep
   }
   if(run){
-   let alpha=86+67*step*s,beta=alpha-82+19*sin(2*u-.53)*s
+   let alpha=90+62*step*s,beta=alpha-82+19*sin(2*u-.53)*s
    k=point(h,alpha,64)
    a=point(k,beta,48)
    hand=beta+90
   }
+  // Sweep the forearm about the elbow. Linear wrist interpolation used
+  // to collapse the sleeve to a point midway through the jump.
+  const link=(origin,degrees,n)=>add(origin,s*cos(degrees*d)*n,sin(degrees*d)*n)
   if(jump){
-   k=blend(near?loc(907,1068):loc(1122,1047),near?loc(888,970):loc(1146,955),rise)
-   k=add(k,-s*6*dip,0)
-   a=blend(near?loc(941,1090):loc(1109,1092),near?loc(890,909):loc(1149,890),rise)
-   hand=(near?125:-136)*(1-rise)+s*15*rise
+   const upper=near?51-84*rise+7*dip:49-82*rise-18*dip
+   const fore=near?126-213*rise:66-150*rise-24*dip
+   k=link(h,upper,69)
+   a=link(k,fore,54)
+   hand=s*(fore+90)
   }
   if(dance){
-   const wave=.5+.5*sin(u-.28)
-   const high=(near?1-wave:wave)
-   k=add(h,s*(55+9*hop),63-88*high)
-   a=add(h,s*(14+43*high+8*hop),85-174*high-12*hop)
-   a[0]=min(1179,max(861,a[0]))
-   hand=-s*(90*(1-high)-24*high)+11*beat
+   const high=.5+.5*s*sin(u-.28)
+   const upper=56-79*high,fore=near?12-111*high:4-100*high
+   k=link(h,upper,65+3*hop)
+   a=link(k,fore,49)
+   hand=s*(35-41*high)+8*beat
    thumbUp=true
   }
   if(pick){
-   const target=[ix+s*50,iy+5+9*raised]
-   a=blend(near?loc(953,1093):loc(1154,1080),target,grasp)
-   const mid=blend(h,a,.52),l=measure(h,a)
-   k=add(mid,s*max(16,min(45,99-l*.5)),12*grasp+8*raised)
-   hand=(near?129:-144)*(1-grasp)-s*(45+15*raised)*grasp
+   if(near){
+    hand=132*(1-grasp)+(149-91*raised)*grasp
+    const target=point([ix,iy],hand+90,55)
+    a=blend(loc(953,1093),target,grasp)
+    const mid=blend(h,a,.5),l=measure(h,a)
+    k=add(mid,-max(13,min(42,84-l*.49)),16*grasp+12*raised)
+   }else{
+    // Counterbalance the reach with the far arm, clear of the jacket.
+    k=link(h,45-18*reach,67)
+    a=link(k,67-45*reach-34*raised,50)
+    hand=139-52*reach-33*raised
+   }
   }
-  const cover=g(T(...a)+R(hand)+(near?S(-1,1):''),thumbUp?fist:clenched+fist)
+  const cover=g(T(...a)+R(hand)+(near?S(-1,1):''),thumbUp?fist:clenched)
   const tucked=g(T(...a)+R(27),p('M-3 -13 Q8 -17 22 -6 L28 8 Q15 17 2 14Z',skin,1.8)+p('M15 -22 L32 -16 L31 20 L14 23Z',denim,1.9)+line('M20 -17 l-1 35',.9))
   const side=near?'left':'right'
   bone('shoulder-'+side,...loc(1014,959),...h,'','torso')
@@ -239,7 +255,8 @@ module.exports=function lucky(z){
   money=part('coin',g(coinMatrix,coin)
     +g(T(v[0]+5+toss*7,v[1]-56*toss+7*prep-11)+S(glint),f('M0 -12 Q1 0 9 0 Q1 1 0 12 Q-1 1 -9 0 Q-1 -1 0 -12','#fff8d5')))
  }
- const frontHand=front.hand
- return defs+legs+((!pick&&!dance)?back.sleeve:'')+((run||jump)?back.hand:'')+body+crown+((pick||dance)?back.sleeve:'')+front.sleeve+item+((run||jump)?'':back.hand)+frontHand+money
+ // Keep the entire far arm on one side of the jacket in every action.
+ // The coin has a free trajectory independent of the sleeve's depth.
+ return defs+back.sleeve+back.hand+legs+body+crown+front.sleeve+item+front.hand+money
 }
 })
