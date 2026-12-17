@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Особняк · Редактор анимации</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 42 42" width="36" height="36" fill="currentColor"><path d="M20 0C22 16 24 18 40 20C24 22 22 24 20 40C18 24 16 22 0 20C16 18 18 16 20 0Z"/><circle cx="33.5" cy="6.5" r="3"/><circle cx="7" cy="34" r="2.8"/></svg>Особняк</div>
+ <div class="project"><input id="title" maxlength="64" aria-label="Название анимации" spellcheck="false"><i data-icon="pen"></i></div>
+ <nav>
+  <button id="undo" class="icon" title="Отменить · Ctrl + Z" aria-label="Отменить"><i data-icon="undo"></i></button>
+  <button id="redo" class="icon" title="Повторить · Ctrl + Shift + Z" aria-label="Повторить"><i data-icon="redo"></i></button>
+  <span class="divider"></span>
+  <button id="new" title="Создать анимацию" aria-label="Создать анимацию"><i data-icon="plus"></i><span>Создать</span></button>
+  <button id="open" title="Открыть файл проекта" aria-label="Открыть проект"><i data-icon="folder"></i><span>Открыть</span></button>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+  <button id="save" title="Скачать проект · Ctrl + S" aria-label="Скачать проект"><i data-icon="save"></i><span>Сохранить</span></button>
+  <button id="export" class="primary"><i data-icon="download"></i>Экспорт GIF</button>
+ </nav>
+</header>
+<main>
+<section class="workspace">
+ <aside class="library">
+  <div class="line"><h2>Персонажи</h2><button class="icon" id="help" title="Как пользоваться" aria-label="Как пользоваться"><i data-icon="help"></i></button></div>
+  <div id="cast"></div><div id="who"></div>
+  <div class="rule"></div><div class="line"><h2>Основа</h2><span id="baseMode" class="tiny"></span></div>
+  <div id="moves"></div>
+  <button class="wide" id="freeze" title="Оставить исходную позу этого кадра, сохранив свои ключи"><i data-icon="freeze"></i><span>Закрепить позу</span></button>
+ </aside>
+ <section class="canvasbox">
+  <div class="canvasbar">
+   <div class="switch" id="gizmos">
+    <button id="poseMode" aria-pressed="true" title="Поворачивать кости"><i data-icon="joint"></i>Скелет</button>
+    <button id="moveMode" title="Перемещать персонажа" aria-label="Перемещать персонажа"><i data-icon="move"></i></button>
+    <button id="viewMode" title="Без скелета" aria-label="Без скелета"><i data-icon="eye"></i></button>
+   </div>
+   <div class="group">
+    <button id="onion" class="icon" aria-pressed="false" title="Показать соседние ключевые позы" aria-label="Соседние позы"><i data-icon="layers"></i></button>
+    <button id="full" class="icon" title="Увеличить рабочую область" aria-label="Увеличить рабочую область"><i data-icon="full"></i></button>
+   </div>
+  </div>
+  <div id="well"><div id="board" tabindex="0" role="application" aria-label="Сцена анимации">
+   <div id="ghosts"></div><div id="art"></div>
+   <svg id="handles" viewBox="0 0 460 460"></svg>
+  </div></div>
+  <div id="tip">Тяните за суставы, чтобы изменить позу</div>
+ </section>
+ <aside class="inspector">
+  <div class="line"><h2>Поза</h2><button id="clearPose" class="text" title="Сбросить все правки позы в текущем кадре">Сбросить</button></div>
+  <div class="boneBox">
+   <div class="group"><select id="joint" title="Выбранная кость" aria-label="Выбранная кость"></select><button id="zero" class="icon" title="Сбросить угол" aria-label="Сбросить угол"><i data-icon="reset"></i></button></div>
+   <div id="angleRow" class="field"><label for="angle">Поворот</label><input id="angle" aria-label="Угол в градусах" type="number" step="1" min="-720" max="720"><span>°</span></div>
+   <input type="range" id="rotation" aria-label="Поворот кости" min="-180" max="180" step="1">
+  </div>
+  <div class="line mini"><h3>Персонаж</h3><button class="text" id="center">В центр</button></div>
+  <div class="pair">
+   <label class="tag">X <input type="number" min="-640" max="640" id="x" aria-label="Смещение по X"></label>
+   <label class="tag">Y <input type="number" min="-640" max="640" id="y" aria-label="Смещение по Y"></label>
+  </div>
+  <div class="field"><label for="zoom">Масштаб</label><input type="range" id="zoom" min="15" max="300"><output id="zoomVal"></output></div>
+  <div class="rule"></div>
+  <h3>Мимика</h3>
+  <div class="field"><label for="blink">Моргание</label><input id="blink" type="range" min="0" max="100"></div>
+  <div class="field"><label for="happy">Улыбка</label><input id="happy" type="range" min="0" max="100"></div>
+  <div class="field"><label for="look">Взгляд</label><input id="look" type="range" min="-100" max="100"></div>
+  <div class="rule"></div>
+  <div class="line"><h3>Фон</h3><input type="color" id="color" title="Цвет фона" aria-label="Цвет фона"></div>
+  <div class="line swatches"><button data-bg="#ecdfd7" aria-label="Песочный"></button><button data-bg="#fffdf7" aria-label="Белый"></button><button data-bg="#333140" aria-label="Графитовый"></button><button data-bg="#accfc1" aria-label="Мятный"></button><button data-bg="#eebfc1" aria-label="Розовый"></button><button data-bg="transparent" class="check" title="Прозрачный" aria-label="Прозрачный фон"></button></div>
+ </aside>
+</section>
+<section class="timeline" aria-label="Шкала времени">
+ <div class="tools">
+  <div class="group">
+   <button id="prev" class="icon" title="Предыдущий кадр · ←" aria-label="Предыдущий кадр"><i data-icon="prev"></i></button>
+   <button id="play" class="icon" title="Пуск или пауза · Пробел" aria-label="Пуск"><i data-icon="play"></i></button>
+   <button id="next" class="icon" title="Следующий кадр · →" aria-label="Следующий кадр"><i data-icon="next"></i></button>
+   <button id="loop" class="icon" aria-label="Зациклить" title="Зациклить воспроизведение и GIF"><i data-icon="loop"></i></button>
+   <span class="counter"><input id="frame" aria-label="Текущий кадр" type="number" min="1"><span id="total"></span></span>
+  </div>
+  <div class="group" id="keyTools">
+   <button id="add" class="primary" title="Запомнить позу · K"><i data-icon="diamond"></i><span>Ключ</span></button>
+   <button id="copy" class="icon" title="Копировать позу · Ctrl + C" aria-label="Копировать позу"><i data-icon="copy"></i></button>
+   <button id="paste" class="icon" title="Вставить позу · Ctrl + V" aria-label="Вставить позу"><i data-icon="paste"></i></button>
+   <button id="del" class="icon" title="Удалить ключ · Delete" aria-label="Удалить ключ"><i data-icon="bin"></i></button>
+   <select id="curve" aria-label="Переход к следующему ключу" title="Переход к следующему ключу"><option value="ease">Плавно</option><option value="linear">Линейно</option><option value="hold">Ступенькой</option></select>
+  </div>
+  <div class="group duration">
+   <label class="tag"><input id="seconds" title="Длительность цикла" type="number" min=".1" max="60" step=".1" aria-label="Длительность в секундах"> с</label>
+   <select id="fps" aria-label="Частота кадров" title="Кадров в секунду"></select>
+  </div>
+ </div>
+ <div id="track" tabindex="0" aria-label="Перемотка и ключи"><div id="marks"></div><div id="lane"></div><div id="keys"></div><div id="needle"></div></div>
+ <div class="line notes"><span id="keyCount"></span><span id="note">Правки позы создают ключ автоматически</span></div>
+</section>
+</main>
+<dialog id="gifDialog">
+ <div class="line"><h2>Экспорт GIF</h2><button class="icon" id="closeGif" aria-label="Закрыть"><i data-icon="close"></i></button></div>
+ <div class="preview"><div id="sample"></div><div><h3 id="filename"></h3><p id="specs"></p></div></div>
+ <div id="exportOptions">
+  <div class="line"><label for="size">Размер</label><select id="size"><option value="256">256 × 256</option><option selected value="512">512 × 512</option><option value="768">768 × 768</option></select></div>
+  <label class="tick"><input type="checkbox" id="alpha">Прозрачный фон</label>
+  <label class="tick"><input type="checkbox" id="loopGif">Зациклить GIF</label>
+  <button id="render" class="primary wide"><i data-icon="download"></i>Создать GIF</button>
+ </div>
+ <div id="running" hidden><progress max="1" value="0"></progress><div class="line"><span id="pct"></span><button class="text" id="cancel">Отменить</button></div></div>
+ <div id="finished" hidden><a class="primary wide" id="result" download><i data-icon="download"></i>Скачать GIF</a></div>
+ <div id="message" aria-live="polite"></div>
+</dialog>
+<dialog id="newDialog"><div class="line"><h2>Новая анимация</h2><button class="icon" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+ <p>Выберите начальную позу. Текущий проект можно вернуть кнопкой «Отменить».</p>
+ <button id="blank" class="wide primary">С исходной позы</button><button id="snapshot" class="wide">С текущего кадра</button>
+</dialog>
+<dialog id="manual">
+ <div class="line"><h2>Как сделать анимацию</h2><button class="icon" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+ <ol>
+  <li>Выберите героя и нажмите «Создать» для своей анимации. Можно также править одно из шести движений.</li>
+  <li>Потяните за сустав, чтобы повернуть кость. За центральный ромб перемещается весь герой. Ключ добавится автоматически.</li>
+  <li>Переместите красную линию на другой кадр и измените позу. Ромбики ключей можно перетаскивать по времени.</li>
+  <li>Пробел запускает просмотр. Для плавного повтора включите зацикливание. Выберите «Экспорт GIF» и нажмите «Создать GIF».</li>
+ </ol>
+ <p>«Закрепить позу» останавливает движение основы. Ваши ключи продолжают работать. «Сохранить» скачивает файл проекта для дальнейшей правки.</p>
+ <p>← → &nbsp; кадр &nbsp;·&nbsp; ⇧ ← → &nbsp; ключ &nbsp;·&nbsp; K &nbsp; поставить ключ<br>Ctrl + C / V &nbsp; копировать и вставить правки позы</p>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<!--JAVASCRIPT-->
+</body></html>
