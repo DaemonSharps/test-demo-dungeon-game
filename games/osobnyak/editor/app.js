@@ -19,7 +19,7 @@ const click=(id,fn)=>listen(id,'click',fn)
 const pressed=(el,state)=>el.setAttribute('aria-pressed',String(state))
 const fmt=n=>Number(n.toFixed(2))
 const val=(id,v)=>{if($(id).value!==String(v))$(id).value=v}
-const modes=['pose','rig','layers','move','view']
+const modes=['pose','rig','parts','layers','move','view']
 const editing=installEditing({state:()=>({p,live,selected,at,mode}),select:id=>selected=id,adjust,refresh,stop,toast})
 function slider(id,v){
  const el=$(id);val(id,v)
@@ -99,6 +99,7 @@ function paintHandles(){
  el.replaceChildren()
  el.style.cursor=mode==='view'||playing?'default':mode==='rig'?'crosshair':'grab'
  if(playing||mode==='view'||mode==='layers')return
+ if(mode==='parts')return editing.partHandles(el)
  if(mode==='rig')return editing.drawPoints(el)
  let lines='',dots='',chosen=''
  const [x,y]=live.center
@@ -135,8 +136,9 @@ function draw(){
  val('frame',at+1)
  for(const node of $('keys').children)node.classList.toggle('active',Number(node.dataset.at)===at)
  $('tip').textContent=playing?'Просмотр · '+(at/p.fps).toLocaleString('ru',{maximumFractionDigits:2})+' с':
- mode==='rig'?'Тяните за точку, чтобы изменить скелет':
- mode==='layers'?'Нажмите на деталь или перетащите слой в списке':
+ mode==='rig'?'Перетащите точку или откройте «Детали» для привязки':
+ mode==='parts'?'Тяните за рисунок или оранжевую метку детали':
+ mode==='layers'?'Тяните деталь на сцене или слой в списке':
  mode==='pose'?'Тяните за суставы для поворота, за ромб — для переноса':mode==='move'?'Перетащите героя по сцене':'Просмотр без скелета'
 }
 function controls(){
@@ -159,7 +161,7 @@ function controls(){
  $('paste').disabled=!copyBuffer
  $('add').title=keyAt()&&!keyAt().depthOnly?'В этом кадре уже есть ключ позы':'Запомнить позу · K'
  $('keyCount').textContent='Ключей: '+p.keys.length+'  ·  '+(keyAt()?.depthOnly?'Ключ Z':keyAt()?.depth?'Поза и Z':keyAt()?'Ключевой кадр':'Между ключами')
- $('note').textContent=mode==='rig'?'Правки скелета действуют на весь клип':mode==='layers'?'Зелёная метка под ключом показывает смену Z':'Правки позы создают ключ автоматически'
+ $('note').textContent=mode==='rig'?'Правки скелета действуют на весь клип':mode==='parts'?'Привязка и смещение действуют на весь клип':mode==='layers'?'Зелёная метка под ключом показывает смену Z':'Правки позы создают ключ автоматически'
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
  editing.controls()
 }
@@ -280,8 +282,33 @@ function coords(e){
  return [(e.clientX-r.left)*460/r.width,(e.clientY-r.top)*460/r.height]
 }
 const angleAt=(pt,pivot)=>Math.atan2(pt[1]-pivot[1],pt[0]-pivot[0])*180/Math.PI
+listen('board','pointerdown',e=>{
+ if((mode!=='parts'&&mode!=='layers')||e.button!==0||gesture)return
+ const id=e.target.closest('[data-grab]')?editing.choosePart():e.target.closest('g[data-part]')?.dataset.part
+ if(!id)return
+ $('board').focus({preventScroll:true})
+ stop()
+ const info=live.parts.get(id)
+ if(!info||info.hidden)return
+ e.preventDefault()
+ editing.pick(id)
+ gesture={pointer:e.pointerId,part:id,start:coords(e),from:snap(),info}
+ $('board').setPointerCapture(e.pointerId)
+ paintHandles();controls()
+})
+listen('board','pointermove',e=>{
+ const g=gesture
+ if(!g?.part||e.pointerId!==g.pointer)return
+ const pt=coords(e),dx=pt[0]-g.start[0],dy=pt[1]-g.start[1]
+ if(!g.moved&&Math.hypot(dx,dy)<.6)return
+ g.moved=true
+ let x=g.info.shift[0]+dx,y=g.info.shift[1]+dy
+ if(e.shiftKey){x=Math.round(x/5)*5;y=Math.round(y/5)*5}
+ Binding.move(p,g.part,g.info,x,y)
+ draw();controls()
+})
 listen('handles','pointerdown',e=>{
- if(e.button!==0||gesture||mode==='view'||mode==='layers')return
+ if(e.button!==0||gesture||mode==='view'||mode==='layers'||mode==='parts')return
  const target=e.target.closest('[data-id]')
  const id=mode==='move'?'root':target?.dataset.id||'root'
  if(mode==='rig'&&!target)return
@@ -293,7 +320,7 @@ listen('handles','pointerdown',e=>{
  if(mode==='rig'){
    editing.activeSide(target.dataset.end||'start')
    if(target.dataset.end){
-     gesture={pointer:e.pointerId,start,from:snap(),point:editing.point()}
+     gesture={pointer:e.pointerId,start,from:snap(),point:editing.point(),follow:editing.withArt()}
      $('handles').setPointerCapture(e.pointerId)
    }
    paintHandles();controls()
@@ -305,14 +332,14 @@ listen('handles','pointerdown',e=>{
 })
 listen('handles','pointermove',e=>{
  const g=gesture
- if(!g||g.pointer!==e.pointerId||g.track)return
+ if(!g||g.pointer!==e.pointerId||g.track||g.part)return
  const now=coords(e),dx=now[0]-g.start[0],dy=now[1]-g.start[1]
  if(!g.moved&&Math.hypot(dx,dy)<.6)return
  g.moved=true
  if(g.point){
    let x=g.point.pos[0]+dx,y=g.point.pos[1]+dy
    if(e.shiftKey){x=Math.round(x/5)*5;y=Math.round(y/5)*5}
-   g.point.move(p,x,y)
+   g.point.move(p,x,y,g.follow)
    draw();controls()
    return
  }
@@ -334,7 +361,7 @@ function stopDrag(e){
  if(g.moved)commit(g.from)
  refresh()
 }
-for(const id of ['handles','track']){
+for(const id of ['board','track']){
  for(const ev of ['pointerup','lostpointercapture','pointercancel'])listen(id,ev,stopDrag)
 }
 function hitTime(e){
@@ -373,6 +400,8 @@ for(const kind of ['snapshot','blank'])click(kind,()=>{
    p.fps=prev.fps;p.count=p.fps*2
    p.bg=prev.bg
    if(prev.points)p.points=plain(prev.points)
+   if(prev.follow)p.follow=plain(prev.follow)
+   if(prev.bindings)p.bindings=plain(prev.bindings)
    const z=capture?Motion.depthAt(prev,pos):prev.depth
    if(z&&Object.keys(z).length)p.depth=plain(z)
    if(capture)p.keys[0].pose=sample(prev,pos)

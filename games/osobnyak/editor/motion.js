@@ -109,6 +109,51 @@ function readMap(input,kind){
   }
   return result
 }
+function readPose(s){
+    const pose=clean()
+    for(const key of ['x','y'])pose[key]=number(s[key],-640,640)
+    pose.zoom=number(s.zoom,.15,3)
+    for(const [name,value] of Object.entries(s.angles)){
+      if(!/^[a-z][a-z-]{0,40}$/.test(name)||['constructor','prototype'].includes(name))throw Error('Неверный сустав')
+      pose.angles[name]=number(value,-720,720)
+    }
+    for(const key of ['blink','happy','look'])pose.expression[key]=number(s.expression[key],key==='look'?-1:0,1)
+    return pose
+}
+function readPoints(src,out){
+  if(src.points!==undefined)out.points=readMap(src.points,'points')
+  if(src.follow!==undefined){
+    if(!src.follow||typeof src.follow!=='object'||Array.isArray(src.follow))throw Error('Неверные настройки точек')
+    out.follow={}
+    for(const [key,flag] of Object.entries(src.follow)){
+      if(!Object.hasOwn(out.points||{},key)||flag!==true)throw Error('Неверная связь с точкой')
+      out.follow[key]=true
+    }
+  }
+}
+function readBindings(input){
+  const valid=k=>typeof k==='string'&&/^[a-z][a-z-]{0,40}$/.test(k)&&!['constructor','prototype'].includes(k)
+  const delta=v=>({x:number(v.x,-8192,8192),y:number(v.y,-8192,8192)})
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length>128)throw Error('Неверный список привязок')
+  const result={}
+  for(const [name,v] of Object.entries(input)){
+    if(!valid(name))throw Error('Неизвестная деталь')
+    const item=delta(v)
+    if(v.bone!==undefined){
+      const s=v.source
+      if(!valid(v.bone)||!s||typeof s.action!=='string'||!Object.hasOwn(moves,s.action)||
+         !Array.isArray(v.rest)||v.rest.length!==6)throw Error('Неверная привязка детали')
+      item.bone=v.bone
+      if(v.tip===true)item.tip=true
+      item.rest=v.rest.map((n,j)=>number(n,j<4?-64:-1e7,j<4?64:1e7))
+      item.source={action:s.action,t:number(s.t,0,1),pose:readPose(s.pose)}
+      readPoints(s,item.source)
+      if(v.prior)item.prior=delta(v.prior)
+    }
+    result[name]=item
+  }
+  return result
+}
 function parse(raw,actors){
   let x
   try{x=JSON.parse(raw)}catch{throw Error('Файл не содержит проект JSON')}
@@ -121,14 +166,7 @@ function parse(raw,actors){
   const keys=x.keys.map(k=>{
     if(!Number.isInteger(k.at)||k.at<=last||k.at>=x.count||!curves.includes(k.curve))throw Error('Неверный порядок ключей')
     last=k.at
-    const pose=clean(),s=k.pose
-    for(const key of ['x','y'])pose[key]=number(s[key],-640,640)
-    pose.zoom=number(s.zoom,.15,3)
-    for(const [name,value] of Object.entries(s.angles)){
-      if(!/^[a-z][a-z-]{0,40}$/.test(name)||['constructor','prototype'].includes(name))throw Error('Неверный сустав')
-      pose.angles[name]=number(value,-720,720)
-    }
-    for(const key of ['blink','happy','look'])pose.expression[key]=number(s.expression[key],key==='look'?-1:0,1)
+    const pose=readPose(k.pose)
     const key={at:k.at,curve:k.curve,pose}
     if(k.depth!==undefined)key.depth=readMap(k.depth,'event')
     if(k.depthOnly===true&&key.depth)key.depthOnly=true
@@ -138,7 +176,8 @@ function parse(raw,actors){
   if(typeof x.bg!=='string'||!/^([#][0-9a-f]{6}|transparent)$/i.test(x.bg))throw Error('Неизвестный фон')
   const project={format:signature,version:1,id:x.id,title:String(x.title||'Моя анимация').slice(0,64),action:x.action,
     count:x.count,fps:x.fps,loop:Boolean(x.loop),bg:x.bg.toLowerCase(),fixed:x.fixed===null?null:number(x.fixed,0,1),keys}
-  if(x.points!==undefined)project.points=readMap(x.points,'points')
+  readPoints(x,project)
+  if(x.bindings!==undefined)project.bindings=readBindings(x.bindings)
   if(x.depth!==undefined)project.depth=readMap(x.depth,'depth')
   return project
 }

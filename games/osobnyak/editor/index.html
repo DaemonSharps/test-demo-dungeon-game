@@ -265,6 +265,59 @@ progress{width:100%;height:12px}
  .canvasbar i svg{width:16px}
  #tip{font-size:10px}
 }
+
+/* Per-part placement and attachment. The overlay never blocks access to
+   the drawing except at the selected part's drag handle. */
+#board[data-mode=parts] #handles{pointer-events:none}
+#board[data-mode=parts] #handles [data-grab]{pointer-events:all;cursor:grab}
+#board:is([data-mode=parts],[data-mode=layers]) #art g[data-part]{pointer-events:visiblePainted;cursor:grab}
+#board:is([data-mode=parts],[data-mode=layers]) #art [opacity="0"] g[data-part]{pointer-events:none}
+#board[data-mode=parts] #art .picked{filter:drop-shadow(0 0 1.7px #ff7932) drop-shadow(0 0 .7px #ffb786)}
+#board:is([data-mode=parts],[data-mode=layers]):active{cursor:grabbing}
+#partsPanel .editBox{margin-top:10px;padding:9px 11px 11px}
+#partsPanel .bindingLabel{display:flex;font-size:12px;color:var(--sub);margin:7px 0 5px}
+#partsPanel .description{margin:8px 0 0;font-size:11.5px}
+#partsPanel .editBox button.text{padding:0 2px}
+#bindBone{font-size:12.5px}
+#resetPart{width:26px;height:26px;padding:2px;color:var(--rust)}
+#partsList{overflow:auto;contain:size;min-height:115px;position:relative;flex:1;margin:7px -5px;scrollbar-width:thin;scrollbar-color:#d6c3b9 transparent}
+#partsList button{width:100%;text-align:left;justify-content:space-between;font-size:12px;font-weight:600;height:32px;padding:0 7px;gap:6px}
+#partsList button span,#partsList button small{overflow:hidden;text-overflow:ellipsis}
+#partsList small{font-size:11px;color:var(--sub);max-width:49%;font-weight:500}
+#partsList .changed small{color:var(--teal);font-weight:600}
+#partsList .changed span:before{content:'• ';color:var(--teal)}
+#showParts{margin-top:auto;color:var(--teal)}
+#tryPose{margin:6px 0 0}
+#rigPanel #pointInfo{font-size:11.5px;margin:6px 0 9px}
+#linkedBones{max-height:92px}
+#rigPanel .editBox{padding:10px}
+#rigPanel .twoWay{margin:8px 0}
+#rigPanel .subPanel .wide{padding:8px 3px}
+#partsPanel .subPanel #showBone{color:var(--teal)}
+@media(max-height:822px) and (min-width:1001px){
+ #rigPanel .twoWay button{padding:6px 0}
+ #rigPanel .editBox{padding:8px}
+ #rigPanel #linkedBones{max-height:80px;margin-top:3px}
+ #linkedBones button{padding:5px 7px}
+ #partsPanel .editBox{margin-top:5px}
+}
+@media(max-width:1170px) and (min-width:1001px), (max-width:790px) and (min-width:721px){
+ #gizmos button:not([aria-label]) i{display:none}
+}
+@media(max-width:1000px){#partsList{min-height:180px}}
+@media(max-width:555px){
+ #gizmos button,.canvasbar>.group button{font-size:11px;padding:3px 4px;min-width:22px}
+ #gizmos button:not([aria-label]) i{display:none}
+ .canvasbar{margin:6px 4px}
+}
+@media(max-width:360px){
+ .canvasbar{gap:1px;margin:6px 1px}
+ #gizmos button,.canvasbar>.group button{padding:3px 2px;min-width:20px;font-size:10px}
+ .canvasbar>.group,.canvasbar #gizmos{padding:2px}
+}
+#anchorEnds{margin:8px 0 0}
+#anchorEnds button{font-size:11px;padding:6px 0}
+#anchorEnds #snapPart{color:var(--teal);background:var(--milk)}
 </style>
 </head>
 <body>
@@ -296,6 +349,7 @@ progress{width:100%;height:12px}
    <div class="switch" id="gizmos">
     <button id="poseMode" aria-pressed="true" title="Поворачивать кости"><i data-icon="joint"></i>Поза</button>
     <button id="rigMode" title="Редактировать точки скелета"><i data-icon="points"></i>Скелет</button>
+    <button id="partsMode" title="Перемещать детали и менять их привязку к костям"><i data-icon="parts"></i>Детали</button>
     <button id="layersMode" title="Настроить порядок наложения"><i data-icon="layers"></i>Слои Z</button>
     <button id="moveMode" title="Перемещать персонажа" aria-label="Перемещать персонажа"><i data-icon="move"></i></button>
     <button id="viewMode" title="Без скелета" aria-label="Без скелета"><i data-icon="eye"></i></button>
@@ -336,7 +390,7 @@ progress{width:100%;height:12px}
  <aside class="editPanel" id="rigPanel" hidden>
   <div class="editHead">
    <div class="line"><h2>Скелет</h2><button class="text" id="clearRig" title="Вернуть все точки в исходное положение">Сбросить всё</button></div>
-   <p class="description">Точки скелета задают центры вращения для всей анимации.</p>
+   <div class="twoWay"><button id="withArt" title="Подогнать форму деталей под точку">С рисунком</button><button id="axisOnly" title="Менять только ось вращения">Только ось</button></div>
    <div class="editBox">
     <select id="boneSelect" aria-label="Кость скелета"></select>
     <div class="twoWay"><button id="startPoint" title="Центр вращения кости">Начало</button><button id="endPoint" title="Конечная точка кости">Конец</button></div>
@@ -351,7 +405,30 @@ progress{width:100%;height:12px}
    <div class="line"><h3>Связанные кости</h3><span class="badge" id="linkedCount"></span></div>
    <div id="linkedBones"></div>
    <p class="description" id="pointInfo"></p>
+   <button id="showParts" class="wide"><i data-icon="chain"></i>Привязки деталей</button>
    <button id="tryPose" class="wide"><i data-icon="joint"></i>Проверить в позе</button>
+  </div>
+ </aside>
+ <aside class="editPanel" id="partsPanel" hidden>
+  <div class="editHead">
+   <div class="line"><h2>Детали</h2><button class="text" id="resetParts" title="Сбросить привязки и смещения всех деталей">Сбросить всё</button></div>
+   <div class="editBox">
+    <div class="line"><h3 id="partTitle"></h3><button class="icon" id="resetPart" title="Исходная привязка и положение" aria-label="Вернуть деталь"><i data-icon="reset"></i></button></div>
+    <label class="bindingLabel" for="bindBone">Привязка к кости</label>
+    <select id="bindBone" aria-label="Привязка к кости"></select>
+    <div class="twoWay" id="anchorEnds" hidden><button id="bindStart" title="Привязать к началу кости">Начало</button><button id="bindEnd" title="Привязать к концу кости">Конец</button><button id="snapPart" title="Совместить центр детали с суставом">К точке</button></div>
+    <div class="line bindingLabel"><span>Смещение на сцене</span><button class="text" id="zeroPart" title="Обнулить смещение">Обнулить</button></div>
+    <div class="coordinates">
+     <label class="tag">X <input type="number" step="0.1" id="partX" aria-label="Смещение детали по X"></label>
+     <label class="tag">Y <input type="number" step="0.1" id="partY" aria-label="Смещение детали по Y"></label>
+    </div>
+    <div class="description" id="bindInfo"></div>
+   </div>
+  </div>
+  <div class="subPanel">
+   <div class="line"><h3>Детали в кадре</h3><span class="badge" id="partCount"></span></div>
+   <div id="partsList" aria-label="Выбрать деталь"></div>
+   <button class="wide" id="showBone"><i data-icon="points"></i>К точкам кости</button>
   </div>
  </aside>
  <aside class="editPanel" id="layersPanel" hidden>
@@ -426,7 +503,8 @@ progress{width:100%;height:12px}
   <li>Переместите красную линию на другой кадр и измените позу. Ромбики ключей можно перетаскивать по времени.</li>
   <li>Пробел запускает просмотр. Для плавного повтора включите зацикливание. Выберите «Экспорт GIF» и нажмите «Создать GIF».</li>
  </ol>
- <p>В режиме «Скелет» передвигайте точки мышью или задавайте X и Y. Начало кости определяет центр её поворота. Вернитесь в «Позу», чтобы проверить движение.</p>
+ <p>В «Скелете» режим «С рисунком» подгоняет детали к суставам. Для старого проекта выберите уже смещённую точку и нажмите «С рисунком». «Только ось» перемещает центр вращения.</p>
+ <p>В «Деталях» тяните за сам рисунок. Скрытую деталь можно выбрать из списка и потянуть за оранжевую метку. Назначьте кость в списке привязок или выберите «Без кости». «Авто» возвращает штатную связь.</p>
  <p>В «Слоях Z» нажмите на деталь рисунка или выберите её из списка. Чем больше Z, тем ближе деталь. «Весь клип» заменяет все правки Z этой детали. «С кадра» меняет порядок до следующего ключа Z этой детали.</p>
  <p>«Закрепить позу» останавливает движение основы. Ваши ключи продолжают работать. «Сохранить» скачивает проект вместе со скелетом и слоями.</p>
  <p>← → &nbsp; кадр &nbsp;·&nbsp; ⇧ ← → &nbsp; ключ &nbsp;·&nbsp; K &nbsp; поставить ключ<br>Ctrl + C / V &nbsp; копировать и вставить правки позы</p>
@@ -3811,6 +3889,8 @@ module.exports={id,counts,pose,frame,svg}
 <script>
 (function(){
 const lines={
+ parts:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM13 18l5-5 5 5-5 5Z',
+ chain:'M10 14l4-4M7 10l-2 2a5 5 0 0 0 7 7l2-2M10 7l2-2a5 5 0 0 1 7 7l-2 2',
  points:'M8 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM22 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM14 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM6 8l4 8m3 0 5-6M8 5l8 1',
  onion:'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0ZM22 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z',
  raise:'M5 13l7-7 7 7m-7-7v14',lower:'M5 11l7 7 7-7m-7 7V4',
@@ -3895,11 +3975,14 @@ function setup(original,pose,proj){
   const bindRoot=original.find(b=>b.id==='torso').start
   const mat=identity().translate(pose.x+bindRoot[0],pose.y+bindRoot[1]).scale(pose.zoom).translate(-bindRoot[0],-bindRoot[1])
   const index=new Map(bones.map(b=>[b.id,b]))
+  const rawIndex=new Map(original.map(b=>[b.id,b]))
   const byID=new Map()
   function place(id){
     if(byID.has(id))return byID.get(id)
-    const b=index.get(id)
-    const above=b.parent?place(b.parent).matrix:mat
+    const raw=rawIndex.get(id)
+    const parent=raw.parent?place(raw.parent):null
+    const b=Binding.fitBone(raw,index.get(id),parent,refs,proj.follow)
+    const above=parent?.matrix||mat
     const a=pose.angles[b.id]||0
     const [x,y]=b.start
     const matrix=a?above.translate(x,y).rotate(a).translate(-x,-y):above
@@ -3908,7 +3991,7 @@ function setup(original,pose,proj){
     return rec
   }
   for(const key of index.keys())place(key)
-  return {byID,refs,center:byID.get('torso').base,matrix:mat}
+  return {byID,refs,center:byID.get('torso').base,matrix:mat,parts:new Map(),mirror:proj.action==='left'}
 }
 function svgTransform(node,cache){
   if(cache.has(node))return cache.get(node)
@@ -3940,13 +4023,21 @@ function render(scene,proj,frame,pose,side=512,clean=false){
     const chain=bind(scene.id,name,skeleton.byID).map(v=>skeleton.byID.get(v)).filter(Boolean)
     if(!chain.length)throw Error('Missing binding for '+name)
     group.setAttribute('data-joint',chain[0].id)
-    const m=chain[0].matrix
-    const bending=chain.length>1&&chain.slice(1).some(l=>l.matrix!==m)
-    if(!bending&&m.isIdentity)continue
     const parent=svgTransform(group.parentElement,cache)
-    if(Math.abs(parent.a*parent.d-parent.b*parent.c)<1e-10)continue
-    if(bending&&globalThis.bendLayer(group,parent,chain))continue
-    group.setAttribute('transform',attr(parent.inverse().multiply(m).multiply(parent)))
+    if(Math.abs(parent.a*parent.d-parent.b*parent.c)<1e-10){
+      skeleton.parts.set(name,{auto:chain[0].id,bone:chain[0].id,frame:identity(),shift:[0,0],hidden:true})
+      continue
+    }
+    if(!proj.bindings?.[name]?.bone){
+      const fitted=Binding.skin(scene.id,name,group,parent,chain)
+      const m=fitted[0].matrix
+      const bending=fitted.length>1&&fitted.slice(1).some(l=>l.matrix!==m)
+      if(!(bending&&globalThis.bendLayer(group,parent,fitted))&&!m.isIdentity){
+        group.setAttribute('transform',attr(parent.inverse().multiply(m).multiply(parent)))
+      }
+    }
+    Binding.place(scene,proj,skeleton,group,name,chain[0].id,parent)
+    skeleton.parts.get(name).chain=chain.map(b=>b.id)
   }
   if(!clean&&proj.bg!=='transparent'){
     const rect=svg.querySelector(':scope > rect')
@@ -3963,9 +4054,12 @@ function render(scene,proj,frame,pose,side=512,clean=false){
     }
   }
   const layers=Depth.apply(svg,Motion.depthAt(proj,frame))
+  for(const {node,id} of layers){
+    if(node.closest('[opacity="0"]'))skeleton.parts.get(id).hidden=true
+  }
   return {...skeleton,svg,layers}
 }
-globalThis.Rig={render,label,bind,getXY}
+globalThis.Rig={render,label,bind,getXY,svgTransform,attr}
 })()
 
 </script>
@@ -4081,6 +4175,51 @@ function readMap(input,kind){
   }
   return result
 }
+function readPose(s){
+    const pose=clean()
+    for(const key of ['x','y'])pose[key]=number(s[key],-640,640)
+    pose.zoom=number(s.zoom,.15,3)
+    for(const [name,value] of Object.entries(s.angles)){
+      if(!/^[a-z][a-z-]{0,40}$/.test(name)||['constructor','prototype'].includes(name))throw Error('Неверный сустав')
+      pose.angles[name]=number(value,-720,720)
+    }
+    for(const key of ['blink','happy','look'])pose.expression[key]=number(s.expression[key],key==='look'?-1:0,1)
+    return pose
+}
+function readPoints(src,out){
+  if(src.points!==undefined)out.points=readMap(src.points,'points')
+  if(src.follow!==undefined){
+    if(!src.follow||typeof src.follow!=='object'||Array.isArray(src.follow))throw Error('Неверные настройки точек')
+    out.follow={}
+    for(const [key,flag] of Object.entries(src.follow)){
+      if(!Object.hasOwn(out.points||{},key)||flag!==true)throw Error('Неверная связь с точкой')
+      out.follow[key]=true
+    }
+  }
+}
+function readBindings(input){
+  const valid=k=>typeof k==='string'&&/^[a-z][a-z-]{0,40}$/.test(k)&&!['constructor','prototype'].includes(k)
+  const delta=v=>({x:number(v.x,-8192,8192),y:number(v.y,-8192,8192)})
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length>128)throw Error('Неверный список привязок')
+  const result={}
+  for(const [name,v] of Object.entries(input)){
+    if(!valid(name))throw Error('Неизвестная деталь')
+    const item=delta(v)
+    if(v.bone!==undefined){
+      const s=v.source
+      if(!valid(v.bone)||!s||typeof s.action!=='string'||!Object.hasOwn(moves,s.action)||
+         !Array.isArray(v.rest)||v.rest.length!==6)throw Error('Неверная привязка детали')
+      item.bone=v.bone
+      if(v.tip===true)item.tip=true
+      item.rest=v.rest.map((n,j)=>number(n,j<4?-64:-1e7,j<4?64:1e7))
+      item.source={action:s.action,t:number(s.t,0,1),pose:readPose(s.pose)}
+      readPoints(s,item.source)
+      if(v.prior)item.prior=delta(v.prior)
+    }
+    result[name]=item
+  }
+  return result
+}
 function parse(raw,actors){
   let x
   try{x=JSON.parse(raw)}catch{throw Error('Файл не содержит проект JSON')}
@@ -4093,14 +4232,7 @@ function parse(raw,actors){
   const keys=x.keys.map(k=>{
     if(!Number.isInteger(k.at)||k.at<=last||k.at>=x.count||!curves.includes(k.curve))throw Error('Неверный порядок ключей')
     last=k.at
-    const pose=clean(),s=k.pose
-    for(const key of ['x','y'])pose[key]=number(s[key],-640,640)
-    pose.zoom=number(s.zoom,.15,3)
-    for(const [name,value] of Object.entries(s.angles)){
-      if(!/^[a-z][a-z-]{0,40}$/.test(name)||['constructor','prototype'].includes(name))throw Error('Неверный сустав')
-      pose.angles[name]=number(value,-720,720)
-    }
-    for(const key of ['blink','happy','look'])pose.expression[key]=number(s.expression[key],key==='look'?-1:0,1)
+    const pose=readPose(k.pose)
     const key={at:k.at,curve:k.curve,pose}
     if(k.depth!==undefined)key.depth=readMap(k.depth,'event')
     if(k.depthOnly===true&&key.depth)key.depthOnly=true
@@ -4110,7 +4242,8 @@ function parse(raw,actors){
   if(typeof x.bg!=='string'||!/^([#][0-9a-f]{6}|transparent)$/i.test(x.bg))throw Error('Неизвестный фон')
   const project={format:signature,version:1,id:x.id,title:String(x.title||'Моя анимация').slice(0,64),action:x.action,
     count:x.count,fps:x.fps,loop:Boolean(x.loop),bg:x.bg.toLowerCase(),fixed:x.fixed===null?null:number(x.fixed,0,1),keys}
-  if(x.points!==undefined)project.points=readMap(x.points,'points')
+  readPoints(x,project)
+  if(x.bindings!==undefined)project.bindings=readBindings(x.bindings)
   if(x.depth!==undefined)project.depth=readMap(x.depth,'depth')
   return project
 }
@@ -4166,26 +4299,37 @@ function resolve(bones,offsets={},mirrored=false){
 function describe(live,id,side){
   const ref=live.refs.get(id+'.'+side)
   const owner=live.byID.get(ref.id)
-  const matrix=ref.side==='start'?owner.above:owner.matrix
+  const matrix=(ref.side==='start'?owner.above:owner.matrix).multiply(owner.space)
   const b=live.byID.get(id),pos=side==='start'?b.base:b.tip
   const original=Rig.getXY(matrix,ref.origin)
   const inverse=matrix.inverse()
-  function move(p,x,y){
+  function move(p,x,y,withArt=true){
     const [X,Y]=Rig.getXY(inverse,[x,y])
     const dx=X-ref.origin[0],dy=Y-ref.origin[1]
     const round=n=>Motion.limit(+n.toFixed(5),-4096,4096)
     const val=[round(dx*ref.u+dy*ref.v),round((dy*ref.u-dx*ref.v)*ref.sign)]
     if(Math.hypot(...val)<.0001)clear(p,ref.key)
-    else (p.points??={})[ref.key]=val
+    else {
+      ;(p.points??={})[ref.key]=val
+      follow(p,ref.key,withArt)
+    }
   }
   return {...ref,move,pos,original}
 }
 function clear(p,key){
   if(!p.points)return
   delete p.points[key]
+  follow(p,key,false)
   if(!Object.keys(p.points).length)delete p.points
 }
-globalThis.Points={resolve,describe,clear}
+function follow(p,key,active){
+  if(active&&p.points?.[key])(p.follow??={})[key]=true
+  else if(p.follow){
+    delete p.follow[key]
+    if(!Object.keys(p.follow).length)delete p.follow
+  }
+}
+globalThis.Points={resolve,describe,clear,follow}
 })()
 
 </script>
@@ -4344,6 +4488,211 @@ globalThis.Points={resolve,describe,clear}
     }catch{ return false }
   }
 })(globalThis)
+
+</script>
+<script>
+/* Redraw the three spirits' procedural sleeves in the original cloth space.
+   Only the straight span changes length. The rounded caps, cuff, ribbing,
+   gradients and outline widths retain the scale of the source drawing. */
+;(function(){
+'use strict'
+const heroes=new Set(['ember','echo','lock'])
+const xy=(m,[x,y])=>[m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f]
+const translate=([x,y])=>'translate('+x+' '+y+') '
+
+// Same length-dependent curves as spirit.js, with paint inherited from the
+// existing paths so edits to each hero's palette remain intact.
+function upper(L){
+  return [
+    `M0 -30 Q${.53*L} -35 ${L} -30 C${L+36} -30 ${L+39} 31 ${L} 31 Q${L*.47} 33 0 30 C-39 27 -39 -23 0 -30Z`,
+    `M-20 8 Q${.47*L} 28 ${L} 9 L${L} 30 Q${.48*L} 32 -1 28 Q-16 25 -20 8Z`,
+    `M${L*.49} -17 Q${L*.5} 2 ${L*.79} 16 Q${L*.4} 4 ${L*.49} -17 M-11 -24 Q${.37*L} -19 ${.52*L} -7 Q${.32*L} -23 -11 -24`
+  ]
+}
+function lower(H){
+  return [
+    `M${H} -24 Q${H*.55} -35 2 -32 C-22 -32 -32 -24 -33 -5 Q-32 31 -6 33 Q${H*.37} 42 ${H+2} 26 L${H+6} 0Z`,
+    `M-29 -12 Q-24 23 ${H*.73} 19 L${H-1} 25 Q${H*.35} 39 -7 31 Q-37 25 -29 -12`,
+    `M-18 -23 Q${H*.12} -34 ${H-2} -21 Q${H*.11} -28 -18 -23`,
+    `M${H+1} 5 Q${H*.37} 24 -7 15 Q${H*.43} 30 ${H+1} 5 M${H} -18 Q${H*.46} -8 ${H*.26} -1 Q${H*.55} -14 ${H} -18`
+  ]
+}
+function wrap(group,transform){
+  const inner=group.ownerDocument.createElementNS(group.namespaceURI,'g')
+  inner.setAttribute('transform',transform)
+  while(group.firstChild)inner.appendChild(group.firstChild)
+  group.appendChild(inner)
+}
+
+globalThis.fitSleeve=function(group,heroId,partName,parentWorld,rawBone,fittedBone){
+  if(!heroes.has(heroId)||!rawBone||!fittedBone)return false
+  const star=heroId==='echo'&&partName==='sleeve-star'
+  const type=star?'star':/^(arm|forearm|cuff)-(left|right)$/.exec(partName)?.[1]
+  if(!type)return false
+  const top=type==='arm',g=top?group.firstElementChild:group
+  if(!g||g.localName!=='g')return false
+  let world=parentWorld
+  // Upper arm contains the cloth transform. Lower sleeve and cuff share
+  // that transform in their parent, so leave it intact and work inside it.
+  if(top){
+    const tr=g.transform.baseVal
+    for(let i=0;i<tr.numberOfItems;i++)world=world.multiply(tr.getItem(i).matrix)
+  }
+  const inv=world.inverse()
+  const a=xy(inv,fittedBone.start),b=xy(inv,fittedBone.end)
+  const s=xy(inv,rawBone.start),t=xy(inv,rawBone.end)
+  if(![...a,...b,...s,...t].every(Number.isFinite))return false
+  if(star){
+    // Echo's embroidery sits 36% of the way from elbow to wrist.
+    wrap(g,translate(a.map((x,i)=>.64*(x-s[i])+.36*(b[i]-t[i]))))
+    return true
+  }
+  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)
+  const angle=length>1e-6?Math.atan2(dy,dx)*180/Math.PI:0
+  const transform=translate(a)+'rotate('+angle+') '
+  if(type==='cuff'){
+    // Anchor the existing cuff and its decorative paths at the new wrist.
+    wrap(g,transform+translate([length-t[0],-t[1]]))
+    return true
+  }
+  const paths=top?upper(length):lower(length-(heroId==='echo'?21:15))
+  if(g.children.length!==paths.length||[...g.children].some(el=>el.localName!=='path'))return false
+  paths.forEach((d,i)=>g.children[i].setAttribute('d',d))
+  wrap(g,transform)
+  return true
+}
+})()
+
+</script>
+<script>
+/* Rest-shape adaptation and per-part attachment in scene coordinates.
+   Projects store only validated numeric properties and a frame reference.
+   No SVG markup is read from a project. */
+;(function(){
+'use strict'
+const cache=new WeakMap()
+const identity=()=>new DOMMatrix()
+const xy=(m,p)=>[m.a*p[0]+m.c*p[1]+m.e,m.b*p[0]+m.d*p[1]+m.f]
+const differs=(a,b)=>a[0]!==b[0]||a[1]!==b[1]
+const angle=b=>Math.atan2(b.end[1]-b.start[1],b.end[0]-b.start[0])*180/Math.PI
+const length=b=>Math.hypot(b.end[1]-b.start[1],b.end[0]-b.start[0])
+const array=m=>[m.a,m.b,m.c,m.d,m.e,m.f]
+function align(raw,fit,stretch=true,tip=false){
+  const from=tip?raw.end:raw.start,to=tip?fit.end:fit.start
+  const factor=stretch&&length(raw)>.5?Math.max(.02,length(fit)/length(raw)):1
+  const turn=length(fit)<.01?angle(raw):angle(fit)
+  return identity().translate(...to).rotate(turn).scale(factor,1).rotate(-angle(raw)).translate(-from[0],-from[1])
+}
+function fitBone(raw,edited,parent,refs,follow){
+  // Free branches such as hair follow their supporting bone. A chain with
+  // a shared joint keeps its other endpoint in place (elbow between two pins).
+  const linked=refs.get(raw.id+'.start').id!==raw.id
+  const space=parent?(linked?parent.space:parent.fitMatrix):identity()
+  const bone={...edited},fit={}
+  for(const s of ['start','end']){
+    const ref=refs.get(raw.id+'.'+s)
+    bone[s]=xy(space,edited[s])
+    fit[s]=follow?.[ref.key]?bone[s]:xy(space,raw[s])
+  }
+  const fitted=differs(fit.start,raw.start)||differs(fit.end,raw.end)
+  const fitMatrix=fitted?align(raw,fit):identity()
+  return {...bone,raw,space,fit,fitMatrix,fitted}
+}
+function skin(id,name,node,parent,chain){
+  const main=chain[0]
+  if(main.fitted&&fitSleeve(node,id,name,parent,main.raw,main.fit))return [main]
+  if(!chain.some(b=>b.fitted))return chain
+  return chain.map(b=>{
+    // Hands that end a single-piece sleeve rotate at the wrist but keep
+    // their size when the sleeve changes length.
+    const tip=/^(palm|fist|hand|cuff)-/.test(name)&&b.id.startsWith('forearm-')
+    const fitting=tip?align(b.raw,b.fit,false,true):b.fitMatrix
+    return {...b,start:b.raw.start,end:b.raw.end,matrix:b.fitted?b.matrix.multiply(fitting):b.matrix}
+  })
+}
+function basis(live,id,tip=false){
+  const b=live.byID.get(id),mirror=live.mirror?-1:1
+  if(!b)return live.matrix.translate(230,230).scale(mirror,1)
+  const start=xy(b.matrix,b.fit.start),end=xy(b.matrix,b.fit.end)
+  const x=end[0]-start[0],y=end[1]-start[1]
+  const rot=Math.hypot(x,y)<.001?Math.atan2(b.matrix.b,b.matrix.a):Math.atan2(y,x)
+  const z=Math.hypot(live.matrix.a,live.matrix.b)
+  return identity().translate(...(tip?end:start)).rotate(rot*180/Math.PI).scale(z,z*mirror)
+}
+function offset(frame,setting){
+  const x=setting?.x||0,y=setting?.y||0
+  return [frame.a*x+frame.c*y,frame.b*x+frame.d*y]
+}
+function capture(scene,source,id){
+  if(cache.has(source))return cache.get(source)
+  const clip={id:scene.id,action:source.action,fixed:source.t,keys:[],count:1,bg:'transparent',points:source.points,follow:source.follow}
+  const live=Rig.render(scene,clip,0,source.pose,512,true)
+  const row=live.layers.find(r=>r.id===id)
+  if(!row)return null
+  const group=row.node.cloneNode(true)
+  group.removeAttribute('data-part');group.removeAttribute('data-joint')
+  group.setAttribute('transform',Rig.attr(Rig.svgTransform(row.node,new Map())))
+  cache.set(source,group)
+  return group
+}
+function place(scene,p,live,node,name,auto,parent){
+  const opt=p.bindings?.[name]
+  const bone=opt?.bone||auto
+  const tip=opt?.bone?!!opt.tip:/^(palm|fist|hand|cuff)-/.test(name)&&bone.startsWith('forearm-')
+  const frame=basis(live,bone,tip)
+  const shift=offset(frame,opt)
+  const info={auto,bone,frame,shift,tip}
+  live.parts.set(name,info)
+  if(!opt)return
+  const back=parent.inverse()
+  if(opt.bone){
+    const ref=capture(scene,opt.source,name)
+    if(ref){
+      const tr=frame.translate(opt.x,opt.y).multiply(new DOMMatrix(opt.rest))
+      node.replaceChildren(ref.cloneNode(true))
+      node.setAttribute('transform',Rig.attr(back.multiply(tr)))
+      node.setAttribute('data-joint',bone)
+      return
+    }
+  }
+  if(shift[0]||shift[1]){
+    const delta=back.multiply(identity().translate(...shift)).multiply(parent)
+    node.setAttribute('transform',Rig.attr(delta)+' '+(node.getAttribute('transform')||''))
+  }
+}
+function reset(p,id){
+  if(!p.bindings)return
+  delete p.bindings[id]
+  if(!Object.keys(p.bindings).length)delete p.bindings
+}
+function move(p,id,info,x,y){
+  const inv=info.frame.inverse()
+  const round=v=>Motion.limit(+v.toFixed(5),-8192,8192)
+  const u=round(inv.a*x+inv.c*y),v=round(inv.b*x+inv.d*y)
+  const previous=p.bindings?.[id]
+  if(!u&&!v&&!previous?.bone)return reset(p,id)
+  ;(p.bindings??={})[id]={...previous,x:u,y:v}
+}
+function attach(p,live,at,id,bone,tip=false){
+  const prev=p.bindings?.[id],info=live.parts.get(id)
+  if(bone==='auto'){
+    if(!prev?.bone)return
+    reset(p,id)
+    if(prev.prior)(p.bindings??={})[id]={...prev.prior}
+    return
+  }
+  if(prev?.bone===bone&&!!prev.tip===tip)return
+  const source=prev?.source||Motion.plain({action:p.action,t:p.fixed??at/p.count,pose:Motion.sample(p,at),points:p.points,follow:p.follow})
+  const current=prev?.bone?info.frame.translate(prev.x,prev.y).multiply(new DOMMatrix(prev.rest)):identity().translate(...info.shift)
+  const rest=array(basis(live,bone,tip).inverse().multiply(current))
+  const prior=prev?.bone?prev.prior:prev
+  const entry={bone,x:0,y:0,rest,source}
+  if(tip)entry.tip=true
+  if(prior)entry.prior={x:prior.x,y:prior.y}
+  ;(p.bindings??={})[id]=entry
+}
+globalThis.Binding={fitBone,skin,place,move,attach,reset}
+})()
 
 </script>
 <script>
@@ -4934,11 +5283,24 @@ const show=n=>+n.toFixed(2)
 const ends={start:'Начало',end:'Конец'}
 globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
   let side='start',part=null,keyed=false,drag=null,makeVisible=false
+  let followDefault=true,pointChoice=null
   const point=()=>{
     const {live,selected}=state()
     return Points.describe(live,selected,side)
   }
   function activeSide(which){side=which}
+  function withArt(){
+    const {p}=state(),key=point().key
+    if(p.points?.[key])return !!p.follow?.[key]
+    return pointChoice===key?followDefault:true
+  }
+  for(const [id,value] of [['withArt',true],['axisOnly',false]])click(id,()=>{
+    stop()
+    const key=point().key
+    followDefault=value
+    pointChoice=key
+    adjust(()=>Points.follow(state().p,key,value))
+  })
   function selectPoint(id,which){
     stop();select(id);side=which;refresh()
   }
@@ -4956,7 +5318,7 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
         if(!nodes.has(k)||on)nodes.set(k,{id,s,pos:s==='start'?b.base:b.tip})
       }
     }
-    if(p.points?.[active.key]){
+    if(p.points?.[active.key]&&!p.follow?.[active.key]){
       guide='<path d="M'+active.original+' L'+active.pos+'" stroke="#803931" stroke-width="1.7" stroke-dasharray="3 4"/><circle cx="'+active.original[0]+'" cy="'+active.original[1]+'" r="4" fill="none" stroke="#803931" stroke-width="1.6"/>'
     }
     let chosen=''
@@ -4980,6 +5342,7 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
     }
     set('boneSelect',selected)
     const handle=point()
+    press($('withArt'),withArt());press($('axisOnly'),!withArt())
     for(const k in ends)press($(k+'Point'),side===k)
     set('pointX',show(handle.pos[0]));set('pointY',show(handle.pos[1]))
     $('resetPoint').disabled=!p.points?.[handle.key]
@@ -4996,7 +5359,7 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
         return b
       }))
     }
-    $('pointInfo').textContent=handle.links.length>1?'Общая точка двигается у всех связанных костей.':side==='start'?'Перенесите точку, вокруг которой вращается деталь.':'Эта точка задаёт длину и направление кости. Она служит ручкой для поворота.'
+    $('pointInfo').textContent=withArt()?'Рисунок следует за точкой. Для смены привязки откройте «Детали».':'Меняется ось вращения. Нажмите «С рисунком», чтобы подогнать детали.'
   }
   on('boneSelect','change',e=>selectPoint(e.target.value,'start'))
   for(const s in ends)click(s+'Point',()=>selectPoint(state().selected,s))
@@ -5006,11 +5369,11 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
     adjust(()=>{
       const h=point(),xy=h.pos.slice()
       xy[i]=Motion.limit(v,-2048,2048)
-      h.move(state().p,...xy)
+      h.move(state().p,...xy,withArt())
     })
   })
   click('resetPoint',()=>adjust(()=>Points.clear(state().p,point().key)))
-  click('clearRig',()=>adjust(()=>{delete state().p.points}))
+  click('clearRig',()=>adjust(()=>{delete state().p.points;delete state().p.follow;pointChoice=null}))
   click('tryPose',()=>{
     if(side==='end'){
       const child=point().links.find(x=>x.side==='start')
@@ -5023,6 +5386,132 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
     const {live}=state()
     return live.layers.find(x=>x.id===part)
   }
+  function pick(id){
+    const {live}=state()
+    if(!live.parts.has(id))return
+    part=id;makeVisible=true
+  }
+  function choosePart(){
+    const {live,selected}=state()
+    if(live.parts.has(part)&&!live.parts.get(part).hidden)return part
+    const rows=live.layers.filter(r=>!live.parts.get(r.id).hidden)
+    const layer=rows.find(r=>r.id===selected)||rows.find(r=>live.parts.get(r.id).bone===selected)||rows[0]
+    if(layer)pick(layer.id)
+    return part
+  }
+  click('showParts',()=>{
+    stop()
+    const {live,selected}=state()
+    const links=point().links.map(x=>x.id)
+    const rows=live.layers.filter(r=>!live.parts.get(r.id).hidden)
+    const row=rows.find(r=>live.parts.get(r.id).bone===selected)||
+      rows.find(r=>links.includes(live.parts.get(r.id).bone))||
+      rows.find(r=>live.parts.get(r.id).chain?.includes(selected))
+    if(row)pick(row.id)
+    else toast('Выберите деталь и назначьте ей кость')
+    $('partsMode').click()
+  })
+  click('showBone',()=>{
+    const {live}=state()
+    const id=live.parts.get(part)?.bone
+    if(!live.byID.has(id))return
+    select(id);side=live.parts.get(part).tip?'end':'start';$('rigMode').click()
+  })
+  function center(el){
+    const node=markedLayer()?.node
+    if(!node)return
+    const box=node.getBBox(),view=el.getScreenCTM(),ctm=node.getScreenCTM()
+    if(!view||!ctm)return
+    return Rig.getXY(view.inverse().multiply(ctm),[box.x+box.width/2,box.y+box.height/2])
+  }
+  function partHandles(el){
+    const {live}=state()
+    const info=live.parts.get(choosePart())
+    const xy=center(el)
+    if(!info||info.hidden||!xy)return
+    const b=live.byID.get(info.bone)
+    const pin=b&&(info.tip?b.tip:b.base)
+    let line=''
+    if(b)line='<g fill="none" stroke-linecap="round"><path d="M'+xy+' L'+pin+'" stroke="#43333c" stroke-dasharray="3 5" stroke-width="1.7"/><path d="M'+b.base+' L'+b.tip+'" stroke="#3a2a3a" stroke-width="5"/><path d="M'+b.base+' L'+b.tip+'" stroke="#64e3c9" stroke-width="2.8"/><circle cx="'+pin[0]+'" cy="'+pin[1]+'" r="5" stroke="#382435" stroke-width="2" fill="#ffefb0"/></g>'
+    el.innerHTML=line+'<g data-grab="part" transform="translate('+xy+')"><title>Переместить выбранную деталь</title><circle r="12" fill="transparent"/><circle r="8" fill="#f57b3d" stroke="#fff9ee" stroke-width="2"/><path d="M-4 0H4M0 -4V4" stroke="#3d2430" stroke-width="2" stroke-linecap="round"/></g>'
+  }
+  function partsPanel(){
+    const {p,live}=state()
+    const info=live.parts.get(choosePart())
+    if(!info)return
+    const rows=live.layers.filter(r=>!live.parts.get(r.id).hidden).reverse()
+    const list=$('partsList'),signature=p.id+'-'+rows.map(x=>x.id).join(',')
+    if(list.dataset.list!==signature){
+      list.dataset.list=signature
+      list.replaceChildren(...rows.map(r=>{
+        const btn=document.createElement('button')
+        btn.dataset.part=r.id
+        const title=document.createElement('span')
+        title.textContent=partName(p.id,r.id)
+        btn.append(title,document.createElement('small'))
+        btn.onclick=()=>{stop();pick(r.id);refresh()}
+        return btn
+      }))
+      makeVisible=true
+    }
+    rows.forEach((r,j)=>{
+      const b=list.children[j],item=live.parts.get(r.id)
+      press(b,r.id===part)
+      b.lastChild.textContent=item.bone==='root'?'Без кости':Rig.label(item.bone)
+      b.title=partName(p.id,r.id)+' · '+b.lastChild.textContent
+      b.classList.toggle('changed',!!p.bindings?.[r.id])
+      r.node.classList.toggle('picked',r.id===part)
+      if(r.id===part&&makeVisible){
+        if(b.offsetTop<list.scrollTop)list.scrollTop=b.offsetTop
+        if(b.offsetTop+b.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=b.offsetTop+b.offsetHeight-list.clientHeight
+      }
+    })
+    makeVisible=false
+    const menu=$('bindBone'),ids=[...live.byID.keys()]
+    if(!ids.includes(info.bone)&&info.bone!=='root')ids.push(info.bone)
+    const tag=info.auto+':'+ids.join(',')
+    if(menu.dataset.list!==tag){
+      menu.dataset.list=tag
+      menu.replaceChildren(new Option('Авто · '+Rig.label(info.auto),'auto'),new Option('Без кости','root'),...ids.map(id=>new Option(Rig.label(id),id)))
+    }
+    $('partCount').textContent=rows.length
+    $('partTitle').textContent=partName(p.id,part)
+    const custom=p.bindings?.[part]
+    $('anchorEnds').hidden=!custom?.bone||!live.byID.has(info.bone)
+    press($('bindStart'),!info.tip);press($('bindEnd'),info.tip)
+    set('bindBone',custom?.bone||'auto')
+    set('partX',show(info.shift[0]));set('partY',show(info.shift[1]))
+    $('zeroPart').disabled=!custom?.x&&!custom?.y
+    $('resetPart').disabled=!custom
+    $('resetParts').disabled=!p.bindings
+    $('showBone').disabled=!live.byID.has(info.bone)
+    $('bindInfo').textContent=!custom?.bone?'Авто сохраняет исходное движение детали.':info.bone==='root'?'Деталь следует за всем героем.':live.byID.has(info.bone)?'Кость ведёт деталь в форме выбранного кадра.':'В этой позе кость отсутствует.'
+  }
+  on('bindBone','change',e=>{
+    const id=e.target.value
+    adjust(()=>{const {p,live,at}=state();Binding.attach(p,live,at,part,id)})
+  })
+  for(const [id,tip] of [['bindStart',false],['bindEnd',true]])click(id,()=>adjust(()=>{
+    const {p,live,at}=state()
+    Binding.attach(p,live,at,part,live.parts.get(part).bone,tip)
+  }))
+  click('snapPart',()=>adjust(()=>{
+    const {p,live}=state(),info=live.parts.get(part),b=live.byID.get(info.bone)
+    const pos=center($('handles')),pin=info.tip?b.tip:b.base
+    Binding.move(p,part,info,...info.shift.map((n,i)=>n+pin[i]-pos[i]))
+  }))
+  for(const [i,id] of ['partX','partY'].entries())on(id,'change',e=>{
+    const v=e.target.valueAsNumber
+    if(!Number.isFinite(v))return refresh()
+    adjust(()=>{
+      const {p,live}=state(),info=live.parts.get(part)
+      const pos=info.shift.slice();pos[i]=Motion.limit(v,-2048,2048)
+      Binding.move(p,part,info,...pos)
+    })
+  })
+  click('resetPart',()=>adjust(()=>Binding.reset(state().p,part)))
+  click('resetParts',()=>adjust(()=>{delete state().p.bindings}))
+  click('zeroPart',()=>adjust(()=>Binding.move(state().p,part,state().live.parts.get(part),0,0)))
   function selectLayer(id,scroll=true){
     stop()
     if(!state().live.layers.some(x=>x.id===id))return
@@ -5166,20 +5655,22 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
   })
   function view(){
     const {mode}=state()
-    $('posePanel').hidden=mode==='rig'||mode==='layers'
+    $('posePanel').hidden=mode==='rig'||mode==='layers'||mode==='parts'
     $('rigPanel').hidden=mode!=='rig'
+    $('partsPanel').hidden=mode!=='parts'
     $('layersPanel').hidden=mode!=='layers'
     $('board').dataset.mode=mode
   }
   function controls(){
     const {mode}=state()
     if(mode==='rig')rigPanel()
+    if(mode==='parts')partsPanel()
     if(mode==='layers')layerPanel()
   }
   function reset(){
-    side='start';part=null;keyed=false;makeVisible=true
+    side='start';part=null;keyed=false;makeVisible=true;pointChoice=null
   }
-  return {view,controls,drawPoints,activeSide,point,reset}
+  return {view,controls,drawPoints,activeSide,point,reset,withArt,partHandles,pick,choosePart}
 }
 })()
 
@@ -5206,7 +5697,7 @@ const click=(id,fn)=>listen(id,'click',fn)
 const pressed=(el,state)=>el.setAttribute('aria-pressed',String(state))
 const fmt=n=>Number(n.toFixed(2))
 const val=(id,v)=>{if($(id).value!==String(v))$(id).value=v}
-const modes=['pose','rig','layers','move','view']
+const modes=['pose','rig','parts','layers','move','view']
 const editing=installEditing({state:()=>({p,live,selected,at,mode}),select:id=>selected=id,adjust,refresh,stop,toast})
 function slider(id,v){
  const el=$(id);val(id,v)
@@ -5286,6 +5777,7 @@ function paintHandles(){
  el.replaceChildren()
  el.style.cursor=mode==='view'||playing?'default':mode==='rig'?'crosshair':'grab'
  if(playing||mode==='view'||mode==='layers')return
+ if(mode==='parts')return editing.partHandles(el)
  if(mode==='rig')return editing.drawPoints(el)
  let lines='',dots='',chosen=''
  const [x,y]=live.center
@@ -5322,8 +5814,9 @@ function draw(){
  val('frame',at+1)
  for(const node of $('keys').children)node.classList.toggle('active',Number(node.dataset.at)===at)
  $('tip').textContent=playing?'Просмотр · '+(at/p.fps).toLocaleString('ru',{maximumFractionDigits:2})+' с':
- mode==='rig'?'Тяните за точку, чтобы изменить скелет':
- mode==='layers'?'Нажмите на деталь или перетащите слой в списке':
+ mode==='rig'?'Перетащите точку или откройте «Детали» для привязки':
+ mode==='parts'?'Тяните за рисунок или оранжевую метку детали':
+ mode==='layers'?'Тяните деталь на сцене или слой в списке':
  mode==='pose'?'Тяните за суставы для поворота, за ромб — для переноса':mode==='move'?'Перетащите героя по сцене':'Просмотр без скелета'
 }
 function controls(){
@@ -5346,7 +5839,7 @@ function controls(){
  $('paste').disabled=!copyBuffer
  $('add').title=keyAt()&&!keyAt().depthOnly?'В этом кадре уже есть ключ позы':'Запомнить позу · K'
  $('keyCount').textContent='Ключей: '+p.keys.length+'  ·  '+(keyAt()?.depthOnly?'Ключ Z':keyAt()?.depth?'Поза и Z':keyAt()?'Ключевой кадр':'Между ключами')
- $('note').textContent=mode==='rig'?'Правки скелета действуют на весь клип':mode==='layers'?'Зелёная метка под ключом показывает смену Z':'Правки позы создают ключ автоматически'
+ $('note').textContent=mode==='rig'?'Правки скелета действуют на весь клип':mode==='parts'?'Привязка и смещение действуют на весь клип':mode==='layers'?'Зелёная метка под ключом показывает смену Z':'Правки позы создают ключ автоматически'
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
  editing.controls()
 }
@@ -5467,8 +5960,33 @@ function coords(e){
  return [(e.clientX-r.left)*460/r.width,(e.clientY-r.top)*460/r.height]
 }
 const angleAt=(pt,pivot)=>Math.atan2(pt[1]-pivot[1],pt[0]-pivot[0])*180/Math.PI
+listen('board','pointerdown',e=>{
+ if((mode!=='parts'&&mode!=='layers')||e.button!==0||gesture)return
+ const id=e.target.closest('[data-grab]')?editing.choosePart():e.target.closest('g[data-part]')?.dataset.part
+ if(!id)return
+ $('board').focus({preventScroll:true})
+ stop()
+ const info=live.parts.get(id)
+ if(!info||info.hidden)return
+ e.preventDefault()
+ editing.pick(id)
+ gesture={pointer:e.pointerId,part:id,start:coords(e),from:snap(),info}
+ $('board').setPointerCapture(e.pointerId)
+ paintHandles();controls()
+})
+listen('board','pointermove',e=>{
+ const g=gesture
+ if(!g?.part||e.pointerId!==g.pointer)return
+ const pt=coords(e),dx=pt[0]-g.start[0],dy=pt[1]-g.start[1]
+ if(!g.moved&&Math.hypot(dx,dy)<.6)return
+ g.moved=true
+ let x=g.info.shift[0]+dx,y=g.info.shift[1]+dy
+ if(e.shiftKey){x=Math.round(x/5)*5;y=Math.round(y/5)*5}
+ Binding.move(p,g.part,g.info,x,y)
+ draw();controls()
+})
 listen('handles','pointerdown',e=>{
- if(e.button!==0||gesture||mode==='view'||mode==='layers')return
+ if(e.button!==0||gesture||mode==='view'||mode==='layers'||mode==='parts')return
  const target=e.target.closest('[data-id]')
  const id=mode==='move'?'root':target?.dataset.id||'root'
  if(mode==='rig'&&!target)return
@@ -5480,7 +5998,7 @@ listen('handles','pointerdown',e=>{
  if(mode==='rig'){
    editing.activeSide(target.dataset.end||'start')
    if(target.dataset.end){
-     gesture={pointer:e.pointerId,start,from:snap(),point:editing.point()}
+     gesture={pointer:e.pointerId,start,from:snap(),point:editing.point(),follow:editing.withArt()}
      $('handles').setPointerCapture(e.pointerId)
    }
    paintHandles();controls()
@@ -5492,14 +6010,14 @@ listen('handles','pointerdown',e=>{
 })
 listen('handles','pointermove',e=>{
  const g=gesture
- if(!g||g.pointer!==e.pointerId||g.track)return
+ if(!g||g.pointer!==e.pointerId||g.track||g.part)return
  const now=coords(e),dx=now[0]-g.start[0],dy=now[1]-g.start[1]
  if(!g.moved&&Math.hypot(dx,dy)<.6)return
  g.moved=true
  if(g.point){
    let x=g.point.pos[0]+dx,y=g.point.pos[1]+dy
    if(e.shiftKey){x=Math.round(x/5)*5;y=Math.round(y/5)*5}
-   g.point.move(p,x,y)
+   g.point.move(p,x,y,g.follow)
    draw();controls()
    return
  }
@@ -5521,7 +6039,7 @@ function stopDrag(e){
  if(g.moved)commit(g.from)
  refresh()
 }
-for(const id of ['handles','track']){
+for(const id of ['board','track']){
  for(const ev of ['pointerup','lostpointercapture','pointercancel'])listen(id,ev,stopDrag)
 }
 function hitTime(e){
@@ -5560,6 +6078,8 @@ for(const kind of ['snapshot','blank'])click(kind,()=>{
    p.fps=prev.fps;p.count=p.fps*2
    p.bg=prev.bg
    if(prev.points)p.points=plain(prev.points)
+   if(prev.follow)p.follow=plain(prev.follow)
+   if(prev.bindings)p.bindings=plain(prev.bindings)
    const z=capture?Motion.depthAt(prev,pos):prev.depth
    if(z&&Object.keys(z).length)p.depth=plain(z)
    if(capture)p.keys[0].pose=sample(prev,pos)

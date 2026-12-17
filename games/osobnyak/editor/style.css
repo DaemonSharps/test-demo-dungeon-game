@@ -261,3 +261,56 @@ progress{width:100%;height:12px}
  .canvasbar i svg{width:16px}
  #tip{font-size:10px}
 }
+
+/* Per-part placement and attachment. The overlay never blocks access to
+   the drawing except at the selected part's drag handle. */
+#board[data-mode=parts] #handles{pointer-events:none}
+#board[data-mode=parts] #handles [data-grab]{pointer-events:all;cursor:grab}
+#board:is([data-mode=parts],[data-mode=layers]) #art g[data-part]{pointer-events:visiblePainted;cursor:grab}
+#board:is([data-mode=parts],[data-mode=layers]) #art [opacity="0"] g[data-part]{pointer-events:none}
+#board[data-mode=parts] #art .picked{filter:drop-shadow(0 0 1.7px #ff7932) drop-shadow(0 0 .7px #ffb786)}
+#board:is([data-mode=parts],[data-mode=layers]):active{cursor:grabbing}
+#partsPanel .editBox{margin-top:10px;padding:9px 11px 11px}
+#partsPanel .bindingLabel{display:flex;font-size:12px;color:var(--sub);margin:7px 0 5px}
+#partsPanel .description{margin:8px 0 0;font-size:11.5px}
+#partsPanel .editBox button.text{padding:0 2px}
+#bindBone{font-size:12.5px}
+#resetPart{width:26px;height:26px;padding:2px;color:var(--rust)}
+#partsList{overflow:auto;contain:size;min-height:115px;position:relative;flex:1;margin:7px -5px;scrollbar-width:thin;scrollbar-color:#d6c3b9 transparent}
+#partsList button{width:100%;text-align:left;justify-content:space-between;font-size:12px;font-weight:600;height:32px;padding:0 7px;gap:6px}
+#partsList button span,#partsList button small{overflow:hidden;text-overflow:ellipsis}
+#partsList small{font-size:11px;color:var(--sub);max-width:49%;font-weight:500}
+#partsList .changed small{color:var(--teal);font-weight:600}
+#partsList .changed span:before{content:'• ';color:var(--teal)}
+#showParts{margin-top:auto;color:var(--teal)}
+#tryPose{margin:6px 0 0}
+#rigPanel #pointInfo{font-size:11.5px;margin:6px 0 9px}
+#linkedBones{max-height:92px}
+#rigPanel .editBox{padding:10px}
+#rigPanel .twoWay{margin:8px 0}
+#rigPanel .subPanel .wide{padding:8px 3px}
+#partsPanel .subPanel #showBone{color:var(--teal)}
+@media(max-height:822px) and (min-width:1001px){
+ #rigPanel .twoWay button{padding:6px 0}
+ #rigPanel .editBox{padding:8px}
+ #rigPanel #linkedBones{max-height:80px;margin-top:3px}
+ #linkedBones button{padding:5px 7px}
+ #partsPanel .editBox{margin-top:5px}
+}
+@media(max-width:1170px) and (min-width:1001px), (max-width:790px) and (min-width:721px){
+ #gizmos button:not([aria-label]) i{display:none}
+}
+@media(max-width:1000px){#partsList{min-height:180px}}
+@media(max-width:555px){
+ #gizmos button,.canvasbar>.group button{font-size:11px;padding:3px 4px;min-width:22px}
+ #gizmos button:not([aria-label]) i{display:none}
+ .canvasbar{margin:6px 4px}
+}
+@media(max-width:360px){
+ .canvasbar{gap:1px;margin:6px 1px}
+ #gizmos button,.canvasbar>.group button{padding:3px 2px;min-width:20px;font-size:10px}
+ .canvasbar>.group,.canvasbar #gizmos{padding:2px}
+}
+#anchorEnds{margin:8px 0 0}
+#anchorEnds button{font-size:11px;padding:6px 0}
+#anchorEnds #snapPart{color:var(--teal);background:var(--milk)}

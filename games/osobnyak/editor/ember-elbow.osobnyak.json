@@ -1,0 +1,38 @@
+{
+  "format": "osobnyak-animation",
+  "version": 1,
+  "id": "ember",
+  "title": "Огонёк · перенос локтя",
+  "action": "idle",
+  "count": 100,
+  "fps": 50,
+  "loop": true,
+  "bg": "#ecdfd7",
+  "fixed": 0.25,
+  "keys": [
+    {
+      "at": 0,
+      "curve": "ease",
+      "pose": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1,
+        "angles": {},
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": 0
+        }
+      }
+    }
+  ],
+  "points": {
+    "arm-right.end": [
+      61.9009,
+      -52.41503
+    ]
+  },
+  "follow": {
+    "arm-right.end": true
+  }
+}

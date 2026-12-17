@@ -45,24 +45,35 @@ function resolve(bones,offsets={},mirrored=false){
 function describe(live,id,side){
   const ref=live.refs.get(id+'.'+side)
   const owner=live.byID.get(ref.id)
-  const matrix=ref.side==='start'?owner.above:owner.matrix
+  const matrix=(ref.side==='start'?owner.above:owner.matrix).multiply(owner.space)
   const b=live.byID.get(id),pos=side==='start'?b.base:b.tip
   const original=Rig.getXY(matrix,ref.origin)
   const inverse=matrix.inverse()
-  function move(p,x,y){
+  function move(p,x,y,withArt=true){
     const [X,Y]=Rig.getXY(inverse,[x,y])
     const dx=X-ref.origin[0],dy=Y-ref.origin[1]
     const round=n=>Motion.limit(+n.toFixed(5),-4096,4096)
     const val=[round(dx*ref.u+dy*ref.v),round((dy*ref.u-dx*ref.v)*ref.sign)]
     if(Math.hypot(...val)<.0001)clear(p,ref.key)
-    else (p.points??={})[ref.key]=val
+    else {
+      ;(p.points??={})[ref.key]=val
+      follow(p,ref.key,withArt)
+    }
   }
   return {...ref,move,pos,original}
 }
 function clear(p,key){
   if(!p.points)return
   delete p.points[key]
+  follow(p,key,false)
   if(!Object.keys(p.points).length)delete p.points
 }
-globalThis.Points={resolve,describe,clear}
+function follow(p,key,active){
+  if(active&&p.points?.[key])(p.follow??={})[key]=true
+  else if(p.follow){
+    delete p.follow[key]
+    if(!Object.keys(p.follow).length)delete p.follow
+  }
+}
+globalThis.Points={resolve,describe,clear,follow}
 })()

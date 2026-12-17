@@ -48,11 +48,14 @@ function setup(original,pose,proj){
   const bindRoot=original.find(b=>b.id==='torso').start
   const mat=identity().translate(pose.x+bindRoot[0],pose.y+bindRoot[1]).scale(pose.zoom).translate(-bindRoot[0],-bindRoot[1])
   const index=new Map(bones.map(b=>[b.id,b]))
+  const rawIndex=new Map(original.map(b=>[b.id,b]))
   const byID=new Map()
   function place(id){
     if(byID.has(id))return byID.get(id)
-    const b=index.get(id)
-    const above=b.parent?place(b.parent).matrix:mat
+    const raw=rawIndex.get(id)
+    const parent=raw.parent?place(raw.parent):null
+    const b=Binding.fitBone(raw,index.get(id),parent,refs,proj.follow)
+    const above=parent?.matrix||mat
     const a=pose.angles[b.id]||0
     const [x,y]=b.start
     const matrix=a?above.translate(x,y).rotate(a).translate(-x,-y):above
@@ -61,7 +64,7 @@ function setup(original,pose,proj){
     return rec
   }
   for(const key of index.keys())place(key)
-  return {byID,refs,center:byID.get('torso').base,matrix:mat}
+  return {byID,refs,center:byID.get('torso').base,matrix:mat,parts:new Map(),mirror:proj.action==='left'}
 }
 function svgTransform(node,cache){
   if(cache.has(node))return cache.get(node)
@@ -93,13 +96,21 @@ function render(scene,proj,frame,pose,side=512,clean=false){
     const chain=bind(scene.id,name,skeleton.byID).map(v=>skeleton.byID.get(v)).filter(Boolean)
     if(!chain.length)throw Error('Missing binding for '+name)
     group.setAttribute('data-joint',chain[0].id)
-    const m=chain[0].matrix
-    const bending=chain.length>1&&chain.slice(1).some(l=>l.matrix!==m)
-    if(!bending&&m.isIdentity)continue
     const parent=svgTransform(group.parentElement,cache)
-    if(Math.abs(parent.a*parent.d-parent.b*parent.c)<1e-10)continue
-    if(bending&&globalThis.bendLayer(group,parent,chain))continue
-    group.setAttribute('transform',attr(parent.inverse().multiply(m).multiply(parent)))
+    if(Math.abs(parent.a*parent.d-parent.b*parent.c)<1e-10){
+      skeleton.parts.set(name,{auto:chain[0].id,bone:chain[0].id,frame:identity(),shift:[0,0],hidden:true})
+      continue
+    }
+    if(!proj.bindings?.[name]?.bone){
+      const fitted=Binding.skin(scene.id,name,group,parent,chain)
+      const m=fitted[0].matrix
+      const bending=fitted.length>1&&fitted.slice(1).some(l=>l.matrix!==m)
+      if(!(bending&&globalThis.bendLayer(group,parent,fitted))&&!m.isIdentity){
+        group.setAttribute('transform',attr(parent.inverse().multiply(m).multiply(parent)))
+      }
+    }
+    Binding.place(scene,proj,skeleton,group,name,chain[0].id,parent)
+    skeleton.parts.get(name).chain=chain.map(b=>b.id)
   }
   if(!clean&&proj.bg!=='transparent'){
     const rect=svg.querySelector(':scope > rect')
@@ -116,7 +127,10 @@ function render(scene,proj,frame,pose,side=512,clean=false){
     }
   }
   const layers=Depth.apply(svg,Motion.depthAt(proj,frame))
+  for(const {node,id} of layers){
+    if(node.closest('[opacity="0"]'))skeleton.parts.get(id).hidden=true
+  }
   return {...skeleton,svg,layers}
 }
-globalThis.Rig={render,label,bind,getXY}
+globalThis.Rig={render,label,bind,getXY,svgTransform,attr}
 })()

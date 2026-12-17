@@ -24,7 +24,7 @@ const characters=ids.map(id=>{
  z.item=part(`)
  return script("globalThis.osobnyak={}\n;"+src+"\n;globalThis.castScenes['"+id+"']=globalThis.osobnyak.scene")
 }).join('\n')
-const js=['icons.js','rig.js','motion.js','points.js','warp.js','depth.js','part-names.js','gif.js','export.js','editing.js','app.js'].map(x=>script(read(x))).join('\n')
+const js=['icons.js','rig.js','motion.js','points.js','warp.js','sleeve-fit.js','binding.js','depth.js','part-names.js','gif.js','export.js','editing.js','app.js'].map(x=>script(read(x))).join('\n')
 const setup=script('globalThis.castScenes={};globalThis.initialHero='+JSON.stringify(ids[0])+';')
 const html=read('shell.html.in')
  .replace('/*STYLE*/',()=>read('style.css'))

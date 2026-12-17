@@ -10,11 +10,24 @@ const show=n=>+n.toFixed(2)
 const ends={start:'Начало',end:'Конец'}
 globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
   let side='start',part=null,keyed=false,drag=null,makeVisible=false
+  let followDefault=true,pointChoice=null
   const point=()=>{
     const {live,selected}=state()
     return Points.describe(live,selected,side)
   }
   function activeSide(which){side=which}
+  function withArt(){
+    const {p}=state(),key=point().key
+    if(p.points?.[key])return !!p.follow?.[key]
+    return pointChoice===key?followDefault:true
+  }
+  for(const [id,value] of [['withArt',true],['axisOnly',false]])click(id,()=>{
+    stop()
+    const key=point().key
+    followDefault=value
+    pointChoice=key
+    adjust(()=>Points.follow(state().p,key,value))
+  })
   function selectPoint(id,which){
     stop();select(id);side=which;refresh()
   }
@@ -32,7 +45,7 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
         if(!nodes.has(k)||on)nodes.set(k,{id,s,pos:s==='start'?b.base:b.tip})
       }
     }
-    if(p.points?.[active.key]){
+    if(p.points?.[active.key]&&!p.follow?.[active.key]){
       guide='<path d="M'+active.original+' L'+active.pos+'" stroke="#803931" stroke-width="1.7" stroke-dasharray="3 4"/><circle cx="'+active.original[0]+'" cy="'+active.original[1]+'" r="4" fill="none" stroke="#803931" stroke-width="1.6"/>'
     }
     let chosen=''
@@ -56,6 +69,7 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
     }
     set('boneSelect',selected)
     const handle=point()
+    press($('withArt'),withArt());press($('axisOnly'),!withArt())
     for(const k in ends)press($(k+'Point'),side===k)
     set('pointX',show(handle.pos[0]));set('pointY',show(handle.pos[1]))
     $('resetPoint').disabled=!p.points?.[handle.key]
@@ -72,7 +86,7 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
         return b
       }))
     }
-    $('pointInfo').textContent=handle.links.length>1?'Общая точка двигается у всех связанных костей.':side==='start'?'Перенесите точку, вокруг которой вращается деталь.':'Эта точка задаёт длину и направление кости. Она служит ручкой для поворота.'
+    $('pointInfo').textContent=withArt()?'Рисунок следует за точкой. Для смены привязки откройте «Детали».':'Меняется ось вращения. Нажмите «С рисунком», чтобы подогнать детали.'
   }
   on('boneSelect','change',e=>selectPoint(e.target.value,'start'))
   for(const s in ends)click(s+'Point',()=>selectPoint(state().selected,s))
@@ -82,11 +96,11 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
     adjust(()=>{
       const h=point(),xy=h.pos.slice()
       xy[i]=Motion.limit(v,-2048,2048)
-      h.move(state().p,...xy)
+      h.move(state().p,...xy,withArt())
     })
   })
   click('resetPoint',()=>adjust(()=>Points.clear(state().p,point().key)))
-  click('clearRig',()=>adjust(()=>{delete state().p.points}))
+  click('clearRig',()=>adjust(()=>{delete state().p.points;delete state().p.follow;pointChoice=null}))
   click('tryPose',()=>{
     if(side==='end'){
       const child=point().links.find(x=>x.side==='start')
@@ -99,6 +113,132 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
     const {live}=state()
     return live.layers.find(x=>x.id===part)
   }
+  function pick(id){
+    const {live}=state()
+    if(!live.parts.has(id))return
+    part=id;makeVisible=true
+  }
+  function choosePart(){
+    const {live,selected}=state()
+    if(live.parts.has(part)&&!live.parts.get(part).hidden)return part
+    const rows=live.layers.filter(r=>!live.parts.get(r.id).hidden)
+    const layer=rows.find(r=>r.id===selected)||rows.find(r=>live.parts.get(r.id).bone===selected)||rows[0]
+    if(layer)pick(layer.id)
+    return part
+  }
+  click('showParts',()=>{
+    stop()
+    const {live,selected}=state()
+    const links=point().links.map(x=>x.id)
+    const rows=live.layers.filter(r=>!live.parts.get(r.id).hidden)
+    const row=rows.find(r=>live.parts.get(r.id).bone===selected)||
+      rows.find(r=>links.includes(live.parts.get(r.id).bone))||
+      rows.find(r=>live.parts.get(r.id).chain?.includes(selected))
+    if(row)pick(row.id)
+    else toast('Выберите деталь и назначьте ей кость')
+    $('partsMode').click()
+  })
+  click('showBone',()=>{
+    const {live}=state()
+    const id=live.parts.get(part)?.bone
+    if(!live.byID.has(id))return
+    select(id);side=live.parts.get(part).tip?'end':'start';$('rigMode').click()
+  })
+  function center(el){
+    const node=markedLayer()?.node
+    if(!node)return
+    const box=node.getBBox(),view=el.getScreenCTM(),ctm=node.getScreenCTM()
+    if(!view||!ctm)return
+    return Rig.getXY(view.inverse().multiply(ctm),[box.x+box.width/2,box.y+box.height/2])
+  }
+  function partHandles(el){
+    const {live}=state()
+    const info=live.parts.get(choosePart())
+    const xy=center(el)
+    if(!info||info.hidden||!xy)return
+    const b=live.byID.get(info.bone)
+    const pin=b&&(info.tip?b.tip:b.base)
+    let line=''
+    if(b)line='<g fill="none" stroke-linecap="round"><path d="M'+xy+' L'+pin+'" stroke="#43333c" stroke-dasharray="3 5" stroke-width="1.7"/><path d="M'+b.base+' L'+b.tip+'" stroke="#3a2a3a" stroke-width="5"/><path d="M'+b.base+' L'+b.tip+'" stroke="#64e3c9" stroke-width="2.8"/><circle cx="'+pin[0]+'" cy="'+pin[1]+'" r="5" stroke="#382435" stroke-width="2" fill="#ffefb0"/></g>'
+    el.innerHTML=line+'<g data-grab="part" transform="translate('+xy+')"><title>Переместить выбранную деталь</title><circle r="12" fill="transparent"/><circle r="8" fill="#f57b3d" stroke="#fff9ee" stroke-width="2"/><path d="M-4 0H4M0 -4V4" stroke="#3d2430" stroke-width="2" stroke-linecap="round"/></g>'
+  }
+  function partsPanel(){
+    const {p,live}=state()
+    const info=live.parts.get(choosePart())
+    if(!info)return
+    const rows=live.layers.filter(r=>!live.parts.get(r.id).hidden).reverse()
+    const list=$('partsList'),signature=p.id+'-'+rows.map(x=>x.id).join(',')
+    if(list.dataset.list!==signature){
+      list.dataset.list=signature
+      list.replaceChildren(...rows.map(r=>{
+        const btn=document.createElement('button')
+        btn.dataset.part=r.id
+        const title=document.createElement('span')
+        title.textContent=partName(p.id,r.id)
+        btn.append(title,document.createElement('small'))
+        btn.onclick=()=>{stop();pick(r.id);refresh()}
+        return btn
+      }))
+      makeVisible=true
+    }
+    rows.forEach((r,j)=>{
+      const b=list.children[j],item=live.parts.get(r.id)
+      press(b,r.id===part)
+      b.lastChild.textContent=item.bone==='root'?'Без кости':Rig.label(item.bone)
+      b.title=partName(p.id,r.id)+' · '+b.lastChild.textContent
+      b.classList.toggle('changed',!!p.bindings?.[r.id])
+      r.node.classList.toggle('picked',r.id===part)
+      if(r.id===part&&makeVisible){
+        if(b.offsetTop<list.scrollTop)list.scrollTop=b.offsetTop
+        if(b.offsetTop+b.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=b.offsetTop+b.offsetHeight-list.clientHeight
+      }
+    })
+    makeVisible=false
+    const menu=$('bindBone'),ids=[...live.byID.keys()]
+    if(!ids.includes(info.bone)&&info.bone!=='root')ids.push(info.bone)
+    const tag=info.auto+':'+ids.join(',')
+    if(menu.dataset.list!==tag){
+      menu.dataset.list=tag
+      menu.replaceChildren(new Option('Авто · '+Rig.label(info.auto),'auto'),new Option('Без кости','root'),...ids.map(id=>new Option(Rig.label(id),id)))
+    }
+    $('partCount').textContent=rows.length
+    $('partTitle').textContent=partName(p.id,part)
+    const custom=p.bindings?.[part]
+    $('anchorEnds').hidden=!custom?.bone||!live.byID.has(info.bone)
+    press($('bindStart'),!info.tip);press($('bindEnd'),info.tip)
+    set('bindBone',custom?.bone||'auto')
+    set('partX',show(info.shift[0]));set('partY',show(info.shift[1]))
+    $('zeroPart').disabled=!custom?.x&&!custom?.y
+    $('resetPart').disabled=!custom
+    $('resetParts').disabled=!p.bindings
+    $('showBone').disabled=!live.byID.has(info.bone)
+    $('bindInfo').textContent=!custom?.bone?'Авто сохраняет исходное движение детали.':info.bone==='root'?'Деталь следует за всем героем.':live.byID.has(info.bone)?'Кость ведёт деталь в форме выбранного кадра.':'В этой позе кость отсутствует.'
+  }
+  on('bindBone','change',e=>{
+    const id=e.target.value
+    adjust(()=>{const {p,live,at}=state();Binding.attach(p,live,at,part,id)})
+  })
+  for(const [id,tip] of [['bindStart',false],['bindEnd',true]])click(id,()=>adjust(()=>{
+    const {p,live,at}=state()
+    Binding.attach(p,live,at,part,live.parts.get(part).bone,tip)
+  }))
+  click('snapPart',()=>adjust(()=>{
+    const {p,live}=state(),info=live.parts.get(part),b=live.byID.get(info.bone)
+    const pos=center($('handles')),pin=info.tip?b.tip:b.base
+    Binding.move(p,part,info,...info.shift.map((n,i)=>n+pin[i]-pos[i]))
+  }))
+  for(const [i,id] of ['partX','partY'].entries())on(id,'change',e=>{
+    const v=e.target.valueAsNumber
+    if(!Number.isFinite(v))return refresh()
+    adjust(()=>{
+      const {p,live}=state(),info=live.parts.get(part)
+      const pos=info.shift.slice();pos[i]=Motion.limit(v,-2048,2048)
+      Binding.move(p,part,info,...pos)
+    })
+  })
+  click('resetPart',()=>adjust(()=>Binding.reset(state().p,part)))
+  click('resetParts',()=>adjust(()=>{delete state().p.bindings}))
+  click('zeroPart',()=>adjust(()=>Binding.move(state().p,part,state().live.parts.get(part),0,0)))
   function selectLayer(id,scroll=true){
     stop()
     if(!state().live.layers.some(x=>x.id===id))return
@@ -242,19 +382,21 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
   })
   function view(){
     const {mode}=state()
-    $('posePanel').hidden=mode==='rig'||mode==='layers'
+    $('posePanel').hidden=mode==='rig'||mode==='layers'||mode==='parts'
     $('rigPanel').hidden=mode!=='rig'
+    $('partsPanel').hidden=mode!=='parts'
     $('layersPanel').hidden=mode!=='layers'
     $('board').dataset.mode=mode
   }
   function controls(){
     const {mode}=state()
     if(mode==='rig')rigPanel()
+    if(mode==='parts')partsPanel()
     if(mode==='layers')layerPanel()
   }
   function reset(){
-    side='start';part=null;keyed=false;makeVisible=true
+    side='start';part=null;keyed=false;makeVisible=true;pointChoice=null
   }
-  return {view,controls,drawPoints,activeSide,point,reset}
+  return {view,controls,drawPoints,activeSide,point,reset,withArt,partHandles,pick,choosePart}
 }
 })()

@@ -33,6 +33,7 @@
    <div class="switch" id="gizmos">
     <button id="poseMode" aria-pressed="true" title="Поворачивать кости"><i data-icon="joint"></i>Поза</button>
     <button id="rigMode" title="Редактировать точки скелета"><i data-icon="points"></i>Скелет</button>
+    <button id="partsMode" title="Перемещать детали и менять их привязку к костям"><i data-icon="parts"></i>Детали</button>
     <button id="layersMode" title="Настроить порядок наложения"><i data-icon="layers"></i>Слои Z</button>
     <button id="moveMode" title="Перемещать персонажа" aria-label="Перемещать персонажа"><i data-icon="move"></i></button>
     <button id="viewMode" title="Без скелета" aria-label="Без скелета"><i data-icon="eye"></i></button>
@@ -73,7 +74,7 @@
  <aside class="editPanel" id="rigPanel" hidden>
   <div class="editHead">
    <div class="line"><h2>Скелет</h2><button class="text" id="clearRig" title="Вернуть все точки в исходное положение">Сбросить всё</button></div>
-   <p class="description">Точки скелета задают центры вращения для всей анимации.</p>
+   <div class="twoWay"><button id="withArt" title="Подогнать форму деталей под точку">С рисунком</button><button id="axisOnly" title="Менять только ось вращения">Только ось</button></div>
    <div class="editBox">
     <select id="boneSelect" aria-label="Кость скелета"></select>
     <div class="twoWay"><button id="startPoint" title="Центр вращения кости">Начало</button><button id="endPoint" title="Конечная точка кости">Конец</button></div>
@@ -88,7 +89,30 @@
    <div class="line"><h3>Связанные кости</h3><span class="badge" id="linkedCount"></span></div>
    <div id="linkedBones"></div>
    <p class="description" id="pointInfo"></p>
+   <button id="showParts" class="wide"><i data-icon="chain"></i>Привязки деталей</button>
    <button id="tryPose" class="wide"><i data-icon="joint"></i>Проверить в позе</button>
+  </div>
+ </aside>
+ <aside class="editPanel" id="partsPanel" hidden>
+  <div class="editHead">
+   <div class="line"><h2>Детали</h2><button class="text" id="resetParts" title="Сбросить привязки и смещения всех деталей">Сбросить всё</button></div>
+   <div class="editBox">
+    <div class="line"><h3 id="partTitle"></h3><button class="icon" id="resetPart" title="Исходная привязка и положение" aria-label="Вернуть деталь"><i data-icon="reset"></i></button></div>
+    <label class="bindingLabel" for="bindBone">Привязка к кости</label>
+    <select id="bindBone" aria-label="Привязка к кости"></select>
+    <div class="twoWay" id="anchorEnds" hidden><button id="bindStart" title="Привязать к началу кости">Начало</button><button id="bindEnd" title="Привязать к концу кости">Конец</button><button id="snapPart" title="Совместить центр детали с суставом">К точке</button></div>
+    <div class="line bindingLabel"><span>Смещение на сцене</span><button class="text" id="zeroPart" title="Обнулить смещение">Обнулить</button></div>
+    <div class="coordinates">
+     <label class="tag">X <input type="number" step="0.1" id="partX" aria-label="Смещение детали по X"></label>
+     <label class="tag">Y <input type="number" step="0.1" id="partY" aria-label="Смещение детали по Y"></label>
+    </div>
+    <div class="description" id="bindInfo"></div>
+   </div>
+  </div>
+  <div class="subPanel">
+   <div class="line"><h3>Детали в кадре</h3><span class="badge" id="partCount"></span></div>
+   <div id="partsList" aria-label="Выбрать деталь"></div>
+   <button class="wide" id="showBone"><i data-icon="points"></i>К точкам кости</button>
   </div>
  </aside>
  <aside class="editPanel" id="layersPanel" hidden>
@@ -163,7 +187,8 @@
   <li>Переместите красную линию на другой кадр и измените позу. Ромбики ключей можно перетаскивать по времени.</li>
   <li>Пробел запускает просмотр. Для плавного повтора включите зацикливание. Выберите «Экспорт GIF» и нажмите «Создать GIF».</li>
  </ol>
- <p>В режиме «Скелет» передвигайте точки мышью или задавайте X и Y. Начало кости определяет центр её поворота. Вернитесь в «Позу», чтобы проверить движение.</p>
+ <p>В «Скелете» режим «С рисунком» подгоняет детали к суставам. Для старого проекта выберите уже смещённую точку и нажмите «С рисунком». «Только ось» перемещает центр вращения.</p>
+ <p>В «Деталях» тяните за сам рисунок. Скрытую деталь можно выбрать из списка и потянуть за оранжевую метку. Назначьте кость в списке привязок или выберите «Без кости». «Авто» возвращает штатную связь.</p>
  <p>В «Слоях Z» нажмите на деталь рисунка или выберите её из списка. Чем больше Z, тем ближе деталь. «Весь клип» заменяет все правки Z этой детали. «С кадра» меняет порядок до следующего ключа Z этой детали.</p>
  <p>«Закрепить позу» останавливает движение основы. Ваши ключи продолжают работать. «Сохранить» скачивает проект вместе со скелетом и слоями.</p>
  <p>← → &nbsp; кадр &nbsp;·&nbsp; ⇧ ← → &nbsp; ключ &nbsp;·&nbsp; K &nbsp; поставить ключ<br>Ctrl + C / V &nbsp; копировать и вставить правки позы</p>
