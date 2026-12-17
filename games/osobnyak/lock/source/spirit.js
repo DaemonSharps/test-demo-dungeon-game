@@ -35,17 +35,28 @@ function tail(z,x,y,h,c,width=1){
  const {a,r,rise,dip,rock,d,reach}=z
  const scale=h/80,base=T(x,y)+R(-2+6*sin(a-1)+d*9*rock,0,0)+S(width*(1-.11*r),scale*(1-.18*dip-.33*reach+.03*rise))
  let q=sin(a-.9),b=sin(a-1.6),f=sin(a-2.28),h1=cos(a-2)
- let t=r?`M-28 -18 Q-40 23 -91 ${27+10*q} C-135 ${29+9*q} -151 ${-6+25*b} -185 ${16+24*b} 
- C-211 ${35+24*b} -191 ${59+23*b+6*f} -170 ${50+23*b+6*f} C-202 ${45+23*b+7*f} -181 ${12+24*b} -155 ${33+24*b}
- C-89 ${86+24*q} 34 85 35 -7 L20 -23Z`:
- `M-32 -19 Q-36 14 ${-20+7*q} 23 C${1+7*q} 30 ${-9+11*b} ${40+3*h1} ${-29+12*b} ${43+3*h1}
- C${-66+14*b} ${50+2*h1} ${-62+24*f} ${79+3*h1} ${-19+24*f} ${81+3*h1}
- C${-44+24*f} ${71+3*h1} ${-34+14*b} ${56+3*h1} ${-11+13*b} ${56+3*h1}
- C${18+14*b} ${55+3*h1} ${57+7*q} 37 34 -14Z`
- const ends=r?[[-91,45+12*q],[-170,50+23*b+6*f]]:[[-6+7*q,44+3*h1],[-19+24*f,81+3*h1]]
- bone('tail',0,0,...ends[0],z.tr+base,'torso')
- bone('tail-tip',...ends[0],...ends[1],z.tr+base,'tail')
- return part(r?'tail-flight':'tail',G(base,P(t,c,2.7)))
+ // The inner and outer edges meet tangentially. Each piece continues
+ // under the next with a rounded cap, without an ink line through the bend.
+ const jx=r?-91:-15+12*b,jy=r?45+12*q:47+3*h1
+ const top=r?27+10*q:40+3*h1,low=r?66+14*q:56+3*h1
+ const upper=r?
+   `M${jx} ${low} C-24 ${73+9*q} 35 64 35 -7 L20 -23 L-28 -18 Q-40 23 ${jx} ${top}`:
+   `M${jx} ${low} C${18+14*b} ${55+3*h1} ${57+7*q} 37 34 -14 L-32 -19 Q-36 14 ${-20+7*q} 23 C${-1+7*q} 30 ${-4+11*b} ${38+3*h1} ${jx} ${top}`
+ const curl=r?
+   `M${jx} ${top} C-135 ${29+9*q} -151 ${-6+25*b} -185 ${16+24*b}
+   C-211 ${35+24*b} -191 ${59+23*b+6*f} -170 ${50+23*b+6*f} C-202 ${45+23*b+7*f} -181 ${12+24*b} -155 ${33+24*b}
+   Q-128 ${57+18*q} ${jx} ${low}`:
+   `M${jx} ${top} C${-60+14*b} ${46+2*h1} ${-62+24*f} ${79+3*h1} ${-19+24*f} ${81+3*h1}
+   C${-44+24*f} ${71+3*h1} ${-34+14*b} ${low} ${jx} ${low}`
+ const end=r?[-170,50+23*b+6*f]:[-19+24*f,81+3*h1]
+ bone('tail',0,0,jx,jy,z.tr+base,'torso')
+ bone('tail-tip',jx,jy,...end,z.tr+base,'tail')
+ const cap=(path,dir)=>{
+   const x=jx+dir*(low-top)*.68,y=dir>0?low:top,z=dir>0?top:low
+   return P(path+` C${x} ${y} ${x} ${z} ${jx} ${z}Z`,c)+P(path,'none',2.7)
+ }
+ const id=r?'tail-flight':'tail'
+ return G(base,part(id,cap(upper,-1))+part(id+'-end',cap(curl,1)))
 }
 function targets(z,side,ex,ey,wx,wy,length=58,dist=20,offset=0){
  let q=z.grasp

@@ -28,7 +28,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #d78
 #seek{width:100%;min-width:32px;cursor:pointer;height:5px}
 output{min-width:76px;text-align:right;font-size:13px;font-weight:650}
 .bar,.options{justify-content:space-between}
-.bar{margin:0 0 13px}
+.bar{margin:0 0 13px}.bar h3 a{color:var(--red);text-decoration:none}.bar h3 a:hover{text-decoration:underline}
 h2,h3{margin:0}
 h2{font-size:24px;letter-spacing:-.6px}
 h3{font-size:18px}
@@ -70,7 +70,7 @@ label,.options a{display:flex;align-items:center;gap:7px;cursor:pointer}
 <div class="bar"><h2>Мотылёк</h2><span id="duration"></span></div>
 <div id="moves" class="moves" aria-label="Действия"></div>
 <div class="panel">
-<div class="bar"><h3>Слои</h3><span id="stats"></span></div>
+<div class="bar"><h3><a href="parts-sheet.svg" target="_blank" rel="noopener">Раскладка ↗</a></h3><span id="stats"></span></div>
 <div id="layers" aria-label="Показать один слой"></div>
 </div>
 <div class="exports">
@@ -89,8 +89,8 @@ label,.options a{display:flex;align-items:center;gap:7px;cursor:pointer}
 'use strict'
 const {id,counts,frame}=window.osobnyak.scene
 const actions=Object.keys(counts),moves=['Покой','Влево','Вправо','Прыжок','Подбор','Танец']
-const vocabulary={"underskirt":"Нижняя юбка","leg-left":"Нога · Л","slipper-left":"Туфелька · Л","leg-right":"Нога · П","slipper-right":"Туфелька · П","skirt":"Юбка","wing-left":"Крыло · Л","wing-right":"Крыло · П","torso":"Туловище","collar":"Воротник","face":"Лицо","blush":"Румянец","eye-left":"Глаз · Л","eye-right":"Глаз · П","stitches":"Швы","antenna-left":"Усик · Л","antenna-right":"Усик · П","ribbon":"Лента","arm-left":"Плечо · Л","arm-right":"Плечо · П","bow":"Бант","pickup-star":"Звезда"}
-const index={"underskirt":["idle",0],"leg-left":["idle",0],"slipper-left":["idle",0],"leg-right":["idle",0],"slipper-right":["idle",0],"skirt":["idle",0],"wing-left":["idle",0],"wing-right":["idle",0],"torso":["idle",0],"collar":["idle",0],"face":["idle",0],"blush":["pickup",108],"eye-left":["idle",0],"eye-right":["idle",0],"stitches":["idle",0],"antenna-left":["idle",0],"antenna-right":["idle",0],"ribbon":["idle",0],"arm-left":["idle",0],"arm-right":["idle",0],"bow":["idle",0],"pickup-star":["pickup",18]}
+const vocabulary={"face":"Голова","antenna-left":"Усик · Л","antenna-right":"Усик · П","eye-left":"Глаз · Л","eye-right":"Глаз · П","blush":"Румянец","stitches":"Стежки","torso":"Корпус","collar":"Меховой воротник","bow":"Бант","ribbon":"Лента банта","arm-left":"Плечо · Л","arm-right":"Плечо · П","forearm-left":"Предплечье · Л","forearm-right":"Предплечье · П","hand-left":"Лапка · Л","hand-right":"Лапка · П","wing-left":"Крыло · Л","wing-right":"Крыло · П","skirt":"Юбка","underskirt":"Нижняя юбка","leg-left":"Бедро · Л","leg-right":"Бедро · П","shin-left":"Голень · Л","shin-right":"Голень · П","slipper-left":"Туфелька · Л","slipper-right":"Туфелька · П","pickup-star":"Звезда для подбора"}
+const index={"face":["idle",0],"antenna-left":["idle",0],"antenna-right":["idle",0],"eye-left":["idle",0],"eye-right":["idle",0],"blush":["pickup",108],"stitches":["idle",0],"torso":["idle",0],"collar":["idle",0],"bow":["idle",0],"ribbon":["idle",0],"arm-left":["idle",0],"arm-right":["idle",0],"forearm-left":["idle",0],"forearm-right":["idle",0],"hand-left":["idle",0],"hand-right":["idle",0],"wing-left":["idle",0],"wing-right":["idle",0],"skirt":["idle",0],"underskirt":["idle",0],"leg-left":["idle",0],"leg-right":["idle",0],"shin-left":["idle",0],"shin-right":["idle",0],"slipper-left":["idle",0],"slipper-right":["idle",0],"pickup-star":["pickup",18]}
 const $=key=>document.getElementById(key)
 let act='idle',pos=0,last=0,stamp=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,raw,rig,layer=''
 function controls(holder,keys,labels,callback){

@@ -8,7 +8,7 @@ const root='root'
 const names={
  root:'Весь персонаж',torso:'Корпус',head:'Голова',key:'Ключ',ear:'Ухо','ear-fold':'Сгиб уха',
  arm:'Плечо',forearm:'Предплечье',sleeve:'Плечо',hand:'Кисть',shoulder:'Ключица',hip:'Таз',
- leg:'Нога',thigh:'Бедро',shin:'Голень',foot:'Стопа',shoe:'Кроссовок',boot:'Ботинок',tie:'Галстук',coin:'Монета',
+ leg:'Бедро',thigh:'Бедро',shin:'Голень',foot:'Стопа',shoe:'Кроссовок',boot:'Ботинок',tie:'Галстук',coin:'Монета',
  'hair-front':'Чёлка','hair-back':'Волосы сзади','hair-side':'Боковая прядь',hair:'Волосы',
  'hair-tuft':'Вихор','hair-locks':'Пряди','hair-bangs':'Чёлка',thumb:'Большой палец',drawstring:'Шнурок',
  wing:'Крыло',antenna:'Усик',tip:'Кончик усика',ribbon:'Лента',tail:'Хвост','tail-tip':'Кончик хвоста',
@@ -22,19 +22,19 @@ function label(key){
 function bind(id,name,b){
   const side=name.match(/-(?:left|right)$/)?.[0]||''
   const type=name.slice(0,name.length-side.length)
-  const slot=(...keys)=>keys.filter(v=>b.has(v))
+  if(name==='headphone-star')return ['head']
   if(name==='pickup-star')return ['star']
-  if(type==='tail'||name==='tail-flight')return ['tail','tail-tip']
+  if(name==='tail'||name==='tail-flight')return ['tail']
+  if(name==='tail-end'||name==='tail-flight-end')return ['tail-tip']
   if(type==='antenna')return [name,'tip'+side]
-  if(type==='thumbs-up')return slot('hand'+side,'thumb'+side)
-  if(type==='ear'&&side&&id==='patch')return slot(name,'ear-fold'+side)
-  if(type==='trousers'||type==='pants')return ['thigh'+side,'shin'+side]
-  if(type==='folded-sleeve')return ['arm'+side,'forearm'+side]
+  if(type==='thumbs-up')return ['hand'+side]
+  if(type==='trousers'||type==='pants'||type==='sock')return ['shin'+side]
+  if(type==='folded-sleeve')return ['forearm'+side]
   if(b.has(name))return [name]
   if(type==='folded-arm'||type==='sleeve')return ['arm'+side]
   if(type==='shorts'||(type==='pocket'&&side))return ['thigh'+side]
   if(type==='hand'||['fist','palm','paw','pointing-hand','folded-hand','pocket-hand'].includes(type))return [b.has('hand'+side)?'hand'+side:'forearm'+side]
-  if(type==='cuff')return [id==='ace'?'hand'+side:'forearm'+side]
+  if(type==='cuff')return ['forearm'+side]
   if(type==='shoe'||type==='slipper')return ['foot'+side]
   if(name==='sleeve-star')return ['forearm-left']
   if(name==='spade')return ['arm-right']
@@ -77,6 +77,14 @@ function svgTransform(node,cache){
 }
 const tidy=n=>Math.abs(n)<1e-8?0:+n.toFixed(7)
 const attr=m=>'matrix('+[m.a,m.b,m.c,m.d,m.e,m.f].map(tidy).join(' ')+')'
+// Insert the new drawings between old default Z values. A saved Z key
+// that placed a wing just behind the face must keep that relationship.
+const inserted={
+  ace:/^(thigh-|sock-|pocket-hand-)/,anchor:/^(thigh-|neck$|pelvis$)/,noir:/^(thigh-|sock-|folded-arm-right$)/,
+  lucky:/^(thigh-|sock-|thumb-|eye-|neck$)/,luna:/^(shin-|forearm-|hand-)/,
+  patch:/^(thigh-|ear-fold-|neck$)/,ember:/^tail.*-end$/,lock:/^tail.*-end$/,
+  echo:/^(tail.*-end$|hand-|headphone-star$)/
+}
 function render(scene,proj,frame,pose,side=512,clean=false){
   const t=proj.fixed??(frame/proj.count)
   const raw=scene.frame(proj.action,t,side,{layers:true,clean,expression:pose.expression})
@@ -126,9 +134,11 @@ function render(scene,proj,frame,pose,side=512,clean=false){
       shadow.setAttribute('opacity',String(1-.8*lift))
     }
   }
-  const layers=Depth.apply(svg,Motion.depthAt(proj,frame))
+  const layers=Depth.apply(svg,Motion.depthAt(proj,frame),inserted[scene.id])
   for(const {node,id} of layers){
-    if(node.closest('[opacity="0"]'))skeleton.parts.get(id).hidden=true
+    let inside=node
+    while(inside.children.length===1&&inside.firstElementChild.localName==='g')inside=inside.firstElementChild
+    if(inside.closest('[opacity="0"]'))skeleton.parts.get(id).hidden=true
   }
   return {...skeleton,svg,layers}
 }

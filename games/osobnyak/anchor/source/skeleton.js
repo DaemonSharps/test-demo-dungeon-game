@@ -90,11 +90,12 @@ const boot= P('M-37 45 Q-41 24 -34 12 L-35 -1 L22 -7 L29 17 Q56 18 58 42 L61 52 
 function leg(s,hx,hy,kx,ky,ax,ay,roll,run){
  // Baggy trouser silhouettes are anchored to the hip, knee and cuff.
  let xb=s*(kx-hx),yb=ky-hy,x=s*(ax-hx),y=ay-hy
- let legLine='M-8 -1 L'+xb+' '+yb+' L'+x+' '+(y-14)
+ const upper='M-8 -1 L'+xb+' '+yb,lower='M'+xb+' '+yb+' L'+x+' '+(y-14)
  let cuff='M-42 -23 Q-49 -12 -41 -4 L-44 1 Q-42 12 -27 10 Q0 5 34 8 Q45 6 39 -5 L43 -13 Q36 -32 23 -34 Q-29 -42 -42 -23Z'
  let knee='M-37 -2 Q-34 -21 -16 -22 Q17 -32 31 -20 L36 -11 L33 -5 L39 3 L29 17 Q0 32 -33 15Z'
- let outline=L(legLine,65)+g(T(x,y),P(cuff,ink,2.7))+g(T(xb,yb),P(knee,ink,2.7))
- let cloth=outline+L(legLine,60,'#5f483b')+
+ const thigh=L(upper,65)+L(upper,60,'#5f483b')
+ const cloth=L(lower,65)+g(T(x,y),P(cuff,ink,2.7))+g(T(xb,yb),P(knee,ink,2.7))+
+ L(lower,60,'#5f483b')+
  g(T(xb,yb),P(knee,url('pants'))+
  P('M-29 1 Q-8 -12 23 0 Q-3 -5 -29 1 M-2 -18 Q10 -9 29 -12 Q9 -6 -2 -18 M-8 -5 Q17 -3 25 13 Q13 1 -8 -5',ink)+
  L('M24 -15l3 5 M29 0 l3 6 M-23 -11 l2 6',1,shade))+
@@ -107,11 +108,14 @@ function leg(s,hx,hy,kx,ky,ax,ay,roll,run){
  bone('thigh-'+side,hx,hy,kx,ky,'','hip-'+side)
  bone('shin-'+side,kx,ky,ax,ay,'','thigh-'+side)
  bone('boot-'+side,0,0,48,40,shoe,'shin-'+side)
- return part('boot-'+side,g(shoe,boot))+part('trousers-'+side,g(T(hx,hy)+S(s,1),cloth))
+ return part('boot-'+side,g(shoe,boot))+g(T(hx,hy)+S(s,1),part('thigh-'+side,thigh)+part('trousers-'+side,cloth))
 }
+const neck=P('M207 991 L218 965 Q244 951 269 967 L264 1001 Q263 1018 259 1020 Q233 1034 207 991Z',url('skin'),1.8)
+ +P('M210 991 L257 1017 L264 983 L222 972Z','#52433f')
+const pelvis=P('M185 1069 Q233 1049 293 1072 L298 1114 Q246 1157 186 1112Z',url('pants'),2.45)
+ +P('M208 1097 L248 1117 L276 1087 L269 1111 L243 1132Z','#45342e')
 const tank=P('M176 1008 Q184 990 207 990 L268 1000 Q286 1005 293 1055 L305 1082 Q278 1120 231 1115 Q211 1110 194 1086 L171 1056Z',url('canvas'),2.8)
- +P('M206 993 Q233 1034 259 1020 Q263 1018 264 1001Z',url('skin'),1.8)
- +P('M213 995 L257 1017 L262 1006Z','#52433f')
+
  +P('M179 1001 C217 980 214 1061 178 1050Z','#3c302e',2.1)
  +P('M276 1014 Q276 1047 289 1057 L287 1043Z',shade,1.6)
  +P('M179 1051 Q195 1047 220 1070 Q209 1059 190 1061 Q219 1103 250 1102 Q282 1101 301 1080 Q281 1118 231 1113 Q214 1110 191 1077Z','#bf997d')
@@ -159,7 +163,7 @@ module.exports=function anchor(z){
  bone('torso',cx,cy,neckX,neckY,'','')
  bone('head',neckX,neckY,247+dx,945+dy,'','torso')
  let head=face(z,dx,dy,headAngle,swing,wrinkle,max(blink,rub,1.3*dip),happy,look,reach-rise,run)
- let pants='',shoulders='',forearms='',hands='',front='',pockets=''
+ let pants='',shoulders='',forearms='',hands='',front='',pockets='',tucked=''
  for(let s of [1,-1]){
    const near=s===-1
    const limb=near?'left':'right'
@@ -254,7 +258,7 @@ module.exports=function anchor(z){
    bone('shoulder-'+limb,neckX,neckY,sx,sy,'','torso')
    bone('arm-'+limb,sx,sy,ex,ey,'','shoulder-'+limb)
    bone('forearm-'+limb,ex,ey,wx,wy,'','arm-'+limb)
-   if(cover<1)bone('hand-'+limb,0,0,0,-18,grip,'forearm-'+limb)
+   bone('hand-'+limb,0,0,0,-18,grip,'forearm-'+limb)
    const upper=part('arm-'+limb,sleeve(sx,sy,ex,ey,21,19,false))
    const lower=part('forearm-'+limb,sleeve(ex,ey,wx,wy,19,16,true))
    const hand=g(grip,punch)
@@ -262,7 +266,8 @@ module.exports=function anchor(z){
    if(back && name!=='pickup')shoulders+=upper+lower
    else front+=upper
    if(near || name==='pickup')forearms+=lower
-   if(run && !near)shoulders+=part('hand-'+limb,hand)
+   if(cover===1)tucked+=part('hand-'+limb,hand)
+   else if(run && !near)shoulders+=part('hand-'+limb,hand)
    else hands+=part('hand-'+limb,g('',hand,clamp((1-cover)*7)))
    if(cover>0) pockets+=part('pocket-'+limb,g(trs,
     near?(P('M151 1106 Q173 1081 202 1068 Q215 1085 204 1101 L183 1118 Q164 1125 145 1122Z',url('pants'))+
@@ -271,6 +276,6 @@ module.exports=function anchor(z){
       P('M291 1096 L304 1079 Q325 1092 327 1112 L312 1117Z',url('pants'))+L('M292 1095 L304 1079 Q325 1092 327 1113',2.35)
    ,cover))
  }
- return defs+shoulders+pants+g(trs,part('shirt',tank)+part('anchor',emblem))+front+head+forearms+item+hands+pockets
+ return defs+tucked+shoulders+part('pelvis',g(trs,pelvis))+pants+g(trs,part('shirt',tank)+part('neck',neck)+part('anchor',emblem))+front+head+forearms+item+hands+pockets
 }
 })

@@ -25,9 +25,9 @@ function head(z,q,tuft,shout){
  +f('M891 938 Q907 953 915 935 Q909 951 939 936 Q930 955 961 942 L996 919 L988 945 L943 961 Q918 975 913 956 Q890 974 891 938M1062 881 Q1080 890 1095 884 Q1091 889 1076 891 Q1081 903 1071 905 Q1081 916 1063 922Z','#532920')
  +line('M894 954 Q903 956 920 931 Q907 950 927 947 M914 956 Q916 947 923 946 M897 921 Q911 931 924 915 M917 916 Q919 928 934 918 M968 947 Q942 963 945 933 M1076 891 Q1071 882 1065 883')
  +g(R(.79*q,963,910),p('M951 907 C919 905 938 876 957 875 Q946 872 932 884 Q937 861 963 849 Q952 861 967 864 Q975 846 999 853 L985 889Z',hair)+line('M955 877 Q951 886 946 890 M948 862 Q959 868 964 864'))
- const face=p('M1013 866 Q1040 868 1056 904 Q1084 932 1041 952 L1040 973 L982 961 L983 948 Q966 958 959 944 Q950 927 970 925 L984 900Z',skin,2.25)
- +f('M961 937 Q961 931 974 933 Q967 943 977 948 Q964 948 961 937 M985 946 Q1021 947 1041 952 L1039 972 L982 955Z','#ac6854')
- +f('M999 948 Q1031 951 1042 965 L1042 952Z',ink)+line('M965 939 Q966 933 973 939 M1001 946 L1009 949 M1028 896 Q1032 892 1037 900')
+ const face=p('M1013 866 Q1040 868 1056 904 Q1084 932 1041 952 Q1014 960 983 948 Q966 958 959 944 Q950 927 970 925 L984 900Z',skin,2.25)
+ +f('M961 937 Q961 931 974 933 Q967 943 977 948 Q964 948 961 937','#ac6854')
+ +line('M965 939 Q966 933 973 939 M1001 946 L1009 949 M1028 896 Q1032 892 1037 900')
  const bangs=g(R(tuft,1010,864),p('M935 916 C934 931 908 935 919 909 C921 932 944 909 950 891 Q959 873 975 868 C964 848 1001 819 1023 842 C1005 835 1002 846 1000 850 C1014 835 1045 848 1022 826 Q1048 826 1036 853 Q1047 855 1053 846 L1047 857 Q1078 855 1059 833 Q1092 851 1071 875 C1086 894 1057 909 1051 884 Q1047 893 1032 885 L1020 883 Q1038 870 1016 860 Q1032 882 1006 883 Q1012 875 997 867 Q1006 884 984 890 Q974 893 969 886 Q966 916 954 910 Q953 924 936 927Z',hair,1.65)
  +f('M957 887 Q958 902 979 889 L970 886 Q967 908 955 911 L951 909 Q946 930 936 926 L937 918 Q923 937 919 916 Q926 934 950 893Z','#713320')
  +line('M974 868 Q983 842 1004 859 M1000 850 Q985 856 994 864 M1016 860 Q1028 870 1037 868 Q1055 868 1052 886 M1069 875 Q1077 877 1080 879 M1046 858 Q1031 857 1026 851 M969 886 Q965 881 974 878 M951 910 Q948 906 955 898 M1053 880 Q1053 894 1066 889',1.25,'#4c241c')
@@ -35,7 +35,8 @@ function head(z,q,tuft,shout){
  +p('M979 888 Q953 909 933 925 Q922 944 944 941 Q935 949 950 951 Q947 963 931 966 Q955 968 963 948 Q950 931 973 932 Q981 941 992 912 L987 881Z',hair,1.55)
  +f('M946 943 Q947 951 957 940 Q965 954 978 941 Q967 943 972 930 L990 921 L991 901 Q971 918 966 904 Q963 923 948 919 Q944 927 962 924 Q956 939 946 943',ink)
  +line('M966 903 Q970 899 970 894 M953 917 Q934 937 946 941 M971 921 Q949 933 959 940')
- const glass=(x,y,k)=>g(T(x,y)+R(-24)+S(k,1),e(0,0,18,16.9,A('glass'),2)+f('M-16 -5 Q-11 -20 9 -14 L-9 13 Q-17 8 -16 -5','#a28d97')+g('',f('M-13 9 L5 -15 L13 -10 L-4 15Z','#ffe8d9'),gleam*.58)+g(T(z.look*2,1)+R(18),line('M-11 5 Q-4 '+(-9+5*blink)+' 8 -1',2))+line('M-15 -6 Q-9 -16 -2 -15',1.2,'#dac7ba'))
+ const glass=(x,y,k)=>g(T(x,y)+R(-24)+S(k,1),e(0,0,18,16.9,A('glass'),2)+f('M-16 -5 Q-11 -20 9 -14 L-9 13 Q-17 8 -16 -5','#a28d97')+g('',f('M-13 9 L5 -15 L13 -10 L-4 15Z','#ffe8d9'),gleam*.58)+line('M-15 -6 Q-9 -16 -2 -15',1.2,'#dac7ba'))
+ const eye=(x,y,k)=>g(T(x,y)+R(-24)+S(k,1),g(T(z.look*2,1)+R(18),line('M-11 5 Q-4 '+(-9+5*blink)+' 8 -1',2)))
  const eyes=glass(1002,899,1.04)+glass(1042,893,.69)+line('M1018 896 Q1023 891 1029 895 M984 903 L973 922 M1030 908 l2 1 M1057 898 l2 0',2.2)
  const ear=p('M979 935 Q960 923 961 939 Q964 953 982 947',skin,1.9)+line('M966 938 Q969 932 975 940 Q965 938 973 945',1.45)
  const jaw=g(T(1031,920)+R(-9)+S(1,1+shout*.97),
@@ -44,7 +45,7 @@ function head(z,q,tuft,shout){
  +line('M-12 -2 l.5 5 M-2 -2 L-2 5 M9 -3 L9 3',1.4)
  +g('',f('M-5 6 Q1 3 6 5 Q2 7 -5 6','#ff846e'),shout))
  return part('hair-back',curls)+part('face',face)+part('hair-front',bangs)
- +part('ear',ear)+part('glasses',eyes)+part('mouth',jaw)
+ +part('ear',ear)+part('glasses',eyes)+part('eye-left',eye(1002,899,1.04))+part('eye-right',eye(1042,893,.69))+part('mouth',jaw)
  +part('blush',line('M997 923 l2 -4 M1002 923 l2 -4 M1055 907 l2 -3',1.2,'#c6755d'))
 }
 const coat=p('M951 1004 L938 1116 L1040 1122 L1049 1103 L1110 1096 L1115 1108 L1147 1087 L1108 1013 Q1096 986 1060 972 L987 967Z','#271f25',2.4)
@@ -81,14 +82,20 @@ function leg(h,k,a,foot,front,run){
  const t=local(h,k),base=local(k,a)
  const b=(m,w=0)=>blend(base(m,w),[a[0]-w,a[1]+(m-1)*49],.85*ease(m,.39,1))
  const axis=angle(h,k)-90
- const pants=p(`M${t(-.2,-31)} Q${t(.31,-43)} ${t(1,-39)} L${b(.24,-37)} L${b(.68,-48)} L${b(.78,-45)} L${b(.96,-48)} L${b(1.09,-32)} Q${b(.65,-6)} ${b(1.09,36)} L${b(.94,47)} L${b(.71,39)} L${b(.44,47)} L${b(.12,36)} L${t(.77,34)} L${t(.55,39)} Q${t(.13,36)} ${t(-.18,30)}Z`,A('leg'),2.35)
- +f(`M${t(-.07,29)} L${t(.66,9)} L${t(.52,22)} L${b(.24,28)} L${b(.44,44)} L${b(.71,36)} L${b(.94,44)} L${b(1.05,35)} Q${b(.65,-6)} ${b(1.07,-31)} L${b(.96,-45)} L${b(.88,-23)} L${b(.62,-37)} L${b(.83,-9)} L${b(.61,10)} L${b(.69,-16)} L${b(.34,24)} L${t(.65,13)} L${t(.53,36)}Z`,'#2e2425')
+ const upper=`M${t(1,-39)} Q${t(.31,-43)} ${t(-.2,-31)} L${t(-.18,30)} Q${t(.13,36)} ${t(.55,39)} L${t(.77,34)} L${t(1,36)}`
+ const thigh=f(upper+` C${t(1.75,35)} ${t(1.72,-38)} ${t(1,-39)}Z`,A('leg'))+line(upper,2.35)
+ +f(`M${t(-.07,29)} L${t(.66,9)} L${t(.52,22)} L${t(1.14,31)} L${t(.65,13)} L${t(.53,36)}Z`,'#2e2425')
+ +line(`M${t(.12,-18)} Q${t(.58,-36)} ${t(.77,-16)}`,1.45)
+ const hem=`M${b(0,-39)} L${b(.24,-37)} L${b(.68,-48)} L${b(.78,-45)} L${b(.96,-48)} L${b(1.09,-32)} Q${b(.65,-6)} ${b(1.09,36)} L${b(.94,47)} L${b(.71,39)} L${b(.44,47)} L${b(.12,36)} L${b(0,36)}`
+ const pants=f(hem+` C${b(-.63,36)} ${b(-.64,-39)} ${b(0,-39)}Z`,A('leg'))+line(hem,2.35)
+ +f(`M${b(-.28,12)} L${b(.24,28)} L${b(.44,44)} L${b(.71,36)} L${b(.94,44)} L${b(1.05,35)} Q${b(.65,-6)} ${b(1.07,-31)} L${b(.96,-45)} L${b(.88,-23)} L${b(.62,-37)} L${b(.83,-9)} L${b(.61,10)} L${b(.69,-16)} L${b(.34,24)}Z`,'#2e2425')
  +f(`M${b(.29,-31)} L${b(.03,-33)} L${b(.63,10)} L${b(.49,-18)} L${b(.59,-13)}Z M${b(.62,32)} L${b(.49,23)} L${b(.15,26)} L${b(.46,41)}Z`,'#62504c')
- +line(`M${b(.65,31)} L${b(.91,21)} M${t(.12,-18)} Q${t(.58,-36)} ${t(.77,-16)} M${b(.26,20)} L${b(.6,-14)}`,1.45)
+ +line(`M${b(.65,31)} L${b(.91,21)} M${b(.26,20)} L${b(.6,-14)}`,1.45)
  const pocket=front?g(T(...t(.78,18))+R(axis-14),p('M-30 -25 H32 L28 28 L-29 29Z','#594746',2.2)+f('M-26 27 H26 L32 -19 H-25 L-30 -15 L21 -9 L22 24Z','#3c3133')+line('M-13 -21 L-16 21 M10 -21 L6 24 M-4 23 l2 -12')+p('M-34 -32 L34 -36 L29 -12 H-36Z','#705955',2.2)+line('M-31 -28 L26 -30 M-19 -15 L25 -15',1,'#523d38')):g(T(...t(.68,-30))+R(axis-6),p('M-13 -23 L16 -21 L21 27 L6 34 L-15 33Z','#5d4c47',2)+line('M3 -12 L7 30 M-9 25 L-8 -15')+p('M-17 -32 L13 -35 L23 -16 L-14 -13Z','#68514b',1.8))
  const footShape=g(T(...a)+R(foot)+S(front&&!run?1:-1,1),shoe)
  const side=front?'left':'right'
- return part('shoe-'+side,footShape)+part('pants-'+side,pants)+part('pocket-'+side,pocket)
+ const sock=line('M'+k+' L'+a,28,'#261e20')+line('M'+k+' L'+a,24,'#463635')
+ return part('sock-'+side,sock)+part('shoe-'+side,footShape)+part('thigh-'+side,thigh)+part('pants-'+side,pants)+part('pocket-'+side,pocket)
 }
 const fist=p('M-12 2 Q-19 -2 -17 -14 Q-21 -23 -12 -32 C-9 -39 -2 -42 6 -42 Q16 -43 21 -36 L24 -23 Q25 -6 15 1 L8 8Z',skin,2.1)
  +f('M20 -34 Q19 -8 12 -9 L1 -15 L5 -6 Q-7 -4 -16 -12 Q-12 7 11 5 Q23 -5 22 -21Z','#ba765a')
@@ -133,7 +140,8 @@ module.exports=function lucky(z){
  const dx=4*look,dy=2.4*sin(u*(run||dance?4:3)-1)+6*dip+5*reach-2*rise
  const nod=R(headTilt,1014,959)+T(dx,dy)
  const tuft=1.5*cos(u*3-.54)+run*6*cos(4*u-1)+dance*4*beat+8*dip-9*rise
- const crown=g(root,g(nod,head(z,sway,tuft,laugh)))
+ const neck=p('M982 960 L985 928 Q1014 915 1042 932 L1040 973Z',skin,2.05)+f('M983 944 L1041 950 L1040 968 Q1013 953 982 956Z','#ac6854')
+ const crown=g(root,part('neck',neck)+g(nod,head(z,sway,tuft,laugh)))
  bone('torso',1026,1083,1014,959,root,'')
  bone('head',1014-dx,959-dy,1010,864,root+nod,'torso')
  bone('hair-front',1010,864,945,913,root+nod+R(tuft,1010,864),'head')
@@ -207,7 +215,7 @@ module.exports=function lucky(z){
    k=add(mid,s*max(16,min(45,99-l*.5)),12*grasp+8*raised)
    hand=(near?129:-144)*(1-grasp)-s*(45+15*raised)*grasp
   }
-  const cover=g(T(...a)+R(hand)+(near?S(-1,1):''),thumbUp?thumb+fist:clenched+fist)
+  const cover=g(T(...a)+R(hand)+(near?S(-1,1):''),thumbUp?fist:clenched+fist)
   const tucked=g(T(...a)+R(27),p('M-3 -13 Q8 -17 22 -6 L28 8 Q15 17 2 14Z',skin,1.8)+p('M15 -22 L32 -16 L31 20 L14 23Z',denim,1.9)+line('M20 -17 l-1 35',.9))
   const side=near?'left':'right'
   bone('shoulder-'+side,...loc(1014,959),...h,'','torso')
@@ -217,7 +225,7 @@ module.exports=function lucky(z){
   bone('hand-'+side,0,0,hide?23:0,hide?0:-34,glove,'forearm-'+side)
   if(thumbUp)bone('thumb-'+side,0,-32,-14,-56,glove,'hand-'+side)
   const gesture=hide?'pocket-hand-':thumbUp?'thumbs-up-':'fist-'
-  return {sleeve:sleeve(h,k,a,side),hand:part(gesture+side,hide?tucked:cover),a,rot:hand}
+  return {sleeve:sleeve(h,k,a,side),hand:(thumbUp&&!hide?part('thumb-'+side,g(glove,thumb)):'')+part(gesture+side,hide?tucked:cover),a,rot:hand}
  }
  let front=arm(1),back=arm(0)
  const body=g(root,shirt)

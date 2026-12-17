@@ -1,0 +1,662 @@
+{
+  "id": "ember",
+  "viewBox": [
+    0,
+    0,
+    460,
+    460
+  ],
+  "pixelsPerUnit": 2,
+  "parts": [
+    {
+      "id": "head",
+      "file": "parts/head.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Голова-пламя",
+      "chain": [
+        "head"
+      ],
+      "anchor": "start",
+      "pivot": [
+        225.23,
+        171.37
+      ],
+      "bounds": [
+        100,
+        35,
+        205,
+        174
+      ],
+      "pivotPx": [
+        250.46,
+        272.74
+      ]
+    },
+    {
+      "id": "eye-left",
+      "file": "parts/eye-left.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Глаз · Л",
+      "chain": [
+        "head"
+      ],
+      "anchor": "start",
+      "pivot": [
+        225.23,
+        171.37
+      ],
+      "bounds": [
+        169,
+        117,
+        62,
+        30
+      ],
+      "pivotPx": [
+        112.46,
+        108.74
+      ]
+    },
+    {
+      "id": "eye-right",
+      "file": "parts/eye-right.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Глаз · П",
+      "chain": [
+        "head"
+      ],
+      "anchor": "start",
+      "pivot": [
+        225.23,
+        171.37
+      ],
+      "bounds": [
+        241,
+        89,
+        42,
+        30
+      ],
+      "pivotPx": [
+        -31.54,
+        164.74
+      ]
+    },
+    {
+      "id": "grin",
+      "file": "parts/grin.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Улыбка с клыком",
+      "chain": [
+        "head"
+      ],
+      "anchor": "start",
+      "pivot": [
+        225.23,
+        171.37
+      ],
+      "bounds": [
+        176,
+        110,
+        113,
+        66
+      ],
+      "pivotPx": [
+        98.46,
+        122.74
+      ]
+    },
+    {
+      "id": "hoodie",
+      "file": "parts/hoodie.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Толстовка",
+      "chain": [
+        "torso"
+      ],
+      "anchor": "start",
+      "pivot": [
+        222.63,
+        325.51
+      ],
+      "bounds": [
+        150,
+        186,
+        159,
+        171
+      ],
+      "pivotPx": [
+        145.26,
+        279.02
+      ]
+    },
+    {
+      "id": "hood",
+      "file": "parts/hood.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Капюшон",
+      "chain": [
+        "torso"
+      ],
+      "anchor": "start",
+      "pivot": [
+        222.63,
+        325.51
+      ],
+      "bounds": [
+        147,
+        161,
+        154,
+        76
+      ],
+      "pivotPx": [
+        151.26,
+        329.02
+      ]
+    },
+    {
+      "id": "drawcord-left",
+      "file": "parts/drawcord-left.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Шнурок · Л",
+      "chain": [
+        "torso"
+      ],
+      "anchor": "start",
+      "pivot": [
+        222.63,
+        325.51
+      ],
+      "bounds": [
+        222,
+        210,
+        16,
+        66
+      ],
+      "pivotPx": [
+        1.26,
+        231.02
+      ]
+    },
+    {
+      "id": "drawcord-right",
+      "file": "parts/drawcord-right.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Шнурок · П",
+      "chain": [
+        "torso"
+      ],
+      "anchor": "start",
+      "pivot": [
+        222.63,
+        325.51
+      ],
+      "bounds": [
+        261,
+        212,
+        28,
+        64
+      ],
+      "pivotPx": [
+        -76.74,
+        227.02
+      ]
+    },
+    {
+      "id": "waistband",
+      "file": "parts/waistband.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Резинка по низу",
+      "chain": [
+        "torso"
+      ],
+      "anchor": "start",
+      "pivot": [
+        222.63,
+        325.51
+      ],
+      "bounds": [
+        163,
+        315,
+        119,
+        42
+      ],
+      "pivotPx": [
+        119.26,
+        21.02
+      ]
+    },
+    {
+      "id": "crown",
+      "file": "parts/crown.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Корона на груди",
+      "chain": [
+        "torso"
+      ],
+      "anchor": "start",
+      "pivot": [
+        222.63,
+        325.51
+      ],
+      "bounds": [
+        230,
+        243,
+        48,
+        49
+      ],
+      "pivotPx": [
+        -14.74,
+        165.02
+      ]
+    },
+    {
+      "id": "pocket",
+      "file": "parts/pocket.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Карман худи",
+      "chain": [
+        "torso"
+      ],
+      "anchor": "start",
+      "pivot": [
+        222.63,
+        325.51
+      ],
+      "bounds": [
+        167,
+        279,
+        123,
+        66
+      ],
+      "pivotPx": [
+        111.26,
+        93.02
+      ]
+    },
+    {
+      "id": "arm-left",
+      "file": "parts/arm-left.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Плечо · Л",
+      "chain": [
+        "arm-left"
+      ],
+      "anchor": "start",
+      "pivot": [
+        182.2,
+        234.13
+      ],
+      "bounds": [
+        106,
+        204,
+        108,
+        95
+      ],
+      "pivotPx": [
+        152.4,
+        60.26
+      ]
+    },
+    {
+      "id": "arm-right",
+      "file": "parts/arm-right.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Плечо · П",
+      "chain": [
+        "arm-right"
+      ],
+      "anchor": "start",
+      "pivot": [
+        272.19,
+        232.73
+      ],
+      "bounds": [
+        240,
+        202,
+        110,
+        94
+      ],
+      "pivotPx": [
+        64.38,
+        61.46
+      ]
+    },
+    {
+      "id": "forearm-left",
+      "file": "parts/forearm-left.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Предплечье · Л",
+      "chain": [
+        "forearm-left"
+      ],
+      "anchor": "start",
+      "pivot": [
+        136.25,
+        266.37
+      ],
+      "bounds": [
+        98,
+        229,
+        72,
+        72
+      ],
+      "pivotPx": [
+        76.5,
+        74.74
+      ]
+    },
+    {
+      "id": "forearm-right",
+      "file": "parts/forearm-right.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Предплечье · П",
+      "chain": [
+        "forearm-right"
+      ],
+      "anchor": "start",
+      "pivot": [
+        319.13,
+        263.51
+      ],
+      "bounds": [
+        285,
+        226,
+        72,
+        72
+      ],
+      "pivotPx": [
+        68.26,
+        75.02
+      ]
+    },
+    {
+      "id": "cuff-left",
+      "file": "parts/cuff-left.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Манжета · Л",
+      "chain": [
+        "forearm-left"
+      ],
+      "anchor": "end",
+      "pivot": [
+        134.51,
+        224.4
+      ],
+      "bounds": [
+        105,
+        215,
+        60,
+        32
+      ],
+      "pivotPx": [
+        59.02,
+        18.8
+      ]
+    },
+    {
+      "id": "cuff-right",
+      "file": "parts/cuff-right.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Манжета · П",
+      "chain": [
+        "forearm-right"
+      ],
+      "anchor": "end",
+      "pivot": [
+        319.56,
+        221.5
+      ],
+      "bounds": [
+        289,
+        212,
+        60,
+        32
+      ],
+      "pivotPx": [
+        61.12,
+        19
+      ]
+    },
+    {
+      "id": "palm-left",
+      "file": "parts/palm-left.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Ладонь · Л",
+      "chain": [
+        "hand-left"
+      ],
+      "anchor": "start",
+      "pivot": [
+        134.51,
+        224.4
+      ],
+      "bounds": [
+        86,
+        190,
+        66,
+        52
+      ],
+      "pivotPx": [
+        97.02,
+        68.8
+      ]
+    },
+    {
+      "id": "palm-right",
+      "file": "parts/palm-right.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Ладонь · П",
+      "chain": [
+        "hand-right"
+      ],
+      "anchor": "start",
+      "pivot": [
+        319.56,
+        221.5
+      ],
+      "bounds": [
+        302,
+        187,
+        66,
+        52
+      ],
+      "pivotPx": [
+        35.12,
+        69
+      ]
+    },
+    {
+      "id": "fist-left",
+      "file": "parts/fist-left.svg",
+      "action": "pickup",
+      "index": 54,
+      "label": "Кулак · Л",
+      "chain": [
+        "hand-left"
+      ],
+      "anchor": "start",
+      "pivot": [
+        245.25,
+        402.48
+      ],
+      "bounds": [
+        220,
+        380,
+        41,
+        43
+      ],
+      "pivotPx": [
+        50.5,
+        44.96
+      ]
+    },
+    {
+      "id": "fist-right",
+      "file": "parts/fist-right.svg",
+      "action": "pickup",
+      "index": 126,
+      "label": "Кулак · П",
+      "chain": [
+        "hand-right"
+      ],
+      "anchor": "start",
+      "pivot": [
+        265.44,
+        284.56
+      ],
+      "bounds": [
+        250,
+        263,
+        41,
+        42
+      ],
+      "pivotPx": [
+        30.88,
+        43.12
+      ]
+    },
+    {
+      "id": "tail",
+      "file": "parts/tail.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Основание хвоста",
+      "chain": [
+        "tail"
+      ],
+      "anchor": "start",
+      "pivot": [
+        222.63,
+        325.51
+      ],
+      "bounds": [
+        185,
+        304,
+        80,
+        82
+      ],
+      "pivotPx": [
+        75.26,
+        43.02
+      ]
+    },
+    {
+      "id": "tail-end",
+      "file": "parts/tail-end.svg",
+      "action": "idle",
+      "index": 0,
+      "label": "Завиток хвоста",
+      "chain": [
+        "tail-tip"
+      ],
+      "anchor": "start",
+      "pivot": [
+        201.78,
+        373.6
+      ],
+      "bounds": [
+        160,
+        363,
+        53,
+        49
+      ],
+      "pivotPx": [
+        83.56,
+        21.2
+      ]
+    },
+    {
+      "id": "tail-flight",
+      "file": "parts/tail-flight.svg",
+      "action": "left",
+      "index": 0,
+      "label": "Хвост в полёте",
+      "chain": [
+        "tail"
+      ],
+      "anchor": "start",
+      "pivot": [
+        231.81,
+        322.82
+      ],
+      "bounds": [
+        196,
+        299,
+        139,
+        83
+      ],
+      "pivotPx": [
+        71.62,
+        47.64
+      ]
+    },
+    {
+      "id": "tail-flight-end",
+      "file": "parts/tail-flight-end.svg",
+      "action": "left",
+      "index": 0,
+      "label": "Завиток в полёте",
+      "chain": [
+        "tail-tip"
+      ],
+      "anchor": "start",
+      "pivot": [
+        316.22,
+        349.49
+      ],
+      "bounds": [
+        297,
+        289,
+        114,
+        83
+      ],
+      "pivotPx": [
+        38.44,
+        120.98
+      ]
+    },
+    {
+      "id": "pickup-star",
+      "file": "parts/pickup-star.svg",
+      "action": "pickup",
+      "index": 18,
+      "label": "Звезда для подбора",
+      "chain": [
+        "star"
+      ],
+      "anchor": "start",
+      "pivot": [
+        273,
+        395
+      ],
+      "bounds": [
+        248,
+        369,
+        51,
+        53
+      ],
+      "pivotPx": [
+        50,
+        52
+      ]
+    }
+  ]
+}

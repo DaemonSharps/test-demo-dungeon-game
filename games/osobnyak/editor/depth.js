@@ -4,7 +4,7 @@
   'use strict'
   const layouts = new WeakMap()
 
-  function layout(nodes) {
+  function layout(nodes,levels) {
     // Limit changes to the common character group. Effects before and after the
     // character, the camera, and the optional horizontal mirror stay untouched.
     let root = nodes[0].parentNode
@@ -12,7 +12,7 @@
     const branches = new Set()
     const original = new Map()
     nodes.forEach((node,i)=>{
-      original.set(node, {auto:(i+1)*10})
+      original.set(node, {auto:levels[i]})
       for (let p=node.parentNode; p!==root && !branches.has(p); p=p.parentNode) branches.add(p)
     })
     // Keep resources and untagged children in their own slots. A layer travels
@@ -63,7 +63,20 @@
     root.replaceChildren(fragment)
   }
 
-  function apply(svg, overrides) {
+  function levelsFor(nodes,inserted){
+    const levels=[]
+    let z=0
+    for(let i=0;i<nodes.length;i++){
+      if(inserted?.test(nodes[i].getAttribute('data-part')))continue
+      const step=10/(i-levels.length+1)
+      while(levels.length<i)levels.push(+(z+=step).toFixed(3))
+      levels.push(z=Math.round((z+step)/10)*10)
+    }
+    while(levels.length<nodes.length)levels.push(z+=10)
+    return levels
+  }
+
+  function apply(svg, overrides, inserted) {
     const nodes = Array.from(svg.querySelectorAll('g[data-part]'))
     let state = layouts.get(svg)
     if (state && (state.original.size!==nodes.length || !svg.contains(state.root) ||
@@ -71,9 +84,10 @@
       layouts.delete(svg)
       state = null
     }
+    const levels=state?null:levelsFor(nodes,inserted)
     const ordered = nodes.map((node,i)=>{
       const id = node.getAttribute('data-part')
-      const auto = state ? state.original.get(node).auto : (i+1)*10
+      const auto = state ? state.original.get(node).auto : levels[i]
       const value = overrides && Object.hasOwn(overrides,id) ? overrides[id] : undefined
       return {id,auto,z:Number.isFinite(value) ? value : auto,node}
     })
@@ -81,7 +95,7 @@
     ordered.sort((a,b)=>a.z-b.z || a.auto-b.auto)
     if (ordered.some((item,i)=>item.node!==nodes[i])) {
       if (!state) {
-        state = layout(nodes)
+        state = layout(nodes,levels)
         layouts.set(svg,state)
       }
       paint(state,ordered)

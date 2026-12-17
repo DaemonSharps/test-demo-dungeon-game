@@ -110,7 +110,7 @@
    </div>
   </div>
   <div class="subPanel">
-   <div class="line"><h3>Детали в кадре</h3><span class="badge" id="partCount"></span></div>
+   <div class="line"><h3>В кадре <span class="badge" id="partCount"></span></h3><button class="text" id="showSheet" aria-haspopup="dialog"><i data-icon="parts"></i>Раскладка</button></div>
    <div id="partsList" aria-label="Выбрать деталь"></div>
    <button class="wide" id="showBone"><i data-icon="points"></i>К точкам кости</button>
   </div>
@@ -162,6 +162,11 @@
  <div class="line notes"><span id="keyCount"></span><span id="note">Правки позы создают ключ автоматически</span></div>
 </section>
 </main>
+<dialog id="sheetDialog" aria-labelledby="sheetTitle">
+ <div class="line"><h2 id="sheetTitle">Детали в кадре</h2><button class="icon" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+ <p>Выберите деталь, чтобы переместить её или сменить привязку. Красная точка отмечает сустав, если он попадает в область рисунка.</p>
+ <div id="sheetGrid"></div>
+</dialog>
 <dialog id="gifDialog">
  <div class="line"><h2>Экспорт GIF</h2><button class="icon" id="closeGif" aria-label="Закрыть"><i data-icon="close"></i></button></div>
  <div class="preview"><div id="sample"></div><div><h3 id="filename"></h3><p id="specs"></p></div></div>

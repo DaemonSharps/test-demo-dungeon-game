@@ -88,17 +88,21 @@ function jacket(flap){
  +part('buttons',gold(617,207,3.6)+gold(626,228,4.4))
 }
 function folded(){
- return part('folded-sleeve-right',P('M668 151 L685 155 L666 200 L654 214 L603 204 L580 188 L579 163 L597 166 L609 179 L641 185 L655 167Z',u(1),2.2)
- +F('M682 158 L662 186 L683 159 L662 167 L646 186 L657 190 L653 197 L633 187 L606 201 L650 212 L660 204 L648 183 L666 184 L656 179Z','#33282c')
- +L('M647 188 L658 201 M670 177 L656 179 L648 184 M654 169 L675 161 M645 189 L639 183 L631 191'))
- +part('folded-arm-left',P('M576 170 L596 169 L603 183 L591 194 L577 190Z',deep))
+ return part('folded-arm-right',P('M661 152 Q673 146 685 155 L666 200 Q655 218 643 199 Q641 192 647 182Z',u(1),2.2)
+ +F('M682 158 L662 186 L683 159 L662 167 L646 186 L657 190 L653 197 L663 196Z','#33282c')
+ +L('M670 177 L656 179 L648 184 M654 169 L675 161')+L('M661 194 L678 160',1,'#886e68'))
+ +part('folded-arm-left',P('M579 163 Q585 153 598 158 Q604 164 602 173 L592 198 Q583 209 573 202 Q566 196 572 184Z',u(1),2.1)
+ +F('M580 166 L589 171 L599 168 L584 180 L575 183Z',deep))
+ +part('folded-sleeve-right',P('M603 186 L611 163 Q639 175 659 187 Q671 193 664 205 L654 214 L609 203Z',u(1),2.2)
+ +F('M611 187 L633 187 L650 194 L653 197 L643 185 L662 196 L660 204 L650 212 L611 202Z','#33282c')
+ +L('M647 188 L658 201 M645 189 L639 183 L631 191 M616 167 L607 187'))
  +part('folded-hand-right',P('M586 170 Q591 162 595 164 Q595 161 599 162 Q601 158 606 161 Q613 165 612 175 L604 181 L594 176Z',u(4),1.65)
  +L('M589 167 Q596 165 600 174 M595 164 Q601 164 605 173 M599 162 Q605 162 609 173'))
- +part('folded-hand-left',P('M630 174 Q641 173 644 179 L633 186Z',silk,1.5))
+ +part('folded-hand-left',P('M625 175 L637 171 Q642 169 644 173 Q651 174 648 179 L635 187 L625 185Z',u(4),1.7)+L('M638 176 L644 173 M640 179 L647 176',1.1))
  +part('folded-sleeve-left',P('M580 174 L636 173 L635 187 L604 202 L579 207 L567 196 L575 172Z',u(1),2.25)
  +F('M571 195 L579 201 L602 199 L621 187 L634 181 L633 187 L605 201 L579 206Z M581 177 L575 187 L587 181 L614 175Z','#382d31')
  +L('M577 185 L583 178 L591 178 M622 174 L624 191 M627 175 L628 182')
- +L('M571 193 L578 178 L582 176 M580 202 L594 200 M661 194 L678 160',1,'#886e68'))
+ +L('M571 193 L578 178 L582 176 M580 202 L594 200',1,'#886e68'))
 }
 function boot(x,y,side,angle){
  return g(T(x,y)+R(angle)+S(side,1),
@@ -115,15 +119,31 @@ function leg(x,y,hx,hy,s,knee,flare,turn,side){
  const a=n=>n*s
  const slope=max(-.67,min(.48,(knee*1.1-dx*.72)/max(75,dy)*s))
  const hem=(v,h)=>[dx+a(w*v*(1-.37*slope*slope)),dy+h+w*v*slope].join(' ')
- let p='M'+a(-27)+' -3 Q'+(dx*.4+knee-a(27))+' '+q+' '+hem(-1,9)+' L'+hem(-.59,7)+' L'+hem(-.59,4)+' L'+hem(.39,1)+' L'+hem(.46,-4)+' L'+hem(.52,-1)+' L'+hem(1,-8)+' Q'+(dx*.45+knee+a(40))+' '+q+' '+a(14)+' 0Z'
- let cloth=P(p,u(3),2.1)
-  +F('M'+a(-26)+' -3 L'+a(13)+' 0 L'+(dx*.22+knee*.4+a(22))+' '+q*.54+' L'+(dx*.25+knee*.43-a(16))+' '+q*.77+'Z','#393541')
-  +F('M'+a(-9)+' 9 Q'+(dx*.4+knee-a(9))+' '+q+' '+hem(-.59,7)+' L'+hem(-.75,7)+'Z M'+a(13)+' 13 Q'+(dx*.4+knee+a(19))+' '+q+' '+hem(.46,-4)+' L'+hem(.39,1)+'Z','#342e3a')
- for(let [i,v,h] of [[-11,-.59,4],[-1,-.28,3],[7,.08,2],[13,.46,-4],[20,.73,-5]]){
-   const fold='M'+a(i)+' 12 Q'+(dx*.4+knee+a(i))+' '+q+' '+hem(v,h)
-   cloth+=L(fold,1.05,'#2d2932')+g(T(1.7*s,0),L(fold,.68,'#827784'))
+ // Divide the pleats at the same parameter as the leg joint. The two
+ // rounded returns tuck under each other even when the shin turns.
+ const mid=(p,q)=>p.map((n,i)=>(n+q[i])*.5)
+ function split(x0,y0,control,v,h){
+   const start=[a(x0),y0],end=hem(v,h).split(' ').map(Number)
+   const ctrl=[control,q],m=mid(start,ctrl),n=mid(ctrl,end)
+   return [start,m,mid(m,n),n,end]
  }
- const id=s===1?'noirPantR':'noirPantL'
+ const [l0,l1,l2,l3,l4]=split(-27,-3,dx*.4+knee-a(27),-1,9)
+ const [r0,r1,r2,r3,r4]=split(14,0,dx*.45+knee+a(40),1,-8)
+ const top=`M${r2} Q${r1} ${r0} L${l0} Q${l1} ${l2}`
+ const bottom=`M${l2} Q${l3} ${l4} L${hem(-.59,7)} L${hem(-.59,4)} L${hem(.39,1)} L${hem(.46,-4)} L${hem(.52,-1)} L${r4} Q${r3} ${r2}`
+ const shift=(v,dy)=>[v[0],v[1]+dy]
+ let thigh=F(top+` C${shift(l2,36)} ${shift(r2,36)} ${r2}Z`,u(3))
+  +F('M'+a(-26)+' -3 L'+a(13)+' 0 L'+(dx*.22+knee*.4+a(22))+' '+q*.54+' L'+(dx*.25+knee*.43-a(16))+' '+q*.77+'Z','#393541')
+ let shin=F(bottom+` C${shift(r2,-32)} ${shift(l2,-32)} ${l2}Z`,u(3))
+ for(const [i,v,h] of [[-11,-.59,4],[-1,-.28,3],[7,.08,2],[13,.46,-4],[20,.73,-5]]){
+   const [start,m,j,n,end]=split(i,12,dx*.4+knee+a(i),v,h)
+   const seam=d=>L(d,1.05,'#2d2932')+g(T(1.7*s,0),L(d,.68,'#827784'))
+   thigh+=seam(`M${start} Q${m} ${j}`)
+   const ext=j.map((x,k)=>x+.5*(x-n[k]))
+   shin+=seam(`M${ext} L${j} Q${n} ${end}`)
+ }
+ thigh+=L(top,2.1)
+ shin+=L(bottom,2.1)
  const sideName=sideId(s), t=turn*rad
  // The pose of the skirt panel is driven by a quadratic curve.
  const kx=hx+dx*.4625+knee*.5,ky=hy+q
@@ -131,7 +151,8 @@ function leg(x,y,hx,hy,s,knee,flare,turn,side){
  bone('thigh-'+sideName,hx,hy,kx,ky,'','hip-'+sideName)
  bone('shin-'+sideName,kx,ky,ax,ay,'','thigh-'+sideName)
  bone('boot-'+sideName,0,-31,30,-12,T(x,y)+R(turn)+S(side,1),'shin-'+sideName)
- return part('boot-'+sideName,boot(x,y,side,turn))+part('trousers-'+sideName,g(T(hx,hy),'<clipPath id="'+id+'">'+F(p,'white')+'</clipPath><g clip-path="url(#'+id+')">'+cloth+'</g>'+L(p,2.1)))
+ const sock=L('M'+kx+' '+ky+' L'+ax+' '+ay,24,'#211b20')+L('M'+kx+' '+ky+' L'+ax+' '+ay,20,'#40343a')
+ return part('sock-'+sideName,sock)+part('boot-'+sideName,boot(x,y,side,turn))+g(T(hx,hy),part('thigh-'+sideName,thigh)+part('trousers-'+sideName,shin))
 }
 function fist(s){
  return g(S(1,s),
@@ -150,7 +171,7 @@ function arm(x,y,ex,ey,wx,wy,s){
    +F('M0 10 Q22 7 28 2 L21 10 L'+A+' 0 L'+A+' 13Z','#362a2f')
    +L('M1 -10 L11 4 L8 -7 L19 -4 M'+(A-15)+' -11 L'+(A-6)+' -6 L'+(A-12)+' -4',1.1))
  let lower=g(T(ex,ey)+R(b),part('hand-'+id,g(T(B,0),fist(s)))+
-   part('forearm-'+id,g(S(1,s),P('M-5 -13 L'+(B-4)+' -12 L'+B+' 10 L6 14 Q-11 13 -11 2Z',u(1),2)
+   part('forearm-'+id,g(S(1,s),P('M-5 -13 L'+(B-4)+' -12 Q'+(B+6)+' -1 '+B+' 10 L6 14 Q-11 13 -11 2Z',u(1),2)
    +F('M-10 4 L12 7 L8 0 L17 8 L'+(B-2)+' 4 L'+(B-1)+' 10 L6 13 Q-7 12 -10 4Z','#34272c')
    +L('M'+(B-11)+' -11 L'+(B-9)+' 10 M-4 -6 L6 -9 L1 -4 L16 -7',1)
    +L('M5 -10 L'+(B-13)+' -9',.91,'#837272')

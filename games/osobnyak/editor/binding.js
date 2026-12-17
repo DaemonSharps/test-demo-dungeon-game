@@ -27,8 +27,13 @@ function fitBone(raw,edited,parent,refs,follow){
     bone[s]=xy(space,edited[s])
     fit[s]=follow?.[ref.key]?bone[s]:xy(space,raw[s])
   }
+  // Moving a wrist with its artwork carries the grip by the same amount.
+  // Leave the fingertip free to be positioned explicitly in the rig editor.
+  if(linked&&/^hand-/.test(raw.id)&&differs(fit.start,raw.start)&&!differs(bone.end,xy(space,raw.end))){
+    bone.end=fit.end=raw.end.map((n,i)=>n+fit.start[i]-raw.start[i])
+  }
   const fitted=differs(fit.start,raw.start)||differs(fit.end,raw.end)
-  const fitMatrix=fitted?align(raw,fit):identity()
+  const fitMatrix=fitted?align(raw,fit,!/^hand-/.test(raw.id)):identity()
   return {...bone,raw,space,fit,fitMatrix,fitted}
 }
 function skin(id,name,node,parent,chain){

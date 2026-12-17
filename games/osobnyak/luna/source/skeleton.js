@@ -115,10 +115,13 @@ const skirt=p('M553 678 L650 677 Q654 711 678 741 L654 745 L651 742 L651 747 L61
  +l('M555 748 L569 718 M578 752 L583 717 M611 744 L605 713 M619 750 L616 719 M638 746 L627 713 M651 742 L638 716 M664 743 L645 715',1.25)
  +l('M559 745 L566 731 M581 748 L585 735 M624 744 L621 732 M642 741 L638 731 M651 736 L649 728',1.15,'#c7a991')
  +l('M580 745 L583 732 M541 739 L548 730 M618 746 L617 738 M635 741 L630 729 M659 738 L651 727',.84,'#352424')
-const shin=p('M-17 1 L-15 -48 L12 -45 L16 -12 L15 10 L10 23 L-33 23 Q-39 17 -31 8 Q-26 3 -17 1Z',color('paws'),2.05)
- +p('M-16 -23 L12 -28 L13 -5 Q-2 -15 -17 -7Z','#45332d',0,ink,.38)
- +l('M-18 2 Q-10 -2 0 2 M-17 0 Q-10 -4 -6 -2 M14 13 L9 19',1.05,'#705448')
-const slipper=p('M15 5 L15 21 Q10 26 6 22 Q-7 25 -32 23 Q-42 21 -34 9 Q-25 -5 -11 -4 Q-4 -5 1 -2',color('paws'),2.2)
+// Rounded ends under the pleats and inside the slippers.
+function segment(x,y,xx,yy,w,paint){
+ const h=hypot(xx-x,yy-y),axis=tr(x,y)+rot(atan2(x-xx,yy-y)/rad)
+ return g(axis,p(`M${-w} 0 C${-w} -19 ${w} -19 ${w} 0 L${w} ${h} C${w} ${h+17} ${-w} ${h+17} ${-w} ${h}Z`,paint,2)
+  +p(`M${1-w} 0 Q0 6 ${w-1} 0 L${w-1} ${h*.45} Q-3 ${h*.25} ${1-w} ${h*.49}Z`,'#45332d',0,ink,.38))
+}
+const slipper=p('M15 5 L15 21 Q10 26 6 22 Q-7 25 -32 23 Q-42 21 -34 9 Q-25 -5 -11 -4 Q-4 -5 1 -2 Q14 -8 15 5Z',color('paws'),2.2)
  +p('M-36 18 Q-16 25 0 19 L-3 21 Q9 21 15 15 L15 21 Q-3 26 -35 22Z','#a67f66')
  +l('M-34 20 L-31 16 M-30 21 L-27 18 M9 22 L12 18 M3 22 L6 18 M-30 5 Q-22 -2 -14 -1',.88)
 function feet(z,m){
@@ -137,9 +140,13 @@ function feet(z,m){
     const hipX=609+m.dx+dx*cos(b)-dy*sin(b)
     const hipY=676+m.dy+dx*sin(b)+dy*cos(b)
     bone('hip-'+id,609,704,609+dx,676+dy,m.body,'torso')
-    bone('leg-'+id,hipX,hipY,x,ankleY,'','hip-'+id)
-    bone('foot-'+id,0,0,-31,15,upper,'leg-'+id)
-    a+=g(upper,part('leg-'+id,shin)+part('slipper-'+id,slipper))
+    const kx=mix(hipX,x,.47)-side*2,ky=mix(hipY,ankleY,.47)
+    bone('leg-'+id,hipX,hipY,kx,ky,'','hip-'+id)
+    bone('shin-'+id,kx,ky,x,ankleY,'','leg-'+id)
+    bone('foot-'+id,0,0,-31,15,upper,'shin-'+id)
+    a+=part('leg-'+id,segment(hipX,hipY,kx,ky,17,color('body')))
+      +part('shin-'+id,segment(kx,ky,x,ankleY,15,color('paws')))
+      +part('slipper-'+id,g(upper,slipper))
  }
  return a
 }
@@ -168,12 +175,21 @@ function arms(z,m){
     let dx=z.ix+side*(28-3*z.raised)-m.dx-609,dy=z.iy+6-m.dy-676
     let wx=mix(x,609+dx*a+dy*b,z.grasp),wy=mix(y,676+dy*a-dx*b,z.grasp)
     let h=hypot(wx-ax,wy-ay),ang=atan2(ax-wx,wy-ay)/rad
-    let paw=p('M-10 -1 Q-21 17 -16 '+(.56*h)+' L-19 '+(.50*h)+' Q-21 '+(.72*h)+' -16 '+(.81*h)+' L-20 '+(.78*h)+' Q-16 '+(h+13)+' -6 '+(h+8)+' Q-2 '+(h+16)+' 5 '+(h+9)+' Q15 '+(h+11)+' 16 '+(.78*h)+' L19 '+(.81*h)+' Q21 '+(.59*h)+' 13 '+(.46*h)+' L16 '+(.5*h)+' Q13 20 8 -1 Q-1 -8 -10 -1Z',color('head'),1.85)
-      +p('M-12 6 Q-21 '+(h*.5)+' -12 '+(h*.6)+' L-10 '+(h*.87)+' L-1 '+(h*.99)+' L-6 '+(h*.79)+' L-4 '+(h*.81)+' Q-9 '+(h*.42)+' -4 0Z','#cfae92')
-      +l('M-9 '+(h+7)+' l1 -5 M-1 '+(h+10)+' l-1 -6 M4 '+(h+9)+' l0 -4 M11 '+(h-5)+' l0 4 M-15 '+(h*.78)+' l-1 -4 M12 '+(h*.50)+' l-3 -6',.82,'#a4755c')
-    const id=side<0?'left':'right'
-    bone('arm-'+id,ax,ay,wx,wy,m.body,'torso')
-    result+=part('arm-'+id,g(tr(ax,ay)+rot(ang)+sc(side<0 ? .85 : -1,1),paw))
+    const id=side<0?'left':'right',axis=tr(ax,ay)+rot(ang)+sc(side<0?.85:-1,1)
+    const elbow=h*.48,wrist=h*.86,joint=m.body+axis
+    bone('arm-'+id,0,0,0,elbow,joint,'torso')
+    bone('forearm-'+id,0,elbow,0,wrist,joint,'arm-'+id)
+    bone('hand-'+id,0,wrist,0,h+10,joint,'forearm-'+id)
+    const upper=p(`M-12 -3 Q-19 10 -16 ${elbow} C-15 ${elbow+20} 16 ${elbow+20} 16 ${elbow} Q16 10 9 -3 Q-3 -14 -12 -3Z`,color('head'),1.85)
+      +p(`M-11 0 Q-18 17 -13 ${elbow} L-6 ${elbow+3} Q-9 12 -3 -5Z`,'#cfae92')
+    const outline=`M-16 ${elbow-3} L-19 ${elbow-6} Q-21 ${h*.72} -16 ${wrist} Q1 ${wrist+12} 16 ${wrist} L19 ${wrist+3} Q21 ${h*.59} 13 ${elbow-2} L16 ${elbow}`
+    const fore=p(outline+` C15 ${elbow-21} -14 ${elbow-23} -16 ${elbow-3}Z`,color('head'))+l(outline,1.8)
+      +p(`M-13 ${elbow-8} L-15 ${elbow} L-12 ${wrist} L-2 ${wrist+3} L-9 ${h*.67} L-6 ${h*.7}Z`,'#cfae92')
+      +l(`M-15 ${h*.78} l-1 -4 M12 ${h*.50} l-3 -6`,.82,'#a4755c')
+    const paw=g(tr(0,h),p('M-16 -12 C-17 -32 14 -33 16 -12 Q16 10 6 8 Q0 17 -6 8 Q-16 13 -20 -13Z',color('head'),1.85)
+      +p('M-17 -10 Q-10 4 -4 5 L-6 7 Q-14 11 -17 -10','#cfae92')
+      +l('M-9 7 l1 -5 M-1 10 l-1 -6 M4 9 l0 -4 M11 -5 l0 4',.86,'#a4755c'))
+    result+=g(axis,part('arm-'+id,upper)+part('forearm-'+id,fore)+part('hand-'+id,paw))
  }
  return result
 }

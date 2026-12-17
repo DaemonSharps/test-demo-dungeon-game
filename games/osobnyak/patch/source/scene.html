@@ -28,7 +28,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #d78
 #seek{width:100%;min-width:32px;cursor:pointer;height:5px}
 output{min-width:76px;text-align:right;font-size:13px;font-weight:650}
 .bar,.options{justify-content:space-between}
-.bar{margin:0 0 13px}
+.bar{margin:0 0 13px}.bar h3 a{color:var(--red);text-decoration:none}.bar h3 a:hover{text-decoration:underline}
 h2,h3{margin:0}
 h2{font-size:24px;letter-spacing:-.6px}
 h3{font-size:18px}
@@ -70,7 +70,7 @@ label,.options a{display:flex;align-items:center;gap:7px;cursor:pointer}
 <div class="bar"><h2>Заяц</h2><span id="duration"></span></div>
 <div id="moves" class="moves" aria-label="Действия"></div>
 <div class="panel">
-<div class="bar"><h3>Слои</h3><span id="stats"></span></div>
+<div class="bar"><h3><a href="parts-sheet.svg" target="_blank" rel="noopener">Раскладка ↗</a></h3><span id="stats"></span></div>
 <div id="layers" aria-label="Показать один слой"></div>
 </div>
 <div class="exports">
@@ -89,8 +89,8 @@ label,.options a{display:flex;align-items:center;gap:7px;cursor:pointer}
 'use strict'
 const {id,counts,frame}=window.osobnyak.scene
 const actions=Object.keys(counts),moves=['Покой','Влево','Вправо','Прыжок','Подбор','Танец']
-const vocabulary={"shin-left":"Голень · Л","shin-right":"Голень · П","waist":"Талия","shorts-left":"Шорты · Л","shorts-right":"Шорты · П","shoe-left":"Кроссовок · Л","shoe-right":"Кроссовок · П","sleeve-right":"Рукав · П","forearm-right":"Предплечье · П","paw-right":"Лапка · П","sleeve-left":"Рукав · Л","forearm-left":"Предплечье · Л","paw-left":"Лапка · Л","shirt":"Рубашка","shirt-emblem":"Эмблема","ear-left":"Ухо · Л","ear-right":"Ухо · П","face":"Лицо","eye-left":"Глаз · Л","grin":"Улыбка","eye-right":"Глаз · П","blush":"Румянец","pickup-star":"Звезда"}
-const index={"shin-left":["idle",0],"shin-right":["idle",0],"waist":["idle",0],"shorts-left":["idle",0],"shorts-right":["idle",0],"shoe-left":["idle",0],"shoe-right":["idle",0],"sleeve-right":["idle",0],"forearm-right":["idle",0],"paw-right":["idle",0],"sleeve-left":["idle",0],"forearm-left":["idle",0],"paw-left":["idle",0],"shirt":["idle",0],"shirt-emblem":["idle",0],"ear-left":["idle",0],"ear-right":["idle",0],"face":["idle",0],"eye-left":["idle",0],"grin":["idle",0],"eye-right":["idle",0],"blush":["dance",24],"pickup-star":["pickup",18]}
+const vocabulary={"face":"Мордочка","ear-left":"Ухо · Л","ear-right":"Ухо · П","ear-fold-right":"Сгиб уха · П","eye-left":"Глаз-крестик · Л","eye-right":"Глаз-пуговица · П","grin":"Зубастая улыбка","blush":"Румянец","neck":"Шея","shirt":"Футболка","waist":"Пояс шорт","shirt-emblem":"Звезда на груди","sleeve-left":"Рукав · Л","sleeve-right":"Рукав · П","forearm-left":"Предплечье · Л","forearm-right":"Предплечье · П","paw-left":"Лапка · Л","paw-right":"Лапка · П","thigh-left":"Бедро · Л","thigh-right":"Бедро · П","shorts-left":"Шорты · Л","shorts-right":"Шорты · П","shin-left":"Голень · Л","shin-right":"Голень · П","shoe-left":"Кроссовок · Л","shoe-right":"Кроссовок · П","pickup-star":"Звезда для подбора"}
+const index={"face":["idle",0],"ear-left":["idle",0],"ear-right":["idle",0],"ear-fold-right":["idle",0],"eye-left":["idle",0],"eye-right":["idle",0],"grin":["idle",0],"blush":["dance",24],"neck":["idle",0],"shirt":["idle",0],"waist":["idle",0],"shirt-emblem":["idle",0],"sleeve-left":["idle",0],"sleeve-right":["idle",0],"forearm-left":["idle",0],"forearm-right":["idle",0],"paw-left":["idle",0],"paw-right":["idle",0],"thigh-left":["idle",0],"thigh-right":["idle",0],"shorts-left":["idle",0],"shorts-right":["idle",0],"shin-left":["idle",0],"shin-right":["idle",0],"shoe-left":["idle",0],"shoe-right":["idle",0],"pickup-star":["pickup",18]}
 const $=key=>document.getElementById(key)
 let act='idle',pos=0,last=0,stamp=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,raw,rig,layer=''
 function controls(holder,keys,labels,callback){

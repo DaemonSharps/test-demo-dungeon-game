@@ -31,13 +31,17 @@ const ear1=P('M958 146 C952 122 911 94 909 66 Q906 44 919 25 Q928 13 936 10 Q976
 +L('M923 20 L928 24 M914 34 L920 36 M906 47 L914 49 M906 63 L912 61 M909 79 L915 77 M918 91 L922 87 M931 105 L935 101 M946 121 L950 117 M948 14 L946 19 M962 22 L958 29 M975 39 L970 43 M983 53 L977 55 M989 76 L983 77 M992 95 L987 94',1.7)
 +L('M908 47 L914 42 M909 57 L905 63 M930 15 L924 16 M938 9 L939 13 M947 12 L953 20 M978 42 L984 47 M969 32 L965 38 M992 82 L989 75 M945 114 L938 111',1.1)
 +grain(950,62,27,42,60)
-const ear2=P('M1013 124 Q1038 77 1056 69 Q1062 67 1081 81 C1102 97 1133 105 1145 130 Q1164 171 1134 194 Q1106 184 1086 148 L1066 118 Q1045 109 1034 131 Z',col('edge'),3.2)
-+P('M1023 121 L1062 93 L1078 129 Q1062 110 1045 118 L1032 127 Z','#77492f',1.7)
+const ear2=P('M1013 124 Q1038 77 1056 69 C1078 66 1088 100 1066 118 Q1045 109 1034 131Z',col('edge'),3.2)
++P('M1023 121 L1062 93 L1066 116 Q1053 109 1032 127 Z','#77492f',1.7)
++P('M1031 100 Q1053 63 1062 73 L1060 79 Q1053 74 1031 100','#ffda91')
++L('M1041 82 L1045 85 M1053 69 L1056 74',1.65)
+const foldedEar=P('M1056 69 Q1062 67 1081 81 C1102 97 1133 105 1145 130 Q1164 171 1134 194 Q1106 184 1086 148 L1066 118 C1062 102 1042 84 1056 69Z',col('edge'))
++L('M1056 69 Q1062 67 1081 81 C1102 97 1133 105 1145 130 Q1164 171 1134 194 Q1106 184 1086 148 L1066 118',3.2)
 +P('M1061 84 Q1074 94 1082 119 L1086 143 L1067 112 Z','#ce8848')
 +P('M1104 170 Q1118 185 1133 191 L1138 186 L1134 173 L1141 178 L1146 142 L1129 178Z','#d08a50')
-+P('M1031 100 Q1053 63 1062 73 L1096 96 Q1065 82 1058 77 Q1050 77 1031 100','#ffda91')
++P('M1056 73 L1062 73 L1096 96 Q1065 82 1058 77Z','#ffda91')
 +L('M1057 86 Q1066 90 1078 130 M1056 89 L1062 95 M1089 121 L1086 133 M1092 128 L1090 136 M1097 134 L1093 144 M1099 147 L1096 151 M1122 184 L1120 175 M1129 188 L1127 175 M1134 190 L1131 178 M1139 187 L1136 170 M1142 181 L1139 165 M1148 176 L1141 159',1.25,'#613a2a')
-+L('M1041 82 L1045 85 M1053 69 L1056 74 M1074 74 L1071 79 M1092 87 L1089 92 M1114 99 L1111 104 M1132 111 L1128 115 M1147 135 L1143 137 M1153 153 L1148 155 M1150 176 L1146 173 M1120 187 L1123 181 M1107 178 L1111 173 M1094 163 L1098 159 M1084 149 L1089 145 M1079 135 L1084 132',1.65)
++L('M1074 74 L1071 79 M1092 87 L1089 92 M1114 99 L1111 104 M1132 111 L1128 115 M1147 135 L1143 137 M1153 153 L1148 155 M1150 176 L1146 173 M1120 187 L1123 181 M1107 178 L1111 173 M1094 163 L1098 159 M1084 149 L1089 145 M1079 135 L1084 132',1.65)
 +L('M1104 99 L1114 99 M1125 109 L1121 102 M1134 118 L1143 122 M1140 125 L1151 131 M1134 132 L1148 140 M1137 144 L1153 150 M1141 151 L1149 159 M1101 163 L1102 173 M1128 190 L1126 181 M1140 184 L1141 193',1.1)
 +grain(1115,136,24,36,45)
 const face=P('M944 179 C945 147 971 111 1007 108 C1040 103 1074 120 1079 150 C1085 181 1057 199 1019 204 C987 208 941 200 944 179Z',gold,3.3)
@@ -63,7 +67,7 @@ function head(l,r,blink,look,happy,twist,run,world){
  bone('ear-left',974,133,939,23,world+left,'head')
  bone('ear-right',1034,114,1062,88,world+right,'head')
  bone('ear-fold-right',1062,88,1131,178,world+right,'ear-right')
- return part('ear-left',G(left,ear1))+part('ear-right',G(right,ear2))+part('face',face)
+ return part('ear-left',G(left,ear1))+part('ear-right',G(right,ear2))+part('ear-fold-right',G(right,foldedEar))+part('face',face)
  +G(T(look*2+10*run,-2*run),part('eye-left',G(R(-twist*1.1,980,168),cross))+part('grin',grin(happy)))+part('eye-right',eye)
  +part('blush',G('',L('M960 177 l-3 6 M964 179 l-3 6 M1068 162 l-2 6 M1072 160 l-2 5',1.7,'#cd6846'),happy))
 }
@@ -100,19 +104,21 @@ function leg(side,state){
  const hx=hipX+side*26,hy=hipY+side*roll*.21
  const kx=mix(hx,ax,.66)+side*(2+14*dip+20*reach)+run*(21*swing+4)+height*24
  const ky=mix(hy,ay,.61)-12*walk-5*reach-5*height
- const shin=G(axis(kx,ky,ax,ay)+S(1,max(.75,hypot(ax-kx,ay-ky)/26)),P('M-11 -10 L-13 31 Q0 39 13 29 L11 -11Z',col('edge'),2.35)
+ const shin=G(axis(kx,ky,ax,ay)+S(1,max(.75,hypot(ax-kx,ay-ky)/26)),P('M-11 0 Q-10 -19 11 -10 L13 29 Q0 39 -13 31Z',col('edge'),2.35)
  +P('M-12 -4 L11 -4 L11 13 Q-1 6 -12 14Z','#714535')+L('M-11 15 Q-4 10 11 15 M-12 18 Q-7 14 -1 15',1.5,'#4a3228'))
  const len=max(.65,min(1.37,hypot(kx-hx,ky-hy)/41))
+ const thigh=L('M'+hx+' '+hy+' L'+kx+' '+ky,21,ink)+L('M'+hx+' '+hy+' L'+kx+' '+ky,17,'#b77940')
  const shorts=G(axis(hx,hy,kx,ky)+S(side,len),cuff)
  const id=side<0?'left':'right',shoeFrame=T(footX,footY)+R(footAngle)+S(advance,1)
  bone('thigh-'+id,hx,hy,kx,ky,'','torso')
  bone('shin-'+id,kx,ky,ax,ay,'','thigh-'+id)
  bone('foot-'+id,0,-35,35,-11,shoeFrame,'shin-'+id)
- return {base:part('shin-'+id,shin),shorts:part('shorts-'+id,shorts),foot:part('shoe-'+id,G(shoeFrame,shoe))}
+ return {base:part('thigh-'+id,thigh)+part('shin-'+id,shin),shorts:part('shorts-'+id,shorts),foot:part('shoe-'+id,G(shoeFrame,shoe))}
 }
+const neck=P('M1001 209 L997 182 Q1016 164 1037 181 L1039 198 Q1014 218 1001 209Z',gold,2.1)
++P('M1000 193 L1038 189 L1039 198 Q1017 211 1001 205Z','#a35f38')
 const tee=P('M999 202 Q1019 191 1047 198 Q1061 201 1072 225 C1057 236 1050 260 1070 284 L1071 294 Q1053 268 1023 288 Q987 316 947 299 L950 292 Q941 282 970 259 L971 220Z',cloth,2.9)
 +P('M990 212 Q1004 192 1044 197 L1043 204 Q1011 231 990 212Z','#2e2223',2.2)
-+P('M1001 204 L1039 198 Q1014 218 1001 209 Z',gold,2.1)
 +P('M959 275 Q968 271 982 277 Q1004 286 1020 266 L1013 271 Q1035 255 1056 260 Q1036 258 1023 278 L990 292 L1005 284 Q976 287 959 275 M1056 254 L1045 233 L1051 247 L1058 246 M972 254 L991 221 L973 241 Z','#241d20')
 +L('M964 274 Q987 291 1023 269 Q1044 255 1058 266 M953 289 Q949 283 965 273 M959 292 Q980 311 1013 291 Q1048 266 1062 279 M1054 243 L1048 229',1.3,'#21191a')
 +L('M996 217 Q1021 225 1044 205 M968 294 Q996 301 1013 286 M1025 269 Q1038 261 1050 263',1.05,'#725853')
@@ -201,7 +207,7 @@ module.exports=function patch(z){
   return arm(s,sx,y,wx,wy)
  }
  const a=limb(-1),b=limb(1)
- const shirt=G(pivot,part('shirt',tee)+part('shirt-emblem',emblem))
+ const shirt=G(pivot,part('shirt',tee)+part('neck',neck)+part('shirt-emblem',emblem))
  const rear=run||idle?b.upper+b.fist:''
  const tucked=idle?a.upper+a.fist:''
  const front=(idle?'':a.upper)+(idle||run?'':b.upper)

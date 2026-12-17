@@ -28,7 +28,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #d78
 #seek{width:100%;min-width:32px;cursor:pointer;height:5px}
 output{min-width:76px;text-align:right;font-size:13px;font-weight:650}
 .bar,.options{justify-content:space-between}
-.bar{margin:0 0 13px}
+.bar{margin:0 0 13px}.bar h3 a{color:var(--red);text-decoration:none}.bar h3 a:hover{text-decoration:underline}
 h2,h3{margin:0}
 h2{font-size:24px;letter-spacing:-.6px}
 h3{font-size:18px}
@@ -70,7 +70,7 @@ label,.options a{display:flex;align-items:center;gap:7px;cursor:pointer}
 <div class="bar"><h2>Хранитель ключа</h2><span id="duration"></span></div>
 <div id="moves" class="moves" aria-label="Действия"></div>
 <div class="panel">
-<div class="bar"><h3>Слои</h3><span id="stats"></span></div>
+<div class="bar"><h3><a href="parts-sheet.svg" target="_blank" rel="noopener">Раскладка ↗</a></h3><span id="stats"></span></div>
 <div id="layers" aria-label="Показать один слой"></div>
 </div>
 <div class="exports">
@@ -90,8 +90,8 @@ label,.options a{display:flex;align-items:center;gap:7px;cursor:pointer}
 'use strict'
 const {id,counts,frame}=window.osobnyak.scene
 const actions=Object.keys(counts),moves=['Покой','Влево','Вправо','Прыжок','Подбор','Танец']
-const vocabulary={"body":"Тело","tail":"Хвост","head":"Голова","horn-left":"Рог · Л","horn-right":"Рог · П","eye-left":"Глаз · Л","cheek-left":"Щека · Л","eye-right":"Глаз · П","cheek-right":"Щека · П","mouth":"Рот","teardrop":"Капля","vest":"Жилет","patch":"Нашивка","zipper":"Молния","collar":"Воротник","arm-left":"Плечо · Л","forearm-left":"Предплечье · Л","cuff-left":"Манжета · Л","arm-right":"Плечо · П","forearm-right":"Предплечье · П","cuff-right":"Манжета · П","key":"Ключ","hand-left":"Кисть · Л","hand-right":"Кисть · П","tail-flight":"Хвост в полёте","pickup-star":"Звезда"}
-const index={"body":["idle",0],"tail":["idle",0],"head":["idle",0],"horn-left":["idle",0],"horn-right":["idle",0],"eye-left":["idle",0],"cheek-left":["idle",0],"eye-right":["idle",0],"cheek-right":["idle",0],"mouth":["idle",0],"teardrop":["idle",120],"vest":["idle",0],"patch":["idle",0],"zipper":["idle",0],"collar":["idle",0],"arm-left":["idle",0],"forearm-left":["idle",0],"cuff-left":["idle",0],"arm-right":["idle",0],"forearm-right":["idle",0],"cuff-right":["idle",0],"key":["idle",0],"hand-left":["idle",0],"hand-right":["idle",0],"tail-flight":["left",0],"pickup-star":["pickup",18]}
+const vocabulary={"head":"Голова","horn-left":"Рожок · Л","horn-right":"Рожок · П","eye-left":"Глаз · Л","eye-right":"Глаз · П","mouth":"Рот","cheek-left":"Щека · Л","cheek-right":"Щека · П","teardrop":"Капля пота","body":"Тело","vest":"Жилет","collar":"Воротник","zipper":"Молния","patch":"Нашивка","arm-left":"Плечо · Л","arm-right":"Плечо · П","forearm-left":"Предплечье · Л","forearm-right":"Предплечье · П","cuff-left":"Манжета · Л","cuff-right":"Манжета · П","hand-left":"Кулак · Л","hand-right":"Кулак · П","tail":"Основание хвоста","tail-end":"Завиток хвоста","tail-flight":"Хвост в полёте","tail-flight-end":"Завиток в полёте","key":"Золотой ключ","pickup-star":"Звезда для подбора"}
+const index={"head":["idle",0],"horn-left":["idle",0],"horn-right":["idle",0],"eye-left":["idle",0],"eye-right":["idle",0],"mouth":["idle",0],"cheek-left":["idle",0],"cheek-right":["idle",0],"teardrop":["idle",120],"body":["idle",0],"vest":["idle",0],"collar":["idle",0],"zipper":["idle",0],"patch":["idle",0],"arm-left":["idle",0],"arm-right":["idle",0],"forearm-left":["idle",0],"forearm-right":["idle",0],"cuff-left":["idle",0],"cuff-right":["idle",0],"hand-left":["idle",0],"hand-right":["idle",0],"tail":["idle",0],"tail-end":["idle",0],"tail-flight":["left",0],"tail-flight-end":["left",0],"key":["idle",0],"pickup-star":["pickup",18]}
 const $=key=>document.getElementById(key)
 let act='idle',pos=0,last=0,stamp=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,raw,rig,layer=''
 function controls(holder,keys,labels,callback){

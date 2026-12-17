@@ -106,7 +106,7 @@ const pointHand=P('M-12 -4 L-10 11 Q-9 16 -5 14 L-6 28 C-6 36 2 35 3 28 L5 16 Q1
 const cuff=P('M-23 -20 Q2 -25 22 -18 L16 2 Q4 8 -16 3Z',B,1.6)
  +P('M-19 -10 Q0 -15 20 -9 L18 -5 Q1 -10 -18 -6Z',E)
  +L('M-16 2 Q0 -3 16 2',1.2)
- +P('M-12 2 Q-2 -2 12 1 L10 9 L-10 8Z',U('skin'),1.2)
+const tuckedHand=P('M-12 -4 Q-4 -21 10 -11 L12 1 Q15 12 2 10 L-10 8Z',U('skin'),1.6)+L('M-6 7 L-6 5 M-1 9 L0 6 M5 9 L6 6',1.05)
 function limb(s,shoulder,wrist,open,point,lean,run){
  let [x,y]=shoulder,[wx,wy]=wrist,dx=wx-x,dy=wy-y,dist=hypot(dx,dy)||.1
  let along=min(.85,.5+490/(dist*dist)),offset=(run?1:s)*sqrt(max(130,53**2-(dist*along)**2))/dist
@@ -127,7 +127,7 @@ function limb(s,shoulder,wrist,open,point,lean,run){
  +P('M-14 -4 L13 -9 L7 -6 L19 6 L4 0 L-5 5Z','#a14e4d')
  +L('M22 5 L18 16 L6 24 M18 14 L20 20 M-16 26 L-10 32 M-22 -4 L-17 0',1.05)))
  let hand=G(T(wx,wy)+R(bb)+S(s,1),
-   (open>.002?part((point?'pointing-hand-':'hand-')+id,G(S(.82+.18*open,open),point?pointHand:itemHand)):'')+part('cuff-'+id,cuff))
+   (open>.002?part((point?'pointing-hand-':'hand-')+id,G(S(.82+.18*open,.47+.53*open),point?pointHand:itemHand)):part('pocket-hand-'+id,tuckedHand))+part('cuff-'+id,cuff))
  return {upper,fore,hand}
 }
 function leg(s,hip,foot,knee,run){
@@ -139,13 +139,20 @@ function leg(s,hip,foot,knee,run){
  const to=(x,y)=>[x.toFixed(2),y.toFixed(2)].join(' ')+' '
  const H=(dx,dy=0)=>to(x+dx*s,y+dy),K=(dx,dy=0)=>to(kx+dx*s,ky+dy),A=(dx,dy=0)=>to(a+dx*s,b+dy)
  const shoe=G(T(a,b)+R(ang)+S(run?-1:s,1),boot)
- const shape=P('M'+H(-20,-8)+H(17,-10)+K(22,-12)+K(32,7)+K(24,16)+A(32,-37)+A(31,-22)+A(36,-12)+A(24,-1)+'Q'+A(8,-13)+A(-6,-5)+'L'+A(-24,10)+A(-34,4)+A(-33,-9)+K(-18,20)+K(-20,1)+H(-21,23)+'Z',U('leg'),2)
- +P('M'+H(-20,-6)+K(-18,2)+K(-7,21)+A(-26,-13)+A(-30,-18)+A(-33,-8)+A(-33,4)+A(-24,9)+A(-6,-6)+A(11,-8)+A(-5,-19)+A(-21,-10)+A(-9,-32)+K(-14,8)+H(0,0)+'Z','#231b1c')
- +P('M'+K(3,-22)+K(22,-12)+K(32,7)+K(24,16)+A(31,-37)+K(9,12)+K(-6,-27)+K(13,-6)+'Z','#241b1b')
+ // The knee is covered by both pieces. Only the outside seams are inked.
+ const top='M'+K(-21,2)+H(-21,23)+H(-20,-8)+H(17,-10)+K(22,-12)+K(27,2)
+ const thigh=P(top+'C'+K(25,33)+K(-18,34)+K(-21,2)+'Z',U('leg'))+L(top,2)
+ +P('M'+H(-20,-6)+K(-20,2)+'Q'+K(-18,16)+K(-7,18)+K(-14,8)+H(0,0)+'Z','#231b1c')
+ +L('M'+H(-4,1)+'Q'+K(-8,-9)+K(8,3)+'M'+H(9,-3)+H(15,9)+K(21,-11),1.1,'#23191a')
+ const hem='M'+K(22,-12)+K(32,7)+K(24,16)+A(32,-37)+A(31,-22)+A(36,-12)+A(24,-1)+'Q'+A(8,-13)+A(-6,-5)+'L'+A(-24,10)+A(-34,4)+A(-33,-9)+K(-18,20)+K(-21,1)
+ const shin=P(hem+'C'+K(-20,-26)+K(10,-27)+K(22,-12)+'Z',U('leg'))+L(hem,2)
+ +P('M'+K(-20,2)+K(-7,21)+A(-26,-13)+A(-30,-18)+A(-33,-8)+A(-33,4)+A(-24,9)+A(-6,-6)+A(11,-8)+A(-5,-19)+A(-21,-10)+A(-9,-32)+K(-14,8)+'Z','#231b1c')
+ +P('M'+K(4,-16)+K(22,-12)+K(32,7)+K(24,16)+A(31,-37)+K(9,12)+K(-5,-17)+K(13,-6)+'Z','#241b1b')
  +P('M'+A(-27,-15)+A(3,-37)+A(28,-29)+A(16,-29)+A(30,-16)+A(3,-24)+'Z M'+K(-6,-17)+K(19,5)+K(18,11)+'Z','#544341')
  +P('M'+A(-31,-8)+A(-9,-18)+A(11,-17)+A(30,-10)+A(24,-1)+'Q'+A(6,-14)+A(-6,-5)+'L'+A(-24,9)+A(-20,1)+A(0,-12)+A(-12,-12)+'Z','#302224')
- +L('M'+H(-4,1)+'Q'+K(-8,-9)+K(8,3)+'M'+H(9,-3)+H(15,9)+K(21,-11)+'M'+A(-29,-4)+A(0,-23)+A(21,-13),1.1,'#23191a')
- return part('boot-'+id,shoe)+part('pants-'+id,P('M'+H(-16,0)+K(-18,-3)+A(-23,-10)+A(14,-9)+K(22,0)+K(12,-13)+H(14,-4)+'Z','#382a2a',1.8)+shape)
+ +L('M'+A(-29,-4)+A(0,-23)+A(21,-13),1.1,'#23191a')
+ const sock=L('M'+K(0,0)+A(0,0),24,'#241a1e')+L('M'+K(0,0)+A(0,0),20,'#412f30')
+ return part('sock-'+id,sock)+part('boot-'+id,shoe)+part('thigh-'+id,thigh)+part('pants-'+id,shin)
 }
 module.exports=function ace(z){
  const {name,f,u,dip,height,rise,air,reach,grasp,raised,wow,hop,rock,look}=z

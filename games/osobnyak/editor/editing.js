@@ -162,6 +162,57 @@ globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
     if(b)line='<g fill="none" stroke-linecap="round"><path d="M'+xy+' L'+pin+'" stroke="#43333c" stroke-dasharray="3 5" stroke-width="1.7"/><path d="M'+b.base+' L'+b.tip+'" stroke="#3a2a3a" stroke-width="5"/><path d="M'+b.base+' L'+b.tip+'" stroke="#64e3c9" stroke-width="2.8"/><circle cx="'+pin[0]+'" cy="'+pin[1]+'" r="5" stroke="#382435" stroke-width="2" fill="#ffefb0"/></g>'
     el.innerHTML=line+'<g data-grab="part" transform="translate('+xy+')"><title>Переместить выбранную деталь</title><circle r="12" fill="transparent"/><circle r="8" fill="#f57b3d" stroke="#fff9ee" stroke-width="2"/><path d="M-4 0H4M0 -4V4" stroke="#3d2430" stroke-width="2" stroke-linecap="round"/></g>'
   }
+  // Render each drawing in its current pose. An image document isolates the
+  // SVG paint IDs from the stage and the other tiles, including clip paths.
+  function preview(row,live){
+    const original=row.node
+    const box=original.getBBox(),matrix=Rig.svgTransform(original,new Map())
+    const pts=[0,1,2,3].map(n=>Rig.getXY(matrix,[box.x+(n%2)*box.width,box.y+(n>>1)*box.height]))
+    const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1])
+    const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y
+    const span=Math.max(16,w,h),pad=span*.1+2
+    const svg=live.svg.cloneNode(false)
+    svg.removeAttribute('style')
+    svg.setAttribute('xmlns','http://www.w3.org/2000/svg')
+    svg.setAttribute('viewBox',[x-pad,y-pad,w+2*pad,h+2*pad].join(' '))
+    for(const def of live.svg.querySelectorAll('defs'))svg.append(def.cloneNode(true))
+    const layer=original.cloneNode(true)
+    layer.setAttribute('transform',Rig.attr(matrix))
+    svg.append(layer)
+    const info=live.parts.get(row.id),bone=live.byID.get(info.bone)
+    if(bone){
+      const [cx,cy]=info.tip?bone.tip:bone.base
+      if(cx>=x-pad/2&&cy>=y-pad/2&&cx<=x+w+pad/2&&cy<=y+h+pad/2){
+        const pin=document.createElementNS(svg.namespaceURI,'circle')
+        for(const [k,v] of Object.entries({cx,cy,r:span*.046,fill:'#de392b',stroke:'#fff','stroke-width':span*.019}))pin.setAttribute(k,v)
+        svg.append(pin)
+      }
+    }
+    const image=new Image()
+    image.alt=''
+    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg.outerHTML)
+    return image
+  }
+  click('showSheet',()=>{
+    stop()
+    const {p,live}=state(),dialog=$('sheetDialog'),grid=$('sheetGrid')
+    const rows=live.layers.filter(r=>!live.parts.get(r.id).hidden)
+    grid.replaceChildren(...rows.map(row=>{
+      const btn=document.createElement('button'),title=document.createElement('span'),label=document.createElement('small')
+      title.textContent=partName(p.id,row.id)
+      const binding=live.parts.get(row.id).bone
+      label.textContent=binding==='root'?'Без кости':Rig.label(binding)
+      btn.title=row.id
+      btn.dataset.part=row.id
+      press(btn,row.id===part)
+      btn.append(preview(row,live),title,label)
+      btn.onclick=()=>{dialog.close();pick(row.id);refresh()}
+      return btn
+    }))
+    dialog.showModal()
+    grid.scrollTop=0
+  })
+  on('sheetDialog','close',()=>$('sheetGrid').replaceChildren())
   function partsPanel(){
     const {p,live}=state()
     const info=live.parts.get(choosePart())

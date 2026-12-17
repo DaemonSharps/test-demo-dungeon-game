@@ -10,7 +10,7 @@ const {bone,part}=require('./layers')
 const {ink,P,E,G,R,T,S,U,gradient,shine,mix,ease,band,motion,tail,targets,sleeve}=require('./spirit')
 const {sin,cos}=Math
 const color=U('sweat'),ash=U('bone'),dark='#662d32',lit='#d57662',milk='#ffead8'
-const defs='<defs>'+gradient('sweat','a54944 b55b4b 8b3c39',.51,.74)+gradient('rib','803632 a54b43 883634',.91,.36)+gradient('bone','fff6e8 f8e1d3 e6c6b7')+gradient('flame','fff7e8 f7e4d7 eed1c1',.46,.92)+'</defs>'
+const defs='<defs>'+gradient('tailPaint','fff6e8 f8e1d3 e6c6b7',8,102).replace('<linearGradient ','<linearGradient gradientUnits="userSpaceOnUse" y1="-15" ')+gradient('sweat','a54944 b55b4b 8b3c39',.51,.74)+gradient('rib','803632 a54b43 883634',.91,.36)+gradient('bone','fff6e8 f8e1d3 e6c6b7')+gradient('flame','fff7e8 f7e4d7 eed1c1',.46,.92)+'</defs>'
 const hoodie=part('hoodie',P('M210 178 Q262 159 307 185 Q327 218 336 291 Q332 303 308 311 L309 327 Q270 342 199 319 L202 304 Q187 297 186 288 Q198 267 198 220Z',color,3.3)
 +P('M201 304 Q229 306 247 289 Q215 301 196 292 L214 275 Q231 256 229 223 L199 221 L187 288 Q192 298 201 304 M289 202 Q322 228 318 264 Q330 301 302 318 L311 309 Q325 306 334 292 L322 222Z',dark))
 +part('waistband',P('M198 318 L202 300 Q252 291 310 312 L309 327 Q267 343 198 318Z',U('rib'),2.1)
@@ -60,10 +60,13 @@ module.exports=z=>{
   ;[ex,ey,wx,wy]=targets(z,s,ex,ey,wx,wy,60,27,9)
   wx+=s*35*sin(Math.PI*grasp)
   const {arm,fore}=sleeve(s,260+s*45,213,ex,ey,wx,wy,29,color,dark,lit,U('rib'),'#512329',0,tr)
-  const digits=G(T(wx,wy)+R(s*(9*sin(a-1)-11*shrug-23*rise+31*d-59*wave)+r*(s>0?129:-26)+grasp*s*61)+S(s,1),G(S(1-.7*grasp,1-.38*grasp),part(s<0?'palm-left':'palm-right',palm),1-band(grasp,.64,.78,1.1,1.2))+G('',part(s<0?'fist-left':'fist-right',fist),band(grasp,.5,.68,1.1,1.2)))
+  const wrist=T(wx,wy)+R(s*(9*sin(a-1)-11*shrug-23*rise+31*d-59*wave)+r*(s>0?129:-26)+grasp*s*61)+S(s,1)
+  const id=s<0?'left':'right'
+  bone('hand-'+id,0,0,30-18*grasp,-5,tr+wrist,'forearm-'+id)
+  const digits=G(wrist,G(S(1-.7*grasp,1-.38*grasp),part(s<0?'palm-left':'palm-right',palm),1-band(grasp,.64,.78,1.1,1.2))+G('',part(s<0?'fist-left':'fist-right',fist),band(grasp,.5,.68,1.1,1.2)))
   let layer=arm+fore+digits
   if(s===1&&r)arms+=layer;else front+=layer
  }
- return defs+G(tr,arms+tail(z,254,305,78,ash)+hoodie+cords(z)+head(z,laugh))+z.item+G(tr,front)
+ return defs+G(tr,arms+tail(z,254,305,78,U('tailPaint'))+hoodie+cords(z)+head(z,laugh))+z.item+G(tr,front)
 }
 })

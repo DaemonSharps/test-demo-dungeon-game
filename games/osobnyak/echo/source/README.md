@@ -2,7 +2,15 @@
 
 В папке находятся исходники шести циклов. Рисунок строится из векторных слоёв, а повороты, изгибы и мимика вычисляются в JavaScript. Каждый проект работает самостоятельно.
 
-[Модель](model.svg) · [Схема скелета](skeleton.svg) · [Детали](parts/) · [Координаты](skeleton.json)
+[Раскладка деталей](parts-sheet.svg) · [Привязки](parts-map.json) · [Модель](model.svg) · [Схема скелета](skeleton.svg) · [Детали](parts/) · [Координаты](skeleton.json)
+
+## Устройство модели
+
+Кисти спрятаны под длинными рукавами и выдвигаются, когда героиня берёт звезду или прикрывает рот. У каждой кисти есть своя ось. Завиток хвоста и звезда на наушнике выделены отдельно.
+
+На листе красным отмечены центры вращения, попадающие в область рисунка. Детали показаны в разном масштабе. Стороны соответствуют исходной позе на экране.
+
+В `parts-map.json` для каждой детали указаны кости `chain`, конец привязки `anchor`, координаты сустава `pivot` и границы `bounds` в единицах сцены. Границы заданы как `[x,y,ширина,высота]`. Координаты `pivotPx` отсчитываются от верхнего левого угла обрезанного PNG при двух пикселях на единицу. Центр может лежать за пределами картинки, например у глаз, которые поворачиваются вместе с головой.
 
 ## Просмотр
 
@@ -12,8 +20,8 @@
 
 - [skeleton.js](skeleton.js) содержит исходную геометрию, расчёты суставов и индивидуальные движения. Метки `part()` выделяют элементы, а `bone()` фиксирует оси звеньев для просмотра и экспорта. [spirit.js](spirit.js) задаёт изгиб хвоста, плечи, рукава и траектории парения.
 - [scene.js](scene.js) управляет временем, фазами движений, камерой, фоном, тенью, звездой и эффектами. [layers.js](layers.js) преобразует локальные координаты и рисует скелет.
-- [model.svg](model.svg) содержит слои первого кадра покоя с метками `data-part`. [parts/](parts/) содержит 24 отдельных прозрачных SVG на общем холсте 512 × 512, включая звезду для подбора. В таблице ниже указан кадр, из которого взята каждая деталь. Эти SVG получены напрямую из исходных векторных фигур. Сцена берёт рисунок из кода, поэтому правки отдельных экспортированных файлов не меняют анимацию.
-- [skeleton.svg](skeleton.svg) показывает опорную позу. В ней 12 звеньев. Положение осей взято из расчётов модели. Для цельных рисованных форм, например прядей и складок, оси служат ориентирами.
+- [model.svg](model.svg) содержит слои первого кадра покоя с метками `data-part`. [parts/](parts/) содержит 29 отдельных прозрачных SVG на общем холсте 512 × 512, включая звезду для подбора. В таблице ниже указан кадр, из которого взята каждая деталь. Эти SVG получены напрямую из исходных векторных фигур. Сцена берёт рисунок из кода, поэтому правки отдельных экспортированных файлов не меняют анимацию.
+- [skeleton.svg](skeleton.svg) показывает опорную позу. Число звеньев в покое — 14. Положение осей взято из расчётов модели. Для цельных рисованных форм, например прядей и складок, оси служат ориентирами.
 - [skeleton.json](skeleton.json) содержит опорную позу, список деталей и координаты всех 858 кадров. Это формат проекта. В `clips[action]` массивы `names` и `parents` задают звенья и их родителей. `frames[i][j]` содержит начало и конец звена j в кадре i в порядке `[x1,y1,x2,y2]`. Значение `null` отмечает отсутствующее звено. Отсчёт кадров начинается с нуля. Координаты отсчитываются от левого верхнего угла, ось Y направлена вниз. Для перехода из `viewBox` в пиксели умножьте значения на 512/460. Камера и отражение учтены.
 
 ## Сборка
@@ -25,7 +33,7 @@ npm install
 npm run build
 ```
 
-Готовые GIF появятся в `build/gifs/echo/`, промежуточные кадры в `build/frames/echo/`. Для сборки одного действия выполните `node render.js jump`. Полёт или шаг влево получается отражением вправо, поэтому сборка одного направления создаёт оба. После изменения исходного кода `npm run export` обновит модель, детали и скелет. Сохраните собственные правки экспортированных файлов перед повторным экспортом.
+Готовые GIF появятся в `build/gifs/echo/`, промежуточные кадры в `build/frames/echo/`. Для сборки одного действия выполните `node render.js jump`. Полёт или шаг влево получается отражением вправо, поэтому сборка одного направления создаёт оба. После изменения исходного кода `npm run export` обновит модель, детали и скелет. Для обновления листов и таблиц привязок всех девяти героев запустите `node editor/sheets.cjs` из общей папки, установив зависимости в `ember/source`. Сохраните собственные правки экспортированных файлов перед повторным экспортом.
 
 | Движение | Кадры | Время при 50 кадрах/с |
 |---|---:|---:|
@@ -38,29 +46,34 @@ npm run build
 
 ## Детали
 
-| Слой | Файл SVG | Действие | Кадр |
-|---|---|---|---:|
-| Затылок | [hair-back](parts/hair-back.svg) | idle | 0 |
-| Волосы · Л | [hair-left](parts/hair-left.svg) | idle | 0 |
-| Волосы · П | [hair-right](parts/hair-right.svg) | idle | 0 |
-| Хвост | [tail](parts/tail.svg) | idle | 0 |
-| Свитер | [sweater](parts/sweater.svg) | idle | 0 |
-| Лицо | [face](parts/face.svg) | idle | 0 |
-| Глаз | [eye](parts/eye.svg) | idle | 0 |
-| Румянец | [blush](parts/blush.svg) | idle | 0 |
-| Рот | [mouth](parts/mouth.svg) | idle | 0 |
-| Локон | [hair-curl](parts/hair-curl.svg) | idle | 0 |
-| Чёлка | [fringe](parts/fringe.svg) | idle | 0 |
-| Дужка | [headband](parts/headband.svg) | idle | 0 |
-| Наушник | [headphone](parts/headphone.svg) | idle | 0 |
-| Воротник | [collar](parts/collar.svg) | idle | 0 |
-| Плечо · Л | [arm-left](parts/arm-left.svg) | idle | 0 |
-| Предплечье · Л | [forearm-left](parts/forearm-left.svg) | idle | 0 |
-| Манжета · Л | [cuff-left](parts/cuff-left.svg) | idle | 0 |
-| Звезда на рукаве | [sleeve-star](parts/sleeve-star.svg) | idle | 0 |
-| Плечо · П | [arm-right](parts/arm-right.svg) | idle | 0 |
-| Предплечье · П | [forearm-right](parts/forearm-right.svg) | idle | 0 |
-| Манжета · П | [cuff-right](parts/cuff-right.svg) | idle | 0 |
-| Зевок | [yawn](parts/yawn.svg) | idle | 210 |
-| Хвост в полёте | [tail-flight](parts/tail-flight.svg) | left | 0 |
-| Звезда | [pickup-star](parts/pickup-star.svg) | pickup | 18 |
+| Деталь | Файл SVG | Кости | Действие | Кадр |
+|---|---|---|---|---:|
+| Лицо | [face](parts/face.svg) | `head` | idle | 0 |
+| Волосы сзади | [hair-back](parts/hair-back.svg) | `head` | idle | 0 |
+| Локон | [hair-curl](parts/hair-curl.svg) | `head` | idle | 0 |
+| Боковая прядь · Л | [hair-left](parts/hair-left.svg) | `hair-left` | idle | 0 |
+| Боковая прядь · П | [hair-right](parts/hair-right.svg) | `hair-right` | idle | 0 |
+| Чёлка | [fringe](parts/fringe.svg) | `head` | idle | 0 |
+| Дужка наушников | [headband](parts/headband.svg) | `head` | idle | 0 |
+| Наушник | [headphone](parts/headphone.svg) | `head` | idle | 0 |
+| Звезда на наушнике | [headphone-star](parts/headphone-star.svg) | `head` | idle | 0 |
+| Глаз | [eye](parts/eye.svg) | `head` | idle | 0 |
+| Рот | [mouth](parts/mouth.svg) | `head` | idle | 0 |
+| Зевок | [yawn](parts/yawn.svg) | `head` | idle | 210 |
+| Румянец | [blush](parts/blush.svg) | `head` | idle | 0 |
+| Свитер | [sweater](parts/sweater.svg) | `torso` | idle | 0 |
+| Ворот свитера | [collar](parts/collar.svg) | `torso` | idle | 0 |
+| Плечо · Л | [arm-left](parts/arm-left.svg) | `arm-left` | idle | 0 |
+| Плечо · П | [arm-right](parts/arm-right.svg) | `arm-right` | idle | 0 |
+| Предплечье · Л | [forearm-left](parts/forearm-left.svg) | `forearm-left` | idle | 0 |
+| Предплечье · П | [forearm-right](parts/forearm-right.svg) | `forearm-right` | idle | 0 |
+| Манжета · Л | [cuff-left](parts/cuff-left.svg) | `forearm-left` | idle | 0 |
+| Манжета · П | [cuff-right](parts/cuff-right.svg) | `forearm-right` | idle | 0 |
+| Звезда на рукаве | [sleeve-star](parts/sleeve-star.svg) | `forearm-left` | idle | 0 |
+| Кисть · Л | [hand-left](parts/hand-left.svg) | `hand-left` | idle | 0 |
+| Кисть · П | [hand-right](parts/hand-right.svg) | `hand-right` | idle | 0 |
+| Основание хвоста | [tail](parts/tail.svg) | `tail` | idle | 0 |
+| Завиток хвоста | [tail-end](parts/tail-end.svg) | `tail-tip` | idle | 0 |
+| Хвост в полёте | [tail-flight](parts/tail-flight.svg) | `tail` | left | 0 |
+| Завиток в полёте | [tail-flight-end](parts/tail-flight-end.svg) | `tail-tip` | left | 0 |
+| Звезда для подбора | [pickup-star](parts/pickup-star.svg) | `star` | pickup | 18 |

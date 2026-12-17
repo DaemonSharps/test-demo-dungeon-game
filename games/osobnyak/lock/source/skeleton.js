@@ -10,7 +10,7 @@ const {bone,part}=require('./layers')
 const {ink,P,E,G,R,T,S,U,gradient,shine,mix,ease,band,motion,tail,targets,sleeve}=require('./spirit')
 const {sin,cos,PI}=Math
 const black=U('shade'),cream=U('trWool'),white='#ffead8',sage=U('sage'),oil='#635949',gold=U('brass')
-const defs='<defs>'+gradient('sage','8c8067 b1a286 8a7f68 786d5a',.58,.85)+gradient('shade','524041 3b3033 30252a',.42,.96)+gradient('trWool','ffeeda e9ceb9 e2c2a9',.18,.85)+gradient('brass','f6b65b fbe5a0 e9a44f',.73,.69)+'</defs>'
+const defs='<defs>'+gradient('tailPaint','524041 3b3033 30252a',8,102).replace('<linearGradient ','<linearGradient gradientUnits="userSpaceOnUse" y1="-15" ')+gradient('sage','8c8067 b1a286 8a7f68 786d5a',.58,.85)+gradient('shade','524041 3b3033 30252a',.42,.96)+gradient('trWool','ffeeda e9ceb9 e2c2a9',.18,.85)+gradient('brass','f6b65b fbe5a0 e9a44f',.73,.69)+'</defs>'
 const base=part('body',P('M922 526 Q1017 484 1135 525 L1148 571 L896 565Z','#342726',3)
 +P('M934 554 Q1083 514 1118 585 L1093 698 Q1073 754 1010 745 Q944 739 934 686Z',black,3.2))
 const coat=part('vest',P('M921 549 Q892 558 879 599 L883 615 Q867 639 879 662 Q864 714 903 714 L907 724 Q953 719 1012 724 Q1020 701 1014 575Z',sage,3)
@@ -70,12 +70,16 @@ module.exports=z=>{
    if(r&&s<0){ex-=12;wx-=56;wy+=32}
    let hand=G(T(wx,wy)+R(s*(-8+22*rise-16*wave))+S(-s,1),fist)
    let ang=20+5*c-18*wave+12*rise+grasp*24+3*tremble
-   let {arm,fore}=sleeve(s,1033+s*84,613,ex,ey,wx+s*(16-12*d-17*rise)+r*15,wy+5+8*rise,34,cream,'#b89582','#fff2dd',cream,'',1,tr)
+   const x=wx+s*(16-12*d-17*rise)+r*15,y=wy+5+8*rise
+   const {arm,fore}=sleeve(s,1033+s*84,613,ex,ey,x,y,34,cream,'#b89582','#fff2dd',cream,'',1,tr)
+   const id=s<0?'left':'right'
+   bone('hand-'+id,x,y,wx-s*17,wy-4,tr,'forearm-'+id)
    jacket+=arm+fore
-   mitts+=part(s<0?'hand-left':'hand-right',hand)
+   const wrist='M'+x+' '+y+' L'+wx+' '+wy
+   mitts+=part('hand-'+id,P(wrist,'none',24)+P(wrist,'none',20,'#3b3033')+hand)
    if(s===1)charm=key(wx-19+18*d+12*rise,wy-13,ang,u)
-   if(s===1)bone('key',0,0,0,-39,tr+T(wx-19+18*d+12*rise,wy-13)+R(ang),'forearm-right')
+   if(s===1)bone('key',0,0,0,-39,tr+T(wx-19+18*d+12*rise,wy-13)+R(ang),'hand-right')
  }
- return defs+G(tr,base+tail(z,1024,710,77,black,1.16)+head(z,scared)+coat+part('collar',collar)+jacket+part('key',charm))+z.item+G(tr,mitts)
+ return defs+G(tr,base+tail(z,1024,710,77,U('tailPaint'),1.16)+head(z,scared)+coat+part('collar',collar)+jacket+part('key',charm))+z.item+G(tr,mitts)
 }
 })

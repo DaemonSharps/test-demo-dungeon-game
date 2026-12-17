@@ -2,7 +2,15 @@
 
 В папке находятся исходники шести циклов. Рисунок строится из векторных слоёв, а повороты, изгибы и мимика вычисляются в JavaScript. Каждый проект работает самостоятельно.
 
-[Модель](model.svg) · [Схема скелета](skeleton.svg) · [Детали](parts/) · [Координаты](skeleton.json)
+[Раскладка деталей](parts-sheet.svg) · [Привязки](parts-map.json) · [Модель](model.svg) · [Схема скелета](skeleton.svg) · [Детали](parts/) · [Координаты](skeleton.json)
+
+## Устройство модели
+
+Таз и шея выделены отдельно от майки. Складки брюк разделены по коленям. В исходной позе кисти нарисованы под карманами. Их можно выбрать в раскладке.
+
+На листе красным отмечены центры вращения, попадающие в область рисунка. Детали показаны в разном масштабе. Стороны соответствуют исходной позе на экране.
+
+В `parts-map.json` для каждой детали указаны кости `chain`, конец привязки `anchor`, координаты сустава `pivot` и границы `bounds` в единицах сцены. Границы заданы как `[x,y,ширина,высота]`. Координаты `pivotPx` отсчитываются от верхнего левого угла обрезанного PNG при двух пикселях на единицу. Центр может лежать за пределами картинки, например у глаз, которые поворачиваются вместе с головой.
 
 ## Просмотр
 
@@ -12,8 +20,8 @@
 
 - [skeleton.js](skeleton.js) содержит исходную геометрию, расчёты суставов и индивидуальные движения. Метки `part()` выделяют элементы, а `bone()` фиксирует оси звеньев для просмотра и экспорта. 
 - [scene.js](scene.js) управляет временем, фазами движений, камерой, фоном, тенью, звездой и эффектами. [layers.js](layers.js) преобразует локальные координаты и рисует скелет.
-- [model.svg](model.svg) содержит слои первого кадра покоя с метками `data-part`. [parts/](parts/) содержит 24 отдельных прозрачных SVG на общем холсте 512 × 512, включая звезду для подбора. В таблице ниже указан кадр, из которого взята каждая деталь. Эти SVG получены напрямую из исходных векторных фигур. Сцена берёт рисунок из кода, поэтому правки отдельных экспортированных файлов не меняют анимацию.
-- [skeleton.svg](skeleton.svg) показывает опорную позу. В ней 21 звеньев. Положение осей взято из расчётов модели. Для цельных рисованных форм, например прядей и складок, оси служат ориентирами.
+- [model.svg](model.svg) содержит слои первого кадра покоя с метками `data-part`. [parts/](parts/) содержит 28 отдельных прозрачных SVG на общем холсте 512 × 512, включая звезду для подбора. В таблице ниже указан кадр, из которого взята каждая деталь. Эти SVG получены напрямую из исходных векторных фигур. Сцена берёт рисунок из кода, поэтому правки отдельных экспортированных файлов не меняют анимацию.
+- [skeleton.svg](skeleton.svg) показывает опорную позу. Число звеньев в покое — 23. Положение осей взято из расчётов модели. Для цельных рисованных форм, например прядей и складок, оси служат ориентирами.
 - [skeleton.json](skeleton.json) содержит опорную позу, список деталей и координаты всех 858 кадров. Это формат проекта. В `clips[action]` массивы `names` и `parents` задают звенья и их родителей. `frames[i][j]` содержит начало и конец звена j в кадре i в порядке `[x1,y1,x2,y2]`. Значение `null` отмечает отсутствующее звено. Отсчёт кадров начинается с нуля. Координаты отсчитываются от левого верхнего угла, ось Y направлена вниз. Для перехода из `viewBox` в пиксели умножьте значения на 512/460. Камера и отражение учтены.
 
 ## Сборка
@@ -25,7 +33,7 @@ npm install
 npm run build
 ```
 
-Готовые GIF появятся в `build/gifs/anchor/`, промежуточные кадры в `build/frames/anchor/`. Для сборки одного действия выполните `node render.js jump`. Полёт или шаг влево получается отражением вправо, поэтому сборка одного направления создаёт оба. После изменения исходного кода `npm run export` обновит модель, детали и скелет. Сохраните собственные правки экспортированных файлов перед повторным экспортом.
+Готовые GIF появятся в `build/gifs/anchor/`, промежуточные кадры в `build/frames/anchor/`. Для сборки одного действия выполните `node render.js jump`. Полёт или шаг влево получается отражением вправо, поэтому сборка одного направления создаёт оба. После изменения исходного кода `npm run export` обновит модель, детали и скелет. Для обновления листов и таблиц привязок всех девяти героев запустите `node editor/sheets.cjs` из общей папки, установив зависимости в `ember/source`. Сохраните собственные правки экспортированных файлов перед повторным экспортом.
 
 | Движение | Кадры | Время при 50 кадрах/с |
 |---|---:|---:|
@@ -38,29 +46,33 @@ npm run build
 
 ## Детали
 
-| Слой | Файл SVG | Действие | Кадр |
-|---|---|---|---:|
-| Плечо · П | [arm-right](parts/arm-right.svg) | idle | 0 |
-| Предплечье · П | [forearm-right](parts/forearm-right.svg) | idle | 0 |
-| Ботинок · П | [boot-right](parts/boot-right.svg) | idle | 0 |
-| Брюки · П | [trousers-right](parts/trousers-right.svg) | idle | 0 |
-| Ботинок · Л | [boot-left](parts/boot-left.svg) | idle | 0 |
-| Брюки · Л | [trousers-left](parts/trousers-left.svg) | idle | 0 |
-| Рубашка | [shirt](parts/shirt.svg) | idle | 0 |
-| Якорь | [anchor](parts/anchor.svg) | idle | 0 |
-| Плечо · Л | [arm-left](parts/arm-left.svg) | idle | 0 |
-| Петля · Л | [loop-left](parts/loop-left.svg) | idle | 0 |
-| Средняя петля | [loop-middle](parts/loop-middle.svg) | idle | 0 |
-| Петля · П | [loop-right](parts/loop-right.svg) | idle | 0 |
-| Голова | [head](parts/head.svg) | idle | 0 |
-| Швы | [stitches](parts/stitches.svg) | idle | 0 |
-| Глаз | [eye](parts/eye.svg) | idle | 0 |
-| Пуговица | [button](parts/button.svg) | idle | 0 |
-| Узел | [knot](parts/knot.svg) | idle | 0 |
-| Предплечье · Л | [forearm-left](parts/forearm-left.svg) | idle | 0 |
-| Кисть · П | [hand-right](parts/hand-right.svg) | right | 56 |
-| Кисть · Л | [hand-left](parts/hand-left.svg) | dance | 60 |
-| Карман · П | [pocket-right](parts/pocket-right.svg) | idle | 0 |
-| Карман · Л | [pocket-left](parts/pocket-left.svg) | idle | 0 |
-| Румянец | [blush](parts/blush.svg) | dance | 108 |
-| Звезда | [pickup-star](parts/pickup-star.svg) | pickup | 18 |
+| Деталь | Файл SVG | Кости | Действие | Кадр |
+|---|---|---|---|---:|
+| Тканевая голова | [head](parts/head.svg) | `head` | idle | 0 |
+| Петля · Л | [loop-left](parts/loop-left.svg) | `loop-left` | idle | 0 |
+| Средняя петля | [loop-middle](parts/loop-middle.svg) | `loop-middle` | idle | 0 |
+| Петля · П | [loop-right](parts/loop-right.svg) | `loop-right` | idle | 0 |
+| Узелок | [knot](parts/knot.svg) | `crown` | idle | 0 |
+| Глаз | [eye](parts/eye.svg) | `head` | idle | 0 |
+| Глаз-пуговица | [button](parts/button.svg) | `button` | idle | 0 |
+| Румянец | [blush](parts/blush.svg) | `head` | dance | 108 |
+| Стежки | [stitches](parts/stitches.svg) | `head` | idle | 0 |
+| Шея | [neck](parts/neck.svg) | `torso` | idle | 0 |
+| Майка | [shirt](parts/shirt.svg) | `torso` | idle | 0 |
+| Верх брюк | [pelvis](parts/pelvis.svg) | `torso` | idle | 0 |
+| Якорь на груди | [anchor](parts/anchor.svg) | `torso` | idle | 0 |
+| Карман · Л | [pocket-left](parts/pocket-left.svg) | `thigh-left` | idle | 0 |
+| Карман · П | [pocket-right](parts/pocket-right.svg) | `thigh-right` | idle | 0 |
+| Плечо · Л | [arm-left](parts/arm-left.svg) | `arm-left` | idle | 0 |
+| Плечо · П | [arm-right](parts/arm-right.svg) | `arm-right` | idle | 0 |
+| Предплечье · Л | [forearm-left](parts/forearm-left.svg) | `forearm-left` | idle | 0 |
+| Предплечье · П | [forearm-right](parts/forearm-right.svg) | `forearm-right` | idle | 0 |
+| Кулак · Л | [hand-left](parts/hand-left.svg) | `hand-left` | idle | 0 |
+| Кулак · П | [hand-right](parts/hand-right.svg) | `hand-right` | idle | 0 |
+| Бедро · Л | [thigh-left](parts/thigh-left.svg) | `thigh-left` | idle | 0 |
+| Бедро · П | [thigh-right](parts/thigh-right.svg) | `thigh-right` | idle | 0 |
+| Голень · Л | [trousers-left](parts/trousers-left.svg) | `shin-left` | idle | 0 |
+| Голень · П | [trousers-right](parts/trousers-right.svg) | `shin-right` | idle | 0 |
+| Ботинок · Л | [boot-left](parts/boot-left.svg) | `boot-left` | idle | 0 |
+| Ботинок · П | [boot-right](parts/boot-right.svg) | `boot-right` | idle | 0 |
+| Звезда для подбора | [pickup-star](parts/pickup-star.svg) | `star` | pickup | 18 |

@@ -10,7 +10,7 @@ const {bone,part}=require('./layers')
 const {ink,P,E,G,R,T,S,U,gradient,shine,mix,ease,band,motion,tail,targets,sleeve}=require('./spirit')
 const {sin,cos,PI}=Math
 const plum=U('pullover'),dark='#392631',shadow='#50333f',cuff=U('waffle'),rose=U('locks'),candy=U('pink'),milk=U('cream')
-const defs='<defs>'+gradient('locks','aa738d dcaac0 eec3d4 c998b3',.37,.96)+gradient('pink','ac7b95 e0b3c9 f7d8e6')+gradient('side','a66e88 c991ab e2b7c8',.22,.93)+gradient('shell','a86c89 d496ae f4c7cc',.43,.85)+gradient('cream','c9907c fff3d8 f6d1bc',.48,.63)+gradient('pullover','825760 61414e 4b323e 6c4852',.97,.25)+gradient('waffle','77515a 5f424d 48323b',.85,.54)+'</defs>'
+const defs='<defs>'+gradient('tailPaint','ac7b95 e0b3c9 f7d8e6',8,102).replace('<linearGradient ','<linearGradient gradientUnits="userSpaceOnUse" y1="-15" ')+gradient('locks','aa738d dcaac0 eec3d4 c998b3',.37,.96)+gradient('pink','ac7b95 e0b3c9 f7d8e6')+gradient('side','a66e88 c991ab e2b7c8',.22,.93)+gradient('shell','a86c89 d496ae f4c7cc',.43,.85)+gradient('cream','c9907c fff3d8 f6d1bc',.48,.63)+gradient('pullover','825760 61414e 4b323e 6c4852',.97,.25)+gradient('waffle','77515a 5f424d 48323b',.85,.54)+'</defs>'
 const body=P('M608 988 Q637 982 675 1002 Q721 1047 723 1109 Q715 1137 666 1140 Q614 1168 552 1132 Q512 1102 547 1069 Q565 1032 608 988Z',plum,3.8)
 +P('M590 1026 Q551 1086 551 1124 L544 1081 L573 1047 M622 1012 Q667 1072 699 1033 L721 1098 L695 1132 Q674 1136 657 1133 L645 1073 Q638 1101 640 1119 Q614 1121 603 1127Z',dark)
 +P('M567 1085 L589 1048 L584 1083 M633 1019 L649 1062 L653 1034',shadow)
@@ -41,7 +41,7 @@ function headphone(z){
  +P('M552 917 Q564 869 600 854 Q568 873 563 921Z',milk,1.9))
  +part('headphone',P('M566 918 L569 907 Q574 904 585 908 L583 921 C604 934 599 979 569 986 Q536 985 536 953 Q537 924 566 918Z',milk,2.7)
  +E(557,952,23,34,'#ab7286',2.4)+E(553,952,19,30,U('shell'),1.8)
- +P('M541 940 Q544 929 554 926 Q544 931 541 940','#ffe9dc')+shine(553,950,15+2*cos(2*a),'#fff1d9'))
+ +P('M541 940 Q544 929 554 926 Q544 931 541 940','#ffe9dc'))+part('headphone-star',shine(553,950,15+2*cos(2*a),'#fff1d9'))
 }
 function face(z){
  const {look,blink,yawn,reach,happy,a,r,raised,i}=z
@@ -84,10 +84,18 @@ module.exports=z=>{
   else {wx+=16*lift;wy+=3*lift}
   ;[ex,ey,wx,wy]=targets(z,s,ex,ey,wx,wy,63,33+12*reach,1)
   const {arm,fore}=sleeve(s,633+s*37,1043,ex,ey,wx,wy,40,plum,dark,'#89626d',cuff,'#35202c',2,tr)
+  const id=s<0?'left':'right'
+  const wrist=T(wx,wy)+R(Math.atan2(wy-ey,wx-ex)*180/PI)+S(1,s)
+  bone('hand-'+id,0,0,18,0,tr+wrist,'forearm-'+id)
+  // Fingers stay tucked under the knitted cuff until the hand reaches out.
+  const show=Math.max(grasp,s<0?lift:0)
+  const palm=P('M-16 -10 Q-6 -19 6 -13 Q13 -16 17 -8 Q23 -5 19 2 Q20 10 12 11 Q9 17 -2 14 L-16 9Z',candy,2.1)
+    +P('M13 -12 Q9 -10 8 -6 M18 -6 Q13 -6 11 -1 M18 3 Q14 1 11 5','none',1.45)
+  const hand=part('hand-'+id,G(wrist+T(-17+17*show,0),palm))
   const flash=s<0?G(T(ex*.64+wx*.36,ey*.64+wy*.36)+R(9+15*sin(a-.7)+z.roll),shine(0,0,22+4*cos(a),'#ffd8e4')+shine(-13,15,6,'#fff5ed')):''
-  if(r&&s===1)behind+=arm+fore
-  else arms+=arm+fore+part('sleeve-star',flash)
+  if(r&&s===1)behind+=arm+hand+fore
+  else arms+=arm+hand+fore+part('sleeve-star',flash)
  }
- return defs+G(tr,behind+G(ht,hair(z))+tail(z,634,1130,85,candy,1.09)+part('sweater',body)+G(ht,face(z))+part('collar',collar(z)))+z.item+G(tr,arms)
+ return defs+G(tr,behind+G(ht,hair(z))+tail(z,634,1130,85,U('tailPaint'),1.09)+part('sweater',body)+G(ht,face(z))+part('collar',collar(z)))+z.item+G(tr,arms)
 }
 })
