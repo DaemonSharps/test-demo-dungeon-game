@@ -20,12 +20,18 @@ function pose(id,name,f){
  const [cx,gy]=actors[id],u=tau*f,t=counts[name]*f/50
  const j=+(name==='jump'),p=+(name==='pickup'),i=+(name==='idle'),d=+(name==='dance'),r=+(name==='right')
  const band=(a,b,c,d)=>ease(f,a,b)-ease(f,c,d)
- const dip=j*(band(.04,.19,.225,.32)+band(.635,.716,.737,.88)),air=j*clip((f-.22)/.485),height=4*air*(1-air),rise=j*band(.19,.40,.54,.76)
+ const dip=j*(band(.022,.174,.193,.281)+.88*band(.666,.754,.77,.886))
+ const air=j*clip((f-.218)/.485),height=4*air*(1-air),rise=j*band(.18,.37,.53,.748)
  const reach=p*band(.067,.309,.371,.594),grasp=p*band(.077,.306,.733,.959),raised=p*band(.357,.595,.776,.956),wow=p*band(.47,.601,.735,.827)
  const blinkAt=v=>band(v-.071*50/counts[name],v,v+.035*50/counts[name],v+.14*50/counts[name])
  const blink=i*(blinkAt(.128)+blinkAt(.438)+blinkAt(.807))+d*(blinkAt(.27)+blinkAt(.78))+r*blinkAt(.71)+j*(blinkAt(.164)+blinkAt(.732))+p*(blinkAt(.262)+blinkAt(.835))
  const look=i*(band(.11,.164,.419,.474)-band(.419,.494,.745,.818))+r*.96+d*.73*sin(u)+p*.59*reach+j*.23
- const ix=cx+43-35*raised,iy=gy-27-118*raised,happy=d+wow+j*band(.225,.384,.59,.729)
+ // Once the star leaves the ground, follow its arc with both the
+ // contact targets and the sparkle. Let the wrists settle after the lift.
+ const present=p*band(.452,.556,.568,.661),study=p*band(.59,.673,.711,.803)
+ const ix=cx+43-35*raised-12*present+7*study,iy=gy-27-147*raised-8*present+4*study
+ const happy=d*(.51+.49*(.5-.5*cos(4*u-.5)))+wow*.78+j*band(.233,.377,.51,.685)
+
  const scale=1-ease(f,.713,.788)+ease(f,.902,.98)
  const item=p&&scale>.00001?G(f<.84?ix:cx+43,f<.84?iy:gy-27,token+glint(10,-10,5+4*sin(3*u)),scale*.925,1,7*sin(u*2)):''
  return {name,cx,gy,f,u,t,dip,air,height,rise,reach,grasp,raised,wow,ix,iy,item,blink,look,beat:sin(4*u),rock:sin(u),hop:(1-cos(4*u))/2,happy}
@@ -63,8 +69,8 @@ function frame(action,f,size=512,options={}){
    for(let a of [.685,.9]){
      let m=(f-a)/(a<.8?.16:.099)
      if(m>0&&m<1)for(let k=0;k<9;k++){
-       let d=(a<.8?47:32)*(1+.54*m),v=k*tau/9+.45*m
-       fx+=glint((a<.8?238:273)+d*cos(v),(a<.8?277:395)+d*sin(v),sin(PI*m)*(6+3*cos(k*4)),k%2?'#fffbdd':'#e89840')
+       let d=(a<.8?46:32)*(1+.54*m),v=k*tau/9+.45*m
+       fx+=glint((a<.8?238:273)+d*cos(v),(a<.8?252:395)+d*sin(v),sin(PI*m)*(6+3*cos(k*4)),k%2?'#fffbdd':'#e89840')
      }
    }
  }

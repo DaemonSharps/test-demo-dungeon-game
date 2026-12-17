@@ -976,18 +976,18 @@ function hairBack(flow,wave,run){
  +L('M565 152 Q568 80 590 48 M546 146 L551 128',.8,'#54454d')))
 }
 function head(z,flow,wave,happy,surprise){
- const run=z.name==='right', look=run?-.58:z.look
- const open=1-z.blink
- const smirk=happy*.88+surprise*.5
- const farEye=open*(1-.92*happy), nearEye=open*(1-.83*happy*clamp(1.3*sin(2*z.u-.25)))
+ const run=z.name==='right', look=run?-.72+.18*sin(2*z.u-.5):z.look
+ const open=(1-z.blink)*(1-.18*z.sigh)
+ const smirk=happy*.86+surprise*.38+.37*z.sigh
+ const farEye=open*(1-.68*happy)*(1-z.wink),nearEye=open*(1-.5*happy)
  return hairBack(flow,wave,run)
  +part('face',P('M586 81 Q610 37 649 45 L671 73 L668 101 Q655 119 632 127 Q614 126 601 118 Q594 111 591 101 L585 96 L586 89Z',u(4),2)
  +F('M587 89 L587 80 L608 50 L650 48 L662 87 L651 115 L631 126 L646 111 L655 96 L654 68 L627 76 L624 65 L605 83 L599 83Z','#dc987e'))
  +g(R(-19,622,84),
-   part('eye-left',eye(603,86,1,farEye,look,z.reach,happy))+part('eye-right',eye(644,84,-1,nearEye,look,z.reach,happy))
+   part('eye-left',eye(603,86-1.6*surprise,1,farEye,look,z.reach,happy))+part('eye-right',eye(644,84+.8*z.sigh,-1,nearEye,look,z.reach,happy))
    +part('brows-and-nose',L('M617 91 Q614 92 617 94',1.05,'#8e5148')
    +F('M605 69 L617 '+(74-6*surprise)+' L609 66Z M628 68 L646 61 L649 63 L631 '+(70+3*surprise)+'Z',deep))
-   +part('mouth',P('M611 109 Q617 '+(107+6*smirk)+' 623 110 Q617 '+(107+18*smirk)+' 611 109Z',smirk>.23?'#943e45':'#6d403c',1.25,'#542d2b')))
+   +part('mouth',P('M610 109 Q617 '+(106+7*smirk)+' 625 '+(110-3*smirk)+' Q617 '+(106+19*smirk)+' 610 109Z',smirk>.23?'#943e45':'#6d403c',1.25,'#542d2b')))
  +part('ear',P('M655 92 Q673 71 681 84 Q689 96 672 104 L665 105',silk)
  +L('M667 95 Q677 83 677 92 Q674 90 672 98',1.2,'#ac6557'))
  +g(R(.3*wave,644,37),
@@ -1012,7 +1012,7 @@ function jacket(flap){
  +L('M668 232 L676 243 L632 257 M555 244 L579 258 M649 156 L626 169',.9,'#806766'))
  +part('buttons',gold(617,207,3.6)+gold(626,228,4.4))
 }
-function folded(){
+function folded(tap){
  return part('folded-arm-right',P('M661 152 Q673 146 685 155 L666 200 Q655 218 643 199 Q641 192 647 182Z',u(1),2.2)
  +F('M682 158 L662 186 L683 159 L662 167 L646 186 L657 190 L653 197 L663 196Z','#33282c')
  +L('M670 177 L656 179 L648 184 M654 169 L675 161')+L('M661 194 L678 160',1,'#886e68'))
@@ -1021,8 +1021,8 @@ function folded(){
  +part('folded-sleeve-right',P('M603 186 L611 163 Q639 175 659 187 Q671 193 664 205 L654 214 L609 203Z',u(1),2.2)
  +F('M611 187 L633 187 L650 194 L653 197 L643 185 L662 196 L660 204 L650 212 L611 202Z','#33282c')
  +L('M647 188 L658 201 M645 189 L639 183 L631 191 M616 167 L607 187'))
- +part('folded-hand-right',P('M586 170 Q591 162 595 164 Q595 161 599 162 Q601 158 606 161 Q613 165 612 175 L604 181 L594 176Z',u(4),1.65)
- +L('M589 167 Q596 165 600 174 M595 164 Q601 164 605 173 M599 162 Q605 162 609 173'))
+ +part('folded-hand-right',g(R(tap,608,174),P('M586 170 Q591 162 595 164 Q595 161 599 162 Q601 158 606 161 Q613 165 612 175 L604 181 L594 176Z',u(4),1.65)
+ +L('M589 167 Q596 165 600 174 M595 164 Q601 164 605 173 M599 162 Q605 162 609 173')))
  +part('folded-hand-left',P('M625 175 L637 171 Q642 169 644 173 Q651 174 648 179 L635 187 L625 185Z',u(4),1.7)+L('M638 176 L644 173 M640 179 L647 176',1.1))
  +part('folded-sleeve-left',P('M580 174 L636 173 L635 187 L604 202 L579 207 L567 196 L575 172Z',u(1),2.25)
  +F('M571 195 L579 201 L602 199 L621 187 L634 181 L633 187 L605 201 L579 206Z M581 177 L575 187 L587 181 L614 175Z','#382d31')
@@ -1108,26 +1108,39 @@ function poseArm(x,y,s,a,b){
  return arm(x,y,ex,ey,ex+s*sin(b*rad)*48,ey+cos(b*rad)*48,s)
 }
 function grab(x,y,s,tx,ty){
- const dx=tx-x,dy=ty-y,d=max(1,hypot(dx,dy)),v=min(47,sqrt(max(45,53*53-d*d*.25)))
+ const dx=tx-x,dy=ty-y,d=max(1,hypot(dx,dy))
+ const bend=53*53-d*d*.25
+ const v=min(47,sqrt(32+.5*(bend+hypot(bend,280))))
  return arm(x,y,x+dx*.5+s*dy*v/d,y+dy*.5-s*dx*v/d,tx,ty,s)
 }
 module.exports=function(z){
  const {u:p,name,f,look,rise,dip,reach,grasp,raised,wow,hop,happy,height:H,air}=z
  const run=+(name==='right'),dance=+(name==='dance'),idle=+(name==='idle'),jump=+(name==='jump'),pick=+(name==='pickup')
  const band=(a,b,c,d)=>ramp(f,a,b)-ramp(f,c,d)
- const inspect=idle*(band(.15,.26,.38,.51)-.54*band(.55,.65,.79,.87)),drum=idle*band(.37,.45,.57,.65)
- const beat=sin(4*p), sway=sin(p),stride=sin(p),move=cos(p),swing=cos(2*p),h=4*air*(1-air)
- const px=615+idle*(4*sway+3*look)+run*3*move+dance*(17*sway-5*sin(2*p))+reach*7-4*dip+4*H
- const py=215+idle*(2.5*sin(3*p)-inspect*2)+run*(1+5*swing)+dance*(7-17*hop)+40*dip-6*H+81*reach-5*wow
- const lean=idle*(-2*sway+3*inspect)+run*(9+1.9*swing)+dance*(9*sway+3*sin(3*p)) + 6*dip+H*(-6+4*sin(air*PI*2))+18*reach-4*wow
- const point=(x,y)=>[px+(x-615)*cos(lean*rad)-(y-215)*sin(lean*rad),py+(x-615)*sin(lean*rad)+(y-215)*cos(lean*rad)]
- const torso=T(px,py)+R(lean)+T(-615,-215)
- const nx=run*(-8)+3*look+3*dance*sin(p-.8)
- const nod=idle*(-7*inspect+1.5*sin(3*p-.5))+dance*(5*sin(p-.78)+3*beat)+run*(-11+3*sin(2*p-.4))+5*dip-6*H+7*reach-5*wow
- const necklace=T(628+nx,131+2*sin(3*p-.8)*idle+2.6*beat*dance)+R(nod)+S(1-2*run,1)+T(-628,-131)
- const flow=idle*(3*cos(3*p)+3*look)+run*(10+5*cos(2*p-.48))+dance*(-8*beat+8*cos(p))+jump*(9*sin(2*PI*air)-3*dip)-7*reach
- const wave=idle*(3*cos(3*p-.61))+run*3*sin(2*p)+dance*(8*cos(4*p))+jump*8*sin(2*PI*air)-4*reach+wow*4
- const anchorX=628+nx,anchorY=131+2*sin(3*p-.8)*idle+2.6*beat*dance
+ // A glance leads the weight shift. The fingers and foot answer it,
+ // then the shoulders come down on a long exhale.
+ const inspect=idle*(band(.127,.206,.325,.425)-.8*band(.46,.547,.687,.817))
+ const inhale=idle*band(.546,.667,.681,.795),sigh=idle*band(.666,.721,.759,.845)
+ const shift=idle*(band(.082,.25,.378,.548)-band(.404,.59,.78,.967))
+ const fingers=idle*(band(.291,.323,.326,.348)+.78*band(.36,.388,.39,.414)+band(.427,.468,.471,.494))
+ const drum=idle*(band(.28,.335,.339,.369)+.91*band(.381,.437,.441,.467)+.53*band(.476,.515,.518,.544))
+ const startle=pick*band(.03,.113,.148,.269),peek=pick*band(.545,.65,.716,.847)
+ const snap=dance*(band(.04,.135,.21,.312)-band(.526,.608,.702,.8))
+ const rebound=jump*band(.763,.859,.867,.974)
+ const beat=sin(4*p),sway=sin(p),pace=2*p+.06*sin(4*p),stride=sin(pace),move=cos(pace),swing=cos(2*pace)
+ const breath=sin(2*p-.48)
+ const px=615+idle*(3*sway+12*shift)+run*(2.5*move+3*stride)+dance*(-27*sway+4*sin(2*p))+reach*10-5*dip+6*H-6*startle+7*peek
+ const py=215+idle*(3*breath+4*drum-5*inhale+5*sigh)+run*(3+7*swing)+dance*(10-17*hop+3*beat)+43*dip-7*H-6*rebound+77*reach-5*wow+4*peek
+ const lean=idle*(2*breath-4*shift+3*inspect+5*sigh)+run*(11+3*sin(2*pace-.44)+1.4*move)+dance*(12*sin(p-.41)+6*snap-3*beat)+9*dip+H*(-7+6*sin(air*PI*2))+19*reach-6*wow+4*peek
+ const scale=1+idle*(.023*inhale-.021*sigh-.012*breath)-.062*dip-.052*reach+run*.02*sin(2*pace-.9)-.022*dance*cos(4*p-.4)
+ const point=(x,y)=>[px+(x-615)*cos(lean*rad)-(y-215)*scale*sin(lean*rad),py+(x-615)*sin(lean*rad)+(y-215)*scale*cos(lean*rad)]
+ const torso=T(px,py)+R(lean)+S(1,scale)+T(-615,-215)
+ const nx=run*(-8)+4*look+4*dance*sin(p-.8)+2*inspect+3*peek
+ const nod=idle*(-12*inspect+2.6*sin(2*p-.98)-7*inhale+8*sigh-2*drum)+dance*(8*sin(p-.89)-6*snap+3*beat)+run*(-12+3*sin(2*pace-1.54))+6*dip-H*7+9*reach-5*wow+8*peek+8*startle-4*rebound
+ const anchorX=628+nx,anchorY=131+2*sin(2*p-.99)*idle+2.6*beat*dance+3*sigh+run*2.7*sin(2*pace-1)
+ const necklace=T(anchorX,anchorY)+R(nod)+S(1-2*run,1/scale)+T(-628,-131)
+ const flow=idle*(4*cos(2*p)+7*look-6*inspect+5*sigh)+run*(11+7*cos(2*pace-.48))+dance*(-8*beat+10*cos(p))+jump*(12*sin(2*PI*air)-6*dip+6*rebound)-10*reach+6*peek
+ const wave=idle*(3*cos(3*p-.61)+3*shift+5*inhale-6*sigh)+run*(4.4*sin(2*pace-1.18)+1.4*stride)+dance*(7*cos(4*p-.7)+3*snap)+jump*8*sin(2*PI*air)-5*reach+wow*4
  bone('torso',615,215,anchorX,anchorY,torso)
  bone('head',628,131,636,34,torso+necklace,'torso')
  bone('hair-side',592,44,556,149,torso+necklace+R(flow*.4+wave*.6,592,44),'head')
@@ -1138,40 +1151,49 @@ module.exports=function(z){
    bone('ribbon-top',597,41,521,89,torso+necklace+R(flow*.5+wave,597,41),'head')
    bone('ribbon-bottom',598,39,531,135,torso+necklace+R(flow*.7+wave,598,39),'head')
  }
- const tieAngle=dance*beat*7-18*run+4*wow
+ const tieAngle=dance*beat*11-run*(24+11*move)+6*wow-14*reach+14*H*sin(air*2*PI)+4*shift
  bone('tie',625,150,615,188,torso+R(tieAngle,625,150),'torso')
  const coat=g(torso,jacket(tieAngle))
- const face=g(torso+necklace,head(z,flow,wave,happy,.38*inspect+rise*.2))
+ const expression={...z,sigh,wink:dance*band(.115,.171,.217,.254),
+   blink:max(z.blink,idle*band(.659,.685,.744,.779)),
+   look:look+idle*.3*fingers-.52*peek+.39*startle}
+ const face=g(torso+necklace,head(expression,flow,wave,happy,.79*inspect+.42*rise+.9*startle+.62*peek))
  const legs=[],arms=[]
  for(let s of [-1,1]){
-  const tap=drum*(1+sin(11*p))*.5*(s===1?1:0)
-  const bounce=max(0,move*s),kick=max(0,s*sin(p))*hop
+  const tap=s===1?drum:0
+  const bounce=max(0,move*s),kick=max(0,s*sin(p-.13))**2*(.64+.36*hop)
   const side=run?1:s
-  const turn=-5*s*tap+run*bounce*(14-20*stride*s)+s*H*(12+6*s)+dance*s*(-20*kick+5*hop)
+  const turn=-16*s*tap+run*bounce*(17-25*stride*s)+s*H*(13+5*s+9*sin(air*2*PI))+dance*s*(-27*kick)
   const stance=pick&&s>0?band(.03,.192,.81,.97):0
-  const ankle=run?625+61*stride*s: s<0?574:675
-  const x=ankle+dance*(s*42*kick+9*sway)+s*H*24+33*stance
-  const y=393-11*sin(PI*stance)-run*(41*bounce*bounce)-6*tap-H*(40+12*s)-dance*(47*kick+4*hop)-max(0,sin(turn*rad)*38*side,-sin(turn*rad)*20*side-3)
-  const knee=(18*dip+21*reach)*s+run*(44*bounce+11)+H*(s*22+18)+dance*(28*s*kick+3*sway)
+  const ankle=run?625+63*stride*s-14*bounce*bounce: s<0?574:675
+  const x=ankle+dance*s*44*kick+H*(s*22+12*sin(2*PI*air))+33*stance
+  const y=393-11*sin(PI*stance)-run*(42*bounce*bounce)-4*tap-H*(35+s*(15+10*sin(air*2*PI)))-dance*(56*kick)-max(0,sin(turn*rad)*38*side,-sin(turn*rad)*20*side-3)
+  const knee=(18*dip+21*reach)*s+run*(49*bounce+12)+H*(s*24+16+10*sin(air*2*PI))+dance*(22*s*kick+6*sway)+idle*4*shift
   const hx=px+(26-12*run)*s,hy=py-4
   bone('hip-'+sideId(s),px,py,hx,hy,'','torso')
   legs.push(leg(x,y,hx,hy,s,knee,H+reach+dance*hop,turn,side))
   const [sx,sy]=point(s===1?667:593,162)
   if(!idle)bone('shoulder-'+sideId(s),...point(anchorX,anchorY),sx,sy,'','torso')
   let a=15,b=-5
-  if(jump){a=14+94*rise+35*dip+s*9*H;b=-4+141*rise+25*dip+s*9*H}
-  if(run){a=-12*s-54*sin(p-.1); b=58*s-45*sin(p-.29)}
+  if(jump){
+    const lift=band(.196+.025*s,.384+.024*s,.468+.03*s,.716+.025*s)
+    a=16+92*lift+26*dip+s*13*H-8*rebound
+    b=-5+124*band(.227+.013*s,.399+.021*s,.526+.02*s,.749)+22*dip+s*11*H-12*rebound
+  }
+  if(run){a=-9*s-53*sin(pace-.09);b=64*s-47*sin(pace-.37)}
   if(dance){
-    let high=.5+.5*s*sin(p-.36)
-    a=28+73*high+14*hop+10*s*sin(2*p)
-    b=-7+139*high+18*hop+16*s*sin(2*p-.59)
+    const high=.5+.5*s*sin(p-.36)
+    a=26+64*high+16*hop+13*s*sin(2*p)-9*s*snap
+    b=-21+151*high+17*hop+24*s*sin(2*p-.64)-14*s*snap
   }
   if(!idle)arms.push(pick?grab(sx,sy,s,mix(sx+s*3,z.ix+26*s,grasp),mix(sy+98,z.iy-4,grasp)):poseArm(sx,sy,s,a,b))
  }
  const layer=run?legs[1]+legs[0]:legs[0]+legs[1]
- const crossing=torso+T(0,-1.7*sin(3*p-.5))+R(-.88*look,627,171)
+ const lift=1.8*sin(2*p-.54)+6*inhale-5*sigh+1.6*fingers
+ const angle=-2.3*look+2.7*inspect+.9*fingers-2*sigh
+ const crossing=torso+T(0,-lift)+R(angle,627,171),tapAngle=23*fingers
  if(idle){
-   const a=.88*look*rad,bx=anchorX-627,by=anchorY-171+1.7*sin(3*p-.5)
+   const a=-angle*rad,bx=anchorX-627,by=anchorY-171+lift
    const neck=[627+bx*cos(a)-by*sin(a),171+bx*sin(a)+by*cos(a)]
    bone('shoulder-left',...neck,590,166,crossing,'torso')
    bone('shoulder-right',...neck,674,159,crossing,'torso')
@@ -1180,10 +1202,10 @@ module.exports=function(z){
    bone('hand-left',631,180,642,178,crossing,'forearm-left')
    bone('arm-right',674,159,656,200,crossing,'shoulder-right')
    bone('forearm-right',656,200,608,174,crossing,'arm-right')
-   bone('hand-right',608,174,592,167,crossing,'forearm-right')
+   bone('hand-right',608,174,592,167,crossing+R(tapAngle,608,174),'forearm-right')
  }
  const far=run?arms[1]:jump||dance?arms[0]:''
- const hands=idle?g(crossing,folded()):run?arms[0]:pick?arms.join(''):arms[1]
+ const hands=idle?g(crossing,folded(tapAngle)):run?arms[0]:pick?arms.join(''):arms[1]
  const bridge=g(T(px,py)+S(1,1-reach*.40-H*.54-dip*.23-dance*.36),P('M-28 0 L-15 33 Q0 55 15 33 L30 0Z','#29232a',1.5))
  return defs+part('waist',bridge)+far+layer+coat+(idle?face+hands:hands+face)+z.item
 }
@@ -1212,12 +1234,18 @@ function pose(id,name,f){
  const [cx,gy]=actors[id],u=tau*f,t=counts[name]*f/50
  const j=+(name==='jump'),p=+(name==='pickup'),i=+(name==='idle'),d=+(name==='dance'),r=+(name==='right')
  const band=(a,b,c,d)=>ease(f,a,b)-ease(f,c,d)
- const dip=j*(band(.04,.19,.225,.32)+band(.635,.716,.737,.88)),air=j*clip((f-.22)/.485),height=4*air*(1-air),rise=j*band(.19,.40,.54,.76)
+ const dip=j*(band(.022,.174,.193,.281)+.88*band(.666,.754,.77,.886))
+ const air=j*clip((f-.218)/.485),height=4*air*(1-air),rise=j*band(.18,.37,.53,.748)
  const reach=p*band(.067,.309,.371,.594),grasp=p*band(.077,.306,.733,.959),raised=p*band(.357,.595,.776,.956),wow=p*band(.47,.601,.735,.827)
  const blinkAt=v=>band(v-.071*50/counts[name],v,v+.035*50/counts[name],v+.14*50/counts[name])
  const blink=i*(blinkAt(.128)+blinkAt(.438)+blinkAt(.807))+d*(blinkAt(.27)+blinkAt(.78))+r*blinkAt(.71)+j*(blinkAt(.164)+blinkAt(.732))+p*(blinkAt(.262)+blinkAt(.835))
  const look=i*(band(.11,.164,.419,.474)-band(.419,.494,.745,.818))+r*.96+d*.73*sin(u)+p*.59*reach+j*.23
- const ix=cx+43-35*raised,iy=gy-27-118*raised,happy=d+wow+j*band(.225,.384,.59,.729)
+ // Once the star leaves the ground, follow its arc with both the
+ // contact targets and the sparkle. Let the wrists settle after the lift.
+ const present=p*band(.452,.556,.568,.661),study=p*band(.59,.673,.711,.803)
+ const ix=cx+43-35*raised-13*present+9*study,iy=gy-27-142*raised-8*present+4*study
+ const happy=d*(.34+.58*band(.09,.19,.28,.39)+.63*band(.57,.68,.78,.9))+wow*.78+j*band(.233,.377,.51,.685)
+
  const scale=1-ease(f,.713,.788)+ease(f,.902,.98)
  const item=p&&scale>.00001?G(f<.84?ix:cx+43,f<.84?iy:gy-27,token+glint(10,-10,5+4*sin(3*u)),scale*.925,1,7*sin(u*2)):''
  return {name,cx,gy,f,u,t,dip,air,height,rise,reach,grasp,raised,wow,ix,iy,item,blink,look,beat:sin(4*u),rock:sin(u),hop:(1-cos(4*u))/2,happy}
@@ -1262,8 +1290,8 @@ function frame(action,f,size=512,options={}){
    for(let a of [.685,.9]){
      let m=(f-a)/(a<.8?.16:.099)
      if(m>0&&m<1)for(let k=0;k<9;k++){
-       let d=(a<.8?47:32)*(1+.54*m),v=k*tau/9+.45*m
-       fx+=glint((a<.8?238:273)+d*cos(v),(a<.8?277:395)+d*sin(v),sin(PI*m)*(6+3*cos(k*4)),k%2?'#fffbdd':'#e89840')
+       let d=(a<.8?46:32)*(1+.54*m),v=k*tau/9+.45*m
+       fx+=glint((a<.8?238:273)+d*cos(v),(a<.8?255:395)+d*sin(v),sin(PI*m)*(6+3*cos(k*4)),k%2?'#fffbdd':'#e89840')
      }
    }
  }
@@ -1785,17 +1813,17 @@ const bang=P('M251 448 L235 428 Q214 443 198 453 L180 459 Q202 464 217 454 Q191 
  +P('M235 453 Q218 473 204 508 L208 496 Q193 522 201 555 Q197 540 215 525 L205 530 Q213 505 228 474Z','#c6a489')
  +P('M197 498 Q212 465 229 450 L210 476 L216 471 L192 518Z','#fff8e7')
  +L('M180 459 Q199 465 217 454 M234 447 Q243 446 249 460 M208 478 L199 495 M193 518 Q189 532 195 546 M209 460 L224 452',.8,'#895f50')
-function face(z,swish,wink,brow){
- let smile=z.happy, open=1-max(z.blink,wink,.99*smile),other=1-max(z.blink,.91*smile)
- let look=z.name==='right'?-1:z.look
- let eyes=part('brows',G(T(0,-brow*2),P('M231 487 L236 490 Q243 486 256 476 Q250 474 231 487 M216 498 L224 499 L229 504 L216 502')))
+function face(z,swish,wink,brow,crest){
+ let smile=z.happy, open=1-max(z.blink,wink,.65*smile),other=1-max(z.blink,.46*smile)
+ let look=z.name==='right'?-.92+.14*sin(2*z.u):z.look
+ let eyes=part('brows',G(T(0,-brow*3.5)+R(-3*brow,237,490),P('M231 487 L236 490 Q243 486 256 476 Q250 474 231 487 M216 498 L224 499 L229 504 L216 502')))
  +G(T(0,3*z.reach),part('eye-right',G(T(0,498)+S(1,max(.02,open))+T(0,-498),P('M241 501 Q253 501 267 487 Q263 502 241 501Z',E)+O(254+3*look,496-1.6*look,3.4,3.4,C))
- +P('M240 501 Q249 '+(491-3*smile)+' 262 489 L271 485 L265 491 Q251 '+(496-3*smile)+' 240 501'))
+ +P('M240 501 Q249 '+(491-3*smile)+' 262 489 L271 485 L265 491 Q251 '+(496-3*smile)+' 240 501')+L('M241 501 Q253 '+(495-6*wink)+' 267 488',1.45+wink))
  +part('eye-left',G(T(0,509)+S(1,max(.02,other))+T(0,-509),P('M215 511 Q221 513 228 505 Q224 513 217 514Z',E)+O(221+1.6*look,509,2.1,2.7,C))
  +P('M215 510 Q219 504 229 505 L227 507 Q220 506 215 513Z')))
  let mouth=G(R(-22,238,518),P('M226 516 Q229 519 236 517 Q246 518 255 515 Q240 '+(525+19*smile)+' 226 516',C,.75)+P('M231 518 L251 517 L247 '+(518+2*smile)+' L245 '+(521+2*smile)+' L243 '+(519+2*smile)+' L234 '+(520+smile)+'Z',E)+ (smile>.15?O(239,520+6*smile,5*smile,2*smile,'#d96965'):'')+L('M226 516 L225 514 M253 514 L255 516',1.2))
  return part('hair-back',G(R(swish*.28,252,472),back))+part('face',jaw)+eyes+part('mouth',mouth)
- +part('hair-temple',forehead)+part('hair-tuft',G(R(swish*.58,214,465),tuft))
+ +part('hair-temple',forehead)+part('hair-tuft',G(R(crest,214,465),tuft))
  +part('hair-locks',G(R(swish,225,467),locks))+part('hair-bangs',G(R(-.38*swish,232,452),bang))
 }
 function jacket(){
@@ -1839,15 +1867,16 @@ const cuff=P('M-23 -20 Q2 -25 22 -18 L16 2 Q4 8 -16 3Z',B,1.6)
  +P('M-19 -10 Q0 -15 20 -9 L18 -5 Q1 -10 -18 -6Z',E)
  +L('M-16 2 Q0 -3 16 2',1.2)
 const tuckedHand=P('M-12 -4 Q-4 -21 10 -11 L12 1 Q15 12 2 10 L-10 8Z',U('skin'),1.6)+L('M-6 7 L-6 5 M-1 9 L0 6 M5 9 L6 6',1.05)
-function limb(s,shoulder,wrist,open,point,lean,run){
+function limb(s,shoulder,wrist,open,point,lean,run,gesture){
  let [x,y]=shoulder,[wx,wy]=wrist,dx=wx-x,dy=wy-y,dist=hypot(dx,dy)||.1
- let along=min(.85,.5+490/(dist*dist)),offset=(run?1:s)*sqrt(max(130,53**2-(dist*along)**2))/dist
+ const along=min(.85,.5+490/(dist*dist)),bend=53**2-(dist*along)**2-106
+ const offset=(run?1:s)*sqrt(106+.5*(bend+hypot(bend,220)))/dist
  let ex=x+along*dx+offset*dy,ey=y+along*dy-offset*dx
  let a=hypot(ex-x,ey-y),b=hypot(wx-ex,wy-ey),aa=atan2(ey-y,ex-x)/D-90,bb=atan2(wy-ey,wx-ex)/D-90
  const id=side(s),transform=mirror(run)
  bone('arm-'+id,x,y,ex,ey,transform,'shoulder-'+id)
  bone('forearm-'+id,ex,ey,wx,wy,transform,'arm-'+id)
- bone('hand-'+id,0,0,0,max(8,open*(point?32:19)),transform+T(wx,wy)+R(bb),'forearm-'+id)
+ bone('hand-'+id,0,0,0,max(8,open*(point?32:19)),transform+T(wx,wy)+R(bb+gesture),'forearm-'+id)
  let upper=G(T(x,y)+R(aa)+S(s,Math.max(.84,a/52)),part('sleeve-'+id,P('M-18 3 Q-12 -18 5 -19 L21 -9 L25 7 L26 30 L22 57 L7 71 L-22 60 L-16 38 L-25 16Z',U('arm'),2)
  +P('M-19 6 L-14 30 L-23 23 L-17 37 L-20 48 L-2 45 L10 54 L24 31 L22 57 L7 71 L-22 60 L-16 38 L-25 16Z',B)
  +P('M-12 -9 L5 -17 L19 -8 L21 -1 L8 -11 L-10 -6Z','#b86b5f')
@@ -1858,8 +1887,8 @@ function limb(s,shoulder,wrist,open,point,lean,run){
  +P('M-26 11 L-14 6 L-16 12 L0 19 L-16 16 L-15 21 L8 32 L-8 24 L16 28 L21 15 L24 23 L19 41 L-17 44 L-23 30 L-19 20Z',B)
  +P('M-14 -4 L13 -9 L7 -6 L19 6 L4 0 L-5 5Z','#a14e4d')
  +L('M22 5 L18 16 L6 24 M18 14 L20 20 M-16 26 L-10 32 M-22 -4 L-17 0',1.05)))
- let hand=G(T(wx,wy)+R(bb)+S(s,1),
-   (open>.002?part((point?'pointing-hand-':'hand-')+id,G(S(.82+.18*open,.47+.53*open),point?pointHand:itemHand)):part('pocket-hand-'+id,tuckedHand))+part('cuff-'+id,cuff))
+ let hand=G(T(wx,wy)+R(bb)+S(s,1),G(R(gesture*s),
+   (open>.002?part((point?'pointing-hand-':'hand-')+id,G(S(.82+.18*open,.47+.53*open),point?pointHand:itemHand)):part('pocket-hand-'+id,tuckedHand)))+part('cuff-'+id,cuff))
  return {upper,fore,hand}
 }
 function leg(s,hip,foot,knee,run){
@@ -1890,49 +1919,85 @@ module.exports=function ace(z){
  const {name,f,u,dip,height,rise,air,reach,grasp,raised,wow,hop,rock,look}=z
  const idle=name==='idle',run=name==='right',dance=name==='dance',pick=name==='pickup',jump=name==='jump'
  const band=(a,b,c,d)=>ramp(f,a,b)-ramp(f,c,d)
- const nod=idle?band(.16,.22,.30,.40):0,flick=idle?band(.448,.566,.643,.773):0,wink=idle?band(.59,.615,.644,.688):0
+ // The chin leads the flick. The lock over his forehead settles last.
+ const nod=idle?band(.107,.181,.212,.308):0,flick=idle?band(.43,.553,.665,.8):0
+ const wind=idle?band(.341,.426,.442,.523):0
+ const punch=idle?band(.507,.565,.584,.656):0
+ const wink=idle?band(.54,.569,.609,.657):dance?band(.674,.704,.742,.783):0
+ const tip=idle?band(.222,.303,.32,.38)+.58*band(.776,.823,.835,.907):0
+ const tick=dance?band(.056,.16,.209,.355)-band(.54,.639,.715,.86):0
+ const peer=pick?band(.481,.557,.595,.69):0,notice=pick?band(.008,.1,.132,.229):0
+ const recover=jump?band(.762,.854,.881,.976):0
  const sw=sin(3*u),sweep=sin(u),step=sin(2*u),beat=sin(4*u),squash=dip+reach
+ const stride=2*u-.05*sin(4*u),spring=cos(2*stride)
  let x=220,y=635,lean=0,nodHead=0,hair=-3*sw,torsoScale=1
  if(idle){
-   x+=5*sweep;y+=2.6*sw+3*nod;lean=2*step-6*flick;nodHead=4*sin(3*u-.48)-10*nod+5*look+9*flick;hair=4*cos(3*u-.6)-5*nod
+   x+=8*sweep+13*flick-8*wind
+   y+=3.6*sw+7*nod+8*wind-5*punch+3.5*tip
+   lean=3*step-9*flick+6*wind+2*nod
+   nodHead=3*sin(3*u-.53)-15*nod+5*look+14*flick-8*wind+5*punch
+   hair=5*cos(3*u-.74)-10*nod+6*wind-13*punch+6*band(.611,.664,.674,.744)
+   torsoScale=1+.016*cos(2*u)-.036*wind
  }else if(run){
-   x=253+3*step;y+=6+10*cos(2*u)+1.4*step;lean=-37+3*sin(2*u-.66);nodHead=36-3*step+2*cos(2*u);hair=8+6*cos(2*u-.6)
+   x=254+3*sin(2*stride)+3*sin(stride)
+   y+=7-8*spring+2*sin(2*stride-.34)
+   lean=-32+4*sin(2*stride-.33)+3*step
+   nodHead=31-3*sin(2*stride-1.08)+2.2*step
+   hair=8+6*cos(2*stride-1)-3*step
+   torsoScale=1+.025*cos(2*stride-.75)
  }else if(jump){
-   x+=6*dip+17*height;y+=41*dip+2*step;lean=6*dip-19*height;nodHead=-11*dip+16*rise+2*sw;hair=7*dip-12*sin(2*air*PI)
+   x+=12*dip+16*height-7*recover
+   y+=43*dip+2*step-8*recover
+   lean=10*dip-19*height+height*8*sin(2*air*PI)-5*recover
+   nodHead=-17*dip+19*rise+3*sw+9*recover
+   hair=8*dip-13*sin(2*air*PI)-9*recover
+   torsoScale=1-.076*dip+.03*height
  }else if(pick){
-   x+=13*reach+14*raised;y+=64*reach+4*step;lean=9*reach-5*raised;nodHead=-25*grasp-9*reach+11*wow;hair=9*reach-8*raised+4*sw
-   torsoScale=1-.19*reach
+   x+=16*reach+14*raised-11*notice+9*peer
+   y+=65*reach+3.5*step-6*peer+6*notice
+   lean=13*reach-5*raised-5*notice+6*peer
+   nodHead=-19*grasp-15*reach+14*wow-10*notice-7*peer
+   hair=11*reach-8*raised+5*sw+11*peer
+   torsoScale=1-.16*reach
  }else if(dance){
-   x+=18+24*sweep+6*step;y+=16-23*hop;lean=-13+16*sweep+6*sin(4*u-.3);nodHead=10-9*sin(u-.42)-7*beat;hair=8*cos(4*u-.72)+6*sin(u-.24)
+   x+=18+30*sweep-5*step
+   y+=16-23*hop+6*beat-5*tick
+   lean=-12-9*sweep+6*sin(4*u-.3)+11*tick
+   nodHead=10+12*sin(u-.58)-8*sin(4*u-.51)-12*tick
+   hair=9*cos(4*u-.94)+7*sin(u-.5)+5*tick
+   torsoScale=1-.04*cos(4*u-.63)
  }
+ const crest=hair*.5+3*sin((run||dance?4:3)*u-1.68)-6*punch+5*recover
  const q=lean*D
  const joint=(a,b)=>[x+(a-220)*cos(q)-(b-635)*torsoScale*sin(q),y+(a-220)*sin(q)+(b-635)*torsoScale*cos(q)]
  const torso=G(T(x,y)+R(lean)+S(1,torsoScale)+T(-220,-635),jacket())
  const [nx,ny]=joint(256,531),headTransform=T(nx,ny)+R(lean+nodHead)+T(-256,-531)
- const head=G(headTransform,face(z,hair,wink,nod+flick+rise+wow))
+ const grin=idle?.46*nod+.72*punch+.26*flick:run?.28+.12*step:0
+ const expression={...z,happy:1-(1-z.happy)*(1-grin),look:look-.62*nod+.46*peer}
+ const head=G(headTransform,face(expression,hair,wink,nod+flick+rise+wow+notice,crest))
  const transform=mirror(run),crown=transform+headTransform
  bone('torso',x,y,nx,ny,transform,'')
  bone('head',256,531,245,457,crown,'torso')
  bone('hair-back',252,472,318,482,crown+R(hair*.28,252,472),'head')
- bone('hair-tuft',214,465,154,471,crown+R(hair*.58,214,465),'head')
+ bone('hair-tuft',214,465,154,471,crown+R(crest,214,465),'head')
  bone('hair-locks',225,467,137,522,crown+R(hair,225,467),'head')
  bone('hair-bangs',232,452,193,538,crown+R(-.38*hair,232,452),'head')
  function pants(s){
    const stance=pick?band(.025,.205,.795,.975):0
    let hip=[x+s*(run?10:17),y],fx=s<0?185:303+40*stance,fy=778,ang=0,kick=0
-   if(s>0)fy-=11*sin(PI*stance)
+   if(s>0){fy-=11*sin(PI*stance)+8*tip;ang-=17*tip}
    if(run){
-     const phase=u+(s===1?PI:0),foot=max(0,-sin(phase))
-     fx=263-55*cos(phase)+15*foot**2;fy-=39*foot**2;ang=foot*(-16+17*cos(phase))
+     const phase=stride+(s===1?PI:0),foot=max(0,-sin(phase))
+     fx=261-60*cos(phase)+17*foot**2;fy-=45*foot**2;ang=foot*(-19+18*cos(phase))
    }else if(jump){
-     fx+=s*height*23;fy-=height*(s===1?49:25);ang=s*height*19
+     fx+=height*(s*26-14*sin(2*PI*air));fy-=height*(37+s*(13+10*sin(air*2*PI)));ang=s*height*(18-10*sin(air*2*PI))
    }else if(dance){
-     kick=max(0,-s*step)**2
-     fx+=s*(20*kick+5*hop);fy-=34*kick;ang=-s*17*kick
+     kick=max(0,-s*sin(u-.14))**2*(.68+.32*hop)
+     fx+=s*29*kick;fy-=49*kick;ang=-s*21*kick
    }
    let knee=[mix(hip[0],fx,.57)+s*(8+20*dip+12*reach+7*height+kick*8),mix(y,fy,.53)-7*squash]
    bone('hip-'+side(s),x,y,hip[0],hip[1],transform,'torso')
-   if(run)knee=[mix(hip[0],fx,.5)-15-20*max(0,s*rock),mix(y,fy,.50)-5]
+   if(run)knee=[mix(hip[0],fx,.5)-15-20*max(0,s*sin(stride)),mix(y,fy,.50)-5]
    return leg(s,hip,[fx,fy,ang],knee,run)
  }
  const body=P('M'+[x-(run?22:30),y-8]+(run?' q20 -5 43 0 l0 12 -16 19 -20 -6 Z':' q25 -7 61 -2 l4 19 -21 20 -29 -3 -12 -15 Z'),'#302525',1.8)
@@ -1940,22 +2005,27 @@ module.exports=function ace(z){
  function sleeve(s){
    const shoulder=s<0?joint(225,581):joint(287,581)
    bone('shoulder-'+side(s),nx,ny,shoulder[0],shoulder[1],transform,'torso')
-   let wrist=s<0?joint(190,646):joint(258,648),open=0,point=false
+   let wrist=s<0?joint(190,646):joint(258,648),open=0,point=false,gesture=0
    if(idle&&s>0){
      // Lift the wrist on an arc so the elbow never crosses the shoulder.
      const [sx,sy]=shoulder
      const start=atan2(wrist[1]-sy,wrist[0]-sx)
-     const angle=mix(start,(-36+4*sin(6*u)+lean)*D,flick)
-     const radius=mix(hypot(wrist[0]-sx,wrist[1]-sy),90+2*sw,flick)
+     const angle=mix(start,(-31+6*sin(6*u)+lean-12*punch)*D,flick)
+     const radius=mix(hypot(wrist[0]-sx,wrist[1]-sy),85+3*sw+6*punch,flick)
      wrist=[sx+radius*cos(angle),sy+radius*sin(angle)]
+     gesture=12*flick-23*punch+8*wind
      open=flick;point=true
    }else if(run){
-     let a=-s*cos(u-.24)
-     wrist=[shoulder[0]+(s<0?56:76)*a-18,shoulder[1]+53+14*a-21*a*a]
+     let a=-s*cos(stride-.19)
+     gesture=9*sin(stride-.71)*s
+     wrist=[shoulder[0]+(s<0?57:71)*a-16,shoulder[1]+53+15*a-22*a*a]
      open=1
    }else if(jump){
-     const w=band(.02,.17,.708,.94)
-     wrist=[mix(wrist[0],shoulder[0]+s*(72+(s<0?14:-6)*rise),w),mix(wrist[1],shoulder[1]+53-(s<0?85:119)*rise,w)]
+     const w=band(.02,.17,.725,.949),lift=band(.182-.028*s,.383-.046*s,.49+.046*s,.724+.023*s)
+     const angle=(37-(s>0?87:61)*lift-16*dip+8*recover)*D
+     const span=82+9*lift
+     wrist=[mix(wrist[0],shoulder[0]+s*span*cos(angle),w),mix(wrist[1],shoulder[1]+span*sin(angle),w)]
+     gesture=s*(12*lift-8*dip)
      open=w
    }else if(pick){
      if(s>0){
@@ -1964,11 +2034,14 @@ module.exports=function ace(z){
        wrist=[mix(wrist[0],z.ix-32,grasp),mix(wrist[1],z.iy-7,grasp)];open=grasp
      }
    }else if(dance){
-     let v=sin(2*u-.54)*s,angle=(13-(s<0?40:48)*v-16*hop)*D
-     wrist=[shoulder[0]+s*(86*cos(angle)+2),shoulder[1]+89*sin(angle)]
+     const accent=s*tick
+     const angle=(5-(s>0?61:42)*accent+10*s*sin(2*u-.94)+10*beat)*D
+     const radius=83+6*hop+3*accent
+     wrist=[shoulder[0]+s*radius*cos(angle),shoulder[1]+radius*sin(angle)]
+     gesture=11*s*cos(4*u-.65)-15*tick
      open=1;point=true
    }
-   return limb(s,shoulder,wrist,open,point,lean,run)
+   return limb(s,shoulder,wrist,open,point,lean,run,gesture)
  }
  const a=sleeve(-1),b=sleeve(1)
  // The far arm only comes across the jacket to hold the star.
@@ -2002,12 +2075,18 @@ function pose(id,name,f){
  const [cx,gy]=actors[id],u=tau*f,t=counts[name]*f/50
  const j=+(name==='jump'),p=+(name==='pickup'),i=+(name==='idle'),d=+(name==='dance'),r=+(name==='right')
  const band=(a,b,c,d)=>ease(f,a,b)-ease(f,c,d)
- const dip=j*(band(.04,.19,.225,.32)+band(.635,.716,.737,.88)),air=j*clip((f-.22)/.485),height=4*air*(1-air),rise=j*band(.19,.40,.54,.76)
+ const dip=j*(band(.022,.174,.193,.281)+.88*band(.666,.754,.77,.886))
+ const air=j*clip((f-.218)/.485),height=4*air*(1-air),rise=j*band(.18,.37,.53,.748)
  const reach=p*band(.067,.309,.371,.594),grasp=p*band(.077,.306,.733,.959),raised=p*band(.357,.595,.776,.956),wow=p*band(.47,.601,.735,.827)
  const blinkAt=v=>band(v-.071*50/counts[name],v,v+.035*50/counts[name],v+.14*50/counts[name])
  const blink=i*(blinkAt(.128)+blinkAt(.438)+blinkAt(.807))+d*(blinkAt(.27)+blinkAt(.78))+r*blinkAt(.71)+j*(blinkAt(.164)+blinkAt(.732))+p*(blinkAt(.262)+blinkAt(.835))
  const look=i*(band(.11,.164,.419,.474)-band(.419,.494,.745,.818))+r*.96+d*.73*sin(u)+p*.59*reach+j*.23
- const ix=cx+43-35*raised,iy=gy-27-118*raised,happy=d+wow+j*band(.225,.384,.59,.729)
+ // Once the star leaves the ground, follow its arc with both the
+ // contact targets and the sparkle. Let the wrists settle after the lift.
+ const present=p*band(.452,.556,.568,.661),study=p*band(.59,.673,.711,.803)
+ const ix=cx+43-35*raised+14*present-13*study,iy=gy-27-130*raised-8*present+4*study
+ const happy=d*(.43+.5*band(.14,.226,.32,.45)+.55*band(.63,.718,.765,.884))+wow*.78+j*band(.233,.377,.51,.685)
+
  const scale=1-ease(f,.713,.788)+ease(f,.902,.98)
  const item=p&&scale>.00001?G(f<.84?ix:cx+43,f<.84?iy:gy-27,token+glint(10,-10,5+4*sin(3*u)),scale*.925,1,7*sin(u*2)):''
  return {name,cx,gy,f,u,t,dip,air,height,rise,reach,grasp,raised,wow,ix,iy,item,blink,look,beat:sin(4*u),rock:sin(u),hop:(1-cos(4*u))/2,happy}
@@ -2052,8 +2131,8 @@ function frame(action,f,size=512,options={}){
    for(let a of [.685,.9]){
      let m=(f-a)/(a<.8?.16:.099)
      if(m>0&&m<1)for(let k=0;k<9;k++){
-       let d=(a<.8?47:32)*(1+.54*m),v=k*tau/9+.45*m
-       fx+=glint((a<.8?238:273)+d*cos(v),(a<.8?277:395)+d*sin(v),sin(PI*m)*(6+3*cos(k*4)),k%2?'#fffbdd':'#e89840')
+       let d=(a<.8?46:32)*(1+.54*m),v=k*tau/9+.45*m
+       fx+=glint((a<.8?238:273)+d*cos(v),(a<.8?266:395)+d*sin(v),sin(PI*m)*(6+3*cos(k*4)),k%2?'#fffbdd':'#e89840')
      }
    }
  }
@@ -3782,7 +3861,7 @@ const defs='<defs>'+gradient('skin','fed5ad','f0bb98','dc9074')+gradient('distan
 const skin=A('skin'),denim=A('jean'),hood=A('hood'),hair=A('hair')
 function head(z,q,tuft,shout){
  shout+= (z.extraSmile||0)*(1-shout)
- const blink=z.blink,gleam=max(0,cos(z.u*3-.4))**12
+ const blink=z.blink,gleam=max(z.flash,max(0,cos(z.u*3-.4))**16)
  const curls=p('M940 962 Q917 973 913 957 Q888 978 891 929 L885 939 Q882 915 899 903 Q892 920 912 920 Q892 903 917 881 Q912 911 945 888 Q925 891 962 857 C976 824 1005 824 1024 840 L1020 854 C1058 855 1064 866 1080 871 Q1102 875 1087 903 Q1088 891 1076 891 Q1083 901 1071 905 Q1084 916 1064 923 L946 968Z',hair,2.1)
  +f('M891 938 Q907 953 915 935 Q909 951 939 936 Q930 955 961 942 L996 919 L988 945 L943 961 Q918 975 913 956 Q890 974 891 938M1062 881 Q1080 890 1095 884 Q1091 889 1076 891 Q1081 903 1071 905 Q1081 916 1063 922Z','#532920')
  +line('M894 954 Q903 956 920 931 Q907 950 927 947 M914 956 Q916 947 923 946 M897 921 Q911 931 924 915 M917 916 Q919 928 934 918 M968 947 Q942 963 945 933 M1076 891 Q1071 882 1065 883')
@@ -3798,16 +3877,21 @@ function head(z,q,tuft,shout){
  +f('M946 943 Q947 951 957 940 Q965 954 978 941 Q967 943 972 930 L990 921 L991 901 Q971 918 966 904 Q963 923 948 919 Q944 927 962 924 Q956 939 946 943',ink)
  +line('M966 903 Q970 899 970 894 M953 917 Q934 937 946 941 M971 921 Q949 933 959 940')
  const glass=(x,y,k)=>g(T(x,y)+R(-24)+S(k,1),e(0,0,18,16.9,A('glass'),2)+f('M-16 -5 Q-11 -20 9 -14 L-9 13 Q-17 8 -16 -5','#a28d97')+g('',f('M-13 9 L5 -15 L13 -10 L-4 15Z','#ffe8d9'),gleam*.58)+line('M-15 -6 Q-9 -16 -2 -15',1.2,'#dac7ba'))
- const eye=(x,y,k)=>g(T(x,y)+R(-24)+S(k,1),g(T(z.look*2,1)+R(18),line('M-11 5 Q-4 '+(-9+5*blink)+' 8 -1',2)))
+ const eye=(x,y,k)=>{
+   const peek=z.watch*(1-blink)
+   return g(T(x,y)+R(-24)+S(k,1),g(T(z.look*2,1)+R(18),
+    g(T(1+2*z.watch,-2*z.watch)+S(1,peek),e(0,0,6,6.6,ink)+e(1.7,-2.5,1.9,1.8,cream))+
+    line('M-11 5 Q-4 '+(-9+8*blink-7*peek)+' 8 -1',2)))
+ }
  const eyes=glass(1002,899,1.04)+glass(1042,893,.69)+line('M1018 896 Q1023 891 1029 895 M984 903 L973 922 M1030 908 l2 1 M1057 898 l2 0',2.2)
  const ear=p('M979 935 Q960 923 961 939 Q964 953 982 947',skin,1.9)+line('M966 938 Q969 932 975 940 Q965 938 973 945',1.45)
- const jaw=g(T(1031,920)+R(-9)+S(1,1+shout*.97),
+ const jaw=g(T(1031,920)+R(-9-4*shout)+S(1+.11*shout,1+shout*.97),
  p('M-22 -4 Q-5 0 18 -5 C13 9 -9 12 -22 -4Z',ink,2)
  +p('M-20 -3 Q-4 .2 16 -4 L10 3 Q-2 8 -16 1 Z',cream,1)
  +line('M-12 -2 l.5 5 M-2 -2 L-2 5 M9 -3 L9 3',1.4)
  +g('',f('M-5 6 Q1 3 6 5 Q2 7 -5 6','#ff846e'),shout))
  return part('hair-back',curls)+part('face',face)+part('hair-front',bangs)
- +part('ear',ear)+part('glasses',eyes)+part('eye-left',eye(1002,899,1.04))+part('eye-right',eye(1042,893,.69))+part('mouth',jaw)
+ +part('ear',ear)+part('glasses',g(T(0,z.slip)+R(z.slip*.72,1020,896),eyes))+part('eye-left',eye(1002,899,1.04))+part('eye-right',eye(1042,893,.69))+part('mouth',jaw)
  +part('blush',line('M997 923 l2 -4 M1002 923 l2 -4 M1055 907 l2 -3',1.2,'#c6755d'))
 }
 const coat=p('M951 1004 L938 1116 L1040 1122 L1049 1103 L1110 1096 L1115 1108 L1147 1087 L1108 1013 Q1096 986 1060 972 L987 967Z','#271f25',2.4)
@@ -3885,57 +3969,92 @@ function sleeve(h,k,a,side){
 }
 const clamp=x=>max(0,min(1,x)),ease=(x,a,b)=>{let r=clamp((x-a)/(b-a));return r*r*(3-2*r)}
 const smooth=(x,a,b,c,d)=>ease(x,a,b)-ease(x,c,d)
+// The thumb bends before release and cushions each catch. This pure
+// pose also gives the two endpoints of a toss in sheet coordinates.
+const throws=[[.176,.331,57,2],[.61,.812,78,3]]
+function coinHand(time){
+ const t=time*2*PI
+ let prep=0,flick=0,land=0,settle=0,watch=0,drift=0
+ for(const [a,b] of throws){
+   prep+=smooth(time,a-.091,a-.04,a-.033,a+.009)
+   flick+=smooth(time,a-.031,a+.016,a+.033,a+.101)
+   land+=smooth(time,b-.017,b+.024,b+.034,b+.103)
+   settle+=smooth(time,b+.031,b+.082,b+.089,b+.157)
+   watch+=smooth(time,a-.065,a+.026,b-.014,b+.048)
+   drift+=smooth(time,a-.115,a-.025,b+.023,b+.137)
+ }
+ const tilt=5*sin(2*t)-12*prep+16*flick-9*land
+ const thumb=25*prep-15*flick+12*land
+ const wrist=[1142+6*sin(2*t)+7*watch-8*prep,984+4*sin(3*t)+17*prep-15*flick+18*land-4*settle]
+ const pivot=point(wrist,tilt-90,32)
+ const center=point(pivot,tilt+thumb-115,46)
+ return {prep,flick,land,settle,watch,drift,tilt,thumb,wrist,center}
+}
 module.exports=function lucky(z){
  const {name,u,f:time,look,height,dip,rise,air,reach,grasp,raised,wow,ix,iy,item,hop,rock,beat}=z
  const run=+(name==='right'),dance=+(name==='dance'),idle=+(name==='idle'),jump=+(name==='jump'),pick=+(name==='pickup')
  const two=sin(2*u),step=cos(2*u),airSwing=sin(air*PI*2)
- // Two ballistic coin flips, with a thumb wind-up before each release.
- const toss=max(0,1-((time-.295)/.116)**2)+max(0,1-((time-.797)/.134)**2)
- const prep=smooth(time,.12,.166,.183,.22)+smooth(time,.596,.642,.665,.72)
+ const pulse=coinHand(time)
+ const {prep,flick,land,settle,watch,drift}=pulse
+ const spring=jump*smooth(time,.755,.848,.863,.978)
+ const study=pick*smooth(time,.505,.59,.63,.733),spot=pick*smooth(time,.016,.105,.134,.236)
+ const bounce=dance*(smooth(time,.12,.199,.23,.337)+smooth(time,.59,.717,.756,.858))
  const bop=sin(u*2-.45)
- const x=idle*4*sin(u)+run*(-16+3*bop)+dance*(25*rock+6*beat)-24*reach-5*dip-11*airSwing
- const y=idle*(4*sin(u*3)+2*prep)+run*(2+10*cos(4*u-.5))+dance*(16-20*hop)+39*dip+72*reach+13*height-3*wow+pick*3*two
- const lean=idle*(2*sin(u-.9)+1.4*look)+run*(16+3*bop)+dance*(11*rock+4*beat)+13*dip+20*reach-5*wow-14*airSwing
- const headTilt=idle*(-6*toss+6*prep+3*look+1.5*sin(3*u-.64))+run*(-8+4*beat)+dance*(-8*bop+6*cos(4*u-.65))+9*dip-5*rise+13*reach-4*wow
- const squash=1-.072*dip-.052*reach+.037*height
+ const x=idle*(7*rock+6*drift-5*land)+run*(-13+4*bop)+dance*(27*rock+5*beat)-18*reach-5*dip-10*airSwing-7*study+6*spot
+ const y=idle*(4*sin(u*3)+8*prep+10*land-4*settle)+run*(2-8*cos(4*u-.35))+dance*(16-18*hop+6*beat)+40*dip+64*reach+10*height-5*wow+pick*3*two-7*spring+6*study
+ const lean=idle*(3*sin(u-.9)+1.4*look+5*prep-4*watch+6*land)+run*(15+4*sin(4*u-.52)+2*step)+dance*(10*rock+5*beat-6*bounce)+12*dip+18*reach-4*wow-10*airSwing-5*spring+6*spot
+ const headTilt=idle*(-10*watch+7*prep+6*land-4*settle+3*look+2*sin(3*u-.64))+run*(-9+4*sin(4*u-1.42))+dance*(-10*bop+6*cos(4*u-.65)+7*bounce)+9*dip-6*rise+13*reach-4*wow+10*study+9*spot-4*spring
+ const squash=1-.069*dip-.052*reach+.027*height-idle*(.032*land+.025*prep)+run*.022*cos(4*u-.99)-dance*.04*cos(4*u-.48)
  const loc=(px,py)=>{let v=px-1026,w=(py-1083)*squash;return [1026+x+v*cos(lean*d)-w*sin(lean*d),1083+y+v*sin(lean*d)+w*cos(lean*d)]}
  const root=T(x,y)+R(lean,1026,1083)+T(1026,1083)+S(1,squash)+T(-1026,-1083)
- const sway=2.3*sin(3*u-.4)+run*(10-6*beat)+dance*(5*cos(u)-5*beat)+10*airSwing-5*dip+9*reach
+ const sway=3.4*sin(3*u-.4)+run*(14-9*beat)+dance*(7*cos(u)-9*beat)+14*airSwing-8*dip+11*reach+idle*(9*flick-10*land+6*settle)
  const shirt=part('jacket-back',coat)+part('sweatshirt',sweatshirt)+part('jacket-front',panels)
  +part('collar',collar)+part('hood',hoodPart)+part('drawstring-left',tie(1032,981,56,-17+sway))
- +part('drawstring-right',tie(1052,983,54,-25+sway*.8))
- const laugh=min(1,dance*(.3+.7*hop)+wow+rise+idle*toss*.35)
+ +part('drawstring-right',tie(1052,983,54,-25+sway*.81+2.7*sin(3*u-1.16)))
+ const laugh=min(1,dance*(.18+.32*hop+.58*bounce)+wow+rise+idle*(.67*settle+.34*watch)+run*(.24+.16*bop))
  const dx=4*look,dy=2.4*sin(u*(run||dance?4:3)-1)+6*dip+5*reach-2*rise
- const nod=R(headTilt,1014,959)+T(dx,dy)
- const tuft=1.5*cos(u*3-.54)+run*6*cos(4*u-1)+dance*4*beat+8*dip-9*rise
+ const nod=R(headTilt,1014,959)+T(1014,959)+S(1,1/squash)+T(dx-1014,dy-959)
+ const tuft=3*cos(u*3-.54)+run*7*cos(4*u-1.13)+dance*5*beat+8*dip-9*rise+idle*(7*land-6*settle-5*flick)+6*study
  const neck=p('M982 960 L985 928 Q1014 915 1042 932 L1040 973Z',skin,2.05)+f('M983 944 L1041 950 L1040 968 Q1013 953 982 956Z','#ac6854')
- const crown=g(root,part('neck',neck)+g(nod,head(z,sway,tuft,laugh)))
+ const expression={...z,watch:idle*watch+pick*.6*reach,
+    flash:idle*settle,slip:idle*(3*land-1.7*settle)+run*1.6*beat+2*dip+dance*2*bounce+2*reach}
+ const crown=g(root,part('neck',neck)+g(nod,head(expression,sway,tuft,laugh)))
  bone('torso',1026,1083,1014,959,root,'')
  bone('head',1014-dx,959-dy,1010,864,root+nod,'torso')
  bone('hair-front',1010,864,945,913,root+nod+R(tuft,1010,864),'head')
  bone('hair-back',963,910,951,865,root+nod+R(.79*sway,963,910),'head')
  bone('drawstring-left',0,0,2,56,root+T(1032,981)+R(-17+sway),'torso')
- bone('drawstring-right',0,0,2,54,root+T(1052,983)+R(-25+sway*.8),'torso')
+ bone('drawstring-right',0,0,2,54,root+T(1052,983)+R(-25+sway*.81+2.7*sin(3*u-1.16)),'torso')
  // Drive each trouser leg through its hip, knee and shoe contact.
  function lower(near){
-  const s=near?-1:1,hip=loc(1028+s*(26-7*run),1091),swing=step*s,bend=two*s,back=max(0,bend)
+  const s=near?-1:1,hip=loc(1028+s*(26-7*run),1091),swing=step*s,bend=two*s,back=max(0,-bend)
   let a=[near?947:1082,1202],k=near?[974,1144]:[1075,1143],tilt=0
   if(run){
-   const carry=back**1.5
-   a=[1011+87*swing-18*carry+s*7,1203-61*carry-5*Math.abs(swing)]
-   k=add(blend(hip,a,.47),25+37*carry+11*max(0,swing),-7*carry)
-   tilt=-6*swing+42*carry
+   const carry=back**1.8
+   a=[1013+72*swing-23*carry+s*7,1202-56*carry]
+   tilt=back*(16-24*swing)
+   // Round the transition into a nearly straight leg, without a knee snap.
+   const remaining=65**2-(measure(hip,a)*.5)**2
+   const bend=Math.sqrt(80+.5*(remaining+hypot(remaining,1030)))
+   k=local(hip,a)(.51,-bend)
   }else if(dance){
-   const lift=max(0,-rock*s)*hop
-   a=add(a,24*s*lift,-39*lift)
-   k=add(k,19*rock+8*s*beat-10*s*lift,7+2*beat-24*lift)
-   tilt=-s*13*lift
+   const lift=max(0,-sin(u-.16)*s)**2
+   a=add(a,31*s*lift,-43*lift)
+   k=add(blend(hip,a,.5),16*s+7*rock+8*beat,-11*lift-6*bounce)
+   tilt=-s*21*lift
   }else if(jump){
-   a=add(a,(near?-8:41)*height,-height*(near?60:34))
-   k=add(k,31*s*dip+height*(near?39:45),22*dip-height*(near?33:26))
-   tilt=-height*(near?29:7)
+   const lift=height*(near?45+12*airSwing:29-8*airSwing)
+   a=add(a,(near?-15:36)*height,-lift)
+   k=add(blend(hip,a,.5),s*(12+24*dip+20*height),-7*height)
+   tilt=height*(near?-20:14)+11*airSwing
   }else{
-   k=add(k,.55*x+s*35*reach+14*reach,.65*y)
+   k=add(blend(hip,a,.5),s*(10+20*reach)+10*reach,-6*reach)
+   if(idle){
+     const heel=near?settle:prep*.75
+     a=add(a,0,-10*heel)
+     tilt=-s*12*heel
+     k=add(k,8*s*heel,-6*heel)
+   }
   }
   const side=near?'left':'right'
   bone('hip-'+side,...loc(1026,1083),...hip,'','torso')
@@ -3951,45 +4070,49 @@ module.exports=function lucky(z){
   let k=near?loc(921,1066):loc(1139,1034),a=near?loc(972,1077):loc(1140,983)
   let hand=near?30:0,thumbUp=idle&&!near,hide=near&&idle
   if(idle&&!near){
-   k=add(k,3*look+2*two,7*prep-4*toss)
-   a=add(a,3*two,12*prep-9*toss+4*sin(3*u))
-   hand=6*two+12*toss-8*prep
+   k=add(blend(h,pulse.wrist,.5),24,37+4*prep+4*land)
+   a=pulse.wrist
+   hand=pulse.tilt
   }
+  if(idle&&near)k=add(k,-6*watch,4*land-3*flick)
   if(run){
-   let alpha=90+62*step*s,beta=alpha-82+19*sin(2*u-.53)*s
-   k=point(h,alpha,64)
-   a=point(k,beta,48)
-   hand=beta+90
+   const alpha=91+52*step*s,beta=alpha-83+15*sin(2*u-.53)*s
+   k=point(h,alpha,65)
+   a=point(k,beta,50)
+   hand=beta+90-8*sin(2*u-.81)*s
   }
   // Sweep the forearm about the elbow. Linear wrist interpolation used
   // to collapse the sleeve to a point midway through the jump.
   const link=(origin,degrees,n)=>add(origin,s*cos(degrees*d)*n,sin(degrees*d)*n)
   if(jump){
-   const upper=near?51-84*rise+7*dip:49-82*rise-18*dip
-   const fore=near?126-213*rise:66-150*rise-24*dip
-   k=link(h,upper,69)
-   a=link(k,fore,54)
-   hand=s*(fore+90)
+   const drive=smooth(time,.178+s*.019,.38+s*.018,.486+s*.038,.707+s*.024)
+   const follow=smooth(time,.203+s*.019,.411+s*.028,.529+s*.043,.744+s*.02)
+   const upper=near?52-77*drive+4*dip:49-82*drive-12*dip
+   const fore=near?124-194*follow-28*dip:60-140*follow-19*dip
+   k=link(h,upper,67)
+   a=link(k,fore,52)
+   hand=s*(fore+90-10*spring)
   }
   if(dance){
    const high=.5+.5*s*sin(u-.28)
-   const upper=56-79*high,fore=near?12-111*high:4-100*high
-   k=link(h,upper,65+3*hop)
-   a=link(k,fore,49)
-   hand=s*(35-41*high)+8*beat
+   const upper=54-69*high+8*beat+9*bounce
+   const fore=9-94*high-12*bounce+14*sin(4*u-.68)
+   k=link(h,upper,64)
+   a=link(k,fore,48)
+   hand=s*(35-41*high)+11*beat-9*s*bounce
    thumbUp=true
   }
   if(pick){
    if(near){
-    hand=132*(1-grasp)+(149-91*raised)*grasp
+    hand=132*(1-grasp)+(149-91*raised-12*study)*grasp
     const target=point([ix,iy],hand+90,55)
     a=blend(loc(953,1093),target,grasp)
     const mid=blend(h,a,.5),l=measure(h,a)
     k=add(mid,-max(13,min(42,84-l*.49)),16*grasp+12*raised)
    }else{
     // Counterbalance the reach with the far arm, clear of the jacket.
-    k=link(h,45-18*reach,67)
-    a=link(k,67-45*reach-34*raised,50)
+    k=link(h,45-21*reach+6*study,67)
+    a=link(k,67-40*reach-43*raised+14*study,50)
     hand=139-52*reach-33*raised
    }
   }
@@ -4001,21 +4124,31 @@ module.exports=function lucky(z){
   bone('forearm-'+side,...k,...a,'','sleeve-'+side)
   const glove=T(...a)+R(hide?27:hand)+(near&&!hide?S(-1,1):'')
   bone('hand-'+side,0,0,hide?23:0,hide?0:-34,glove,'forearm-'+side)
-  if(thumbUp)bone('thumb-'+side,0,-32,-14,-56,glove,'hand-'+side)
+  const tip=glove+R(idle*pulse.thumb,0,-32)
+  if(thumbUp)bone('thumb-'+side,0,-32,-14,-56,tip,'hand-'+side)
   const gesture=hide?'pocket-hand-':thumbUp?'thumbs-up-':'fist-'
-  return {sleeve:sleeve(h,k,a,side),hand:(thumbUp&&!hide?part('thumb-'+side,g(glove,thumb)):'')+part(gesture+side,hide?tucked:cover),a,rot:hand}
+  return {sleeve:sleeve(h,k,a,side),hand:(thumbUp&&!hide?part('thumb-'+side,g(tip,thumb)):'')+part(gesture+side,hide?tucked:cover)}
  }
  let front=arm(1),back=arm(0)
  const body=g(root,shirt)
  let money=''
  if(idle){
-  const v=point(back.a,back.rot-103,78)
-  const flips=clamp((time-.179)/.232)+clamp((time-.663)/.268),spin=4*flips+.14*sin(3*u)
-  const glint=max(0,sin(u*8))**8
-  const coinMatrix=T(v[0]+toss*7,v[1]-56*toss+7*prep)+R(41+8*sin(u*5)+720*flips)+S(.30+.50*Math.abs(cos(spin*PI)),1)
+  let [x,y]=pulse.center,spin=0,flash=0
+  for(const [a,b,height,turns] of throws){
+    const t=clamp((time-a)/(b-a))
+    spin+=turns*t
+    if(t>0&&t<1){
+      // In flight the coin is independent of the moving wrist.
+      const pt=blend(coinHand(a).center,coinHand(b).center,t)
+      x=pt[0]
+      y=pt[1]-4*height*t*(1-t)
+      flash=sin(PI*t)**8
+    }
+  }
+  const coinMatrix=T(x,y)+R(41+8*sin(u*3)+360*spin)+S(.19+.71*Math.abs(cos(spin*PI*2)),1)
   bone('coin',0,0,0,-13,coinMatrix,'thumb-right')
   money=part('coin',g(coinMatrix,coin)
-    +g(T(v[0]+5+toss*7,v[1]-56*toss+7*prep-11)+S(glint),f('M0 -12 Q1 0 9 0 Q1 1 0 12 Q-1 1 -9 0 Q-1 -1 0 -12','#fff8d5')))
+    +g(T(x+6,y-11)+S(flash),f('M0 -12 Q1 0 9 0 Q1 1 0 12 Q-1 1 -9 0 Q-1 -1 0 -12','#fff8d5')))
  }
  // Keep the entire far arm on one side of the jacket in every action.
  // The coin has a free trajectory independent of the sleeve's depth.
@@ -4046,12 +4179,18 @@ function pose(id,name,f){
  const [cx,gy]=actors[id],u=tau*f,t=counts[name]*f/50
  const j=+(name==='jump'),p=+(name==='pickup'),i=+(name==='idle'),d=+(name==='dance'),r=+(name==='right')
  const band=(a,b,c,d)=>ease(f,a,b)-ease(f,c,d)
- const dip=j*(band(.04,.19,.225,.32)+band(.635,.716,.737,.88)),air=j*clip((f-.22)/.485),height=4*air*(1-air),rise=j*band(.19,.40,.54,.76)
+ const dip=j*(band(.022,.174,.193,.281)+.88*band(.666,.754,.77,.886))
+ const air=j*clip((f-.218)/.485),height=4*air*(1-air),rise=j*band(.18,.37,.53,.748)
  const reach=p*band(.067,.309,.371,.594),grasp=p*band(.077,.306,.733,.959),raised=p*band(.357,.595,.776,.956),wow=p*band(.47,.601,.735,.827)
  const blinkAt=v=>band(v-.071*50/counts[name],v,v+.035*50/counts[name],v+.14*50/counts[name])
  const blink=i*(blinkAt(.128)+blinkAt(.438)+blinkAt(.807))+d*(blinkAt(.27)+blinkAt(.78))+r*blinkAt(.71)+j*(blinkAt(.164)+blinkAt(.732))+p*(blinkAt(.262)+blinkAt(.835))
  const look=i*(band(.11,.164,.419,.474)-band(.419,.494,.745,.818))+r*.96+d*.73*sin(u)+p*.59*reach+j*.23
- const ix=cx+43-35*raised,iy=gy-27-118*raised,happy=d+wow+j*band(.225,.384,.59,.729)
+ // Once the star leaves the ground, follow its arc with both the
+ // contact targets and the sparkle. Let the wrists settle after the lift.
+ const present=p*band(.452,.556,.568,.661),study=p*band(.59,.673,.711,.803)
+ const ix=cx+43-35*raised-12*present+7*study,iy=gy-27-147*raised-8*present+4*study
+ const happy=d*(.51+.49*(.5-.5*cos(4*u-.5)))+wow*.78+j*band(.233,.377,.51,.685)
+
  const scale=1-ease(f,.713,.788)+ease(f,.902,.98)
  const item=p&&scale>.00001?G(f<.84?ix:cx+43,f<.84?iy:gy-27,token+glint(10,-10,5+4*sin(3*u)),scale*.925,1,7*sin(u*2)):''
  return {name,cx,gy,f,u,t,dip,air,height,rise,reach,grasp,raised,wow,ix,iy,item,blink,look,beat:sin(4*u),rock:sin(u),hop:(1-cos(4*u))/2,happy}
@@ -4096,8 +4235,8 @@ function frame(action,f,size=512,options={}){
    for(let a of [.685,.9]){
      let m=(f-a)/(a<.8?.16:.099)
      if(m>0&&m<1)for(let k=0;k<9;k++){
-       let d=(a<.8?47:32)*(1+.54*m),v=k*tau/9+.45*m
-       fx+=glint((a<.8?238:273)+d*cos(v),(a<.8?277:395)+d*sin(v),sin(PI*m)*(6+3*cos(k*4)),k%2?'#fffbdd':'#e89840')
+       let d=(a<.8?46:32)*(1+.54*m),v=k*tau/9+.45*m
+       fx+=glint((a<.8?238:273)+d*cos(v),(a<.8?252:395)+d*sin(v),sin(PI*m)*(6+3*cos(k*4)),k%2?'#fffbdd':'#e89840')
      }
    }
  }

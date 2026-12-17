@@ -20,7 +20,7 @@ const gradient=(id,a,b,c)=>'<linearGradient id="lc'+id+'" x1="20%" x2="70%" y1="
 const defs='<defs>'+gradient('skin','fed5ad','f0bb98','dc9074')+gradient('distant','65677c','46485c','302f40')+gradient('jean','747588','505266','37374a')+gradient('leg','68504c','4f4040','342828')+gradient('hood','fff2e3','efd4b8','bc957a')+gradient('hair','bd6a42','94482f','52291f')+gradient('glass','91808c','736070','4d404e')+gradient('coin','ffe49f','f5b64e','b06a32')+'</defs>'
 const skin=A('skin'),denim=A('jean'),hood=A('hood'),hair=A('hair')
 function head(z,q,tuft,shout){
- const blink=z.blink,gleam=max(0,cos(z.u*3-.4))**12
+ const blink=z.blink,gleam=max(z.flash,max(0,cos(z.u*3-.4))**16)
  const curls=p('M940 962 Q917 973 913 957 Q888 978 891 929 L885 939 Q882 915 899 903 Q892 920 912 920 Q892 903 917 881 Q912 911 945 888 Q925 891 962 857 C976 824 1005 824 1024 840 L1020 854 C1058 855 1064 866 1080 871 Q1102 875 1087 903 Q1088 891 1076 891 Q1083 901 1071 905 Q1084 916 1064 923 L946 968Z',hair,2.1)
  +f('M891 938 Q907 953 915 935 Q909 951 939 936 Q930 955 961 942 L996 919 L988 945 L943 961 Q918 975 913 956 Q890 974 891 938M1062 881 Q1080 890 1095 884 Q1091 889 1076 891 Q1081 903 1071 905 Q1081 916 1063 922Z','#532920')
  +line('M894 954 Q903 956 920 931 Q907 950 927 947 M914 956 Q916 947 923 946 M897 921 Q911 931 924 915 M917 916 Q919 928 934 918 M968 947 Q942 963 945 933 M1076 891 Q1071 882 1065 883')
@@ -36,16 +36,21 @@ function head(z,q,tuft,shout){
  +f('M946 943 Q947 951 957 940 Q965 954 978 941 Q967 943 972 930 L990 921 L991 901 Q971 918 966 904 Q963 923 948 919 Q944 927 962 924 Q956 939 946 943',ink)
  +line('M966 903 Q970 899 970 894 M953 917 Q934 937 946 941 M971 921 Q949 933 959 940')
  const glass=(x,y,k)=>g(T(x,y)+R(-24)+S(k,1),e(0,0,18,16.9,A('glass'),2)+f('M-16 -5 Q-11 -20 9 -14 L-9 13 Q-17 8 -16 -5','#a28d97')+g('',f('M-13 9 L5 -15 L13 -10 L-4 15Z','#ffe8d9'),gleam*.58)+line('M-15 -6 Q-9 -16 -2 -15',1.2,'#dac7ba'))
- const eye=(x,y,k)=>g(T(x,y)+R(-24)+S(k,1),g(T(z.look*2,1)+R(18),line('M-11 5 Q-4 '+(-9+5*blink)+' 8 -1',2)))
+ const eye=(x,y,k)=>{
+   const peek=z.watch*(1-blink)
+   return g(T(x,y)+R(-24)+S(k,1),g(T(z.look*2,1)+R(18),
+    g(T(1+2*z.watch,-2*z.watch)+S(1,peek),e(0,0,6,6.6,ink)+e(1.7,-2.5,1.9,1.8,cream))+
+    line('M-11 5 Q-4 '+(-9+8*blink-7*peek)+' 8 -1',2)))
+ }
  const eyes=glass(1002,899,1.04)+glass(1042,893,.69)+line('M1018 896 Q1023 891 1029 895 M984 903 L973 922 M1030 908 l2 1 M1057 898 l2 0',2.2)
  const ear=p('M979 935 Q960 923 961 939 Q964 953 982 947',skin,1.9)+line('M966 938 Q969 932 975 940 Q965 938 973 945',1.45)
- const jaw=g(T(1031,920)+R(-9)+S(1,1+shout*.97),
+ const jaw=g(T(1031,920)+R(-9-4*shout)+S(1+.11*shout,1+shout*.97),
  p('M-22 -4 Q-5 0 18 -5 C13 9 -9 12 -22 -4Z',ink,2)
  +p('M-20 -3 Q-4 .2 16 -4 L10 3 Q-2 8 -16 1 Z',cream,1)
  +line('M-12 -2 l.5 5 M-2 -2 L-2 5 M9 -3 L9 3',1.4)
  +g('',f('M-5 6 Q1 3 6 5 Q2 7 -5 6','#ff846e'),shout))
  return part('hair-back',curls)+part('face',face)+part('hair-front',bangs)
- +part('ear',ear)+part('glasses',eyes)+part('eye-left',eye(1002,899,1.04))+part('eye-right',eye(1042,893,.69))+part('mouth',jaw)
+ +part('ear',ear)+part('glasses',g(T(0,z.slip)+R(z.slip*.72,1020,896),eyes))+part('eye-left',eye(1002,899,1.04))+part('eye-right',eye(1042,893,.69))+part('mouth',jaw)
  +part('blush',line('M997 923 l2 -4 M1002 923 l2 -4 M1055 907 l2 -3',1.2,'#c6755d'))
 }
 const coat=p('M951 1004 L938 1116 L1040 1122 L1049 1103 L1110 1096 L1115 1108 L1147 1087 L1108 1013 Q1096 986 1060 972 L987 967Z','#271f25',2.4)
@@ -123,57 +128,92 @@ function sleeve(h,k,a,side){
 }
 const clamp=x=>max(0,min(1,x)),ease=(x,a,b)=>{let r=clamp((x-a)/(b-a));return r*r*(3-2*r)}
 const smooth=(x,a,b,c,d)=>ease(x,a,b)-ease(x,c,d)
+// The thumb bends before release and cushions each catch. This pure
+// pose also gives the two endpoints of a toss in sheet coordinates.
+const throws=[[.176,.331,57,2],[.61,.812,78,3]]
+function coinHand(time){
+ const t=time*2*PI
+ let prep=0,flick=0,land=0,settle=0,watch=0,drift=0
+ for(const [a,b] of throws){
+   prep+=smooth(time,a-.091,a-.04,a-.033,a+.009)
+   flick+=smooth(time,a-.031,a+.016,a+.033,a+.101)
+   land+=smooth(time,b-.017,b+.024,b+.034,b+.103)
+   settle+=smooth(time,b+.031,b+.082,b+.089,b+.157)
+   watch+=smooth(time,a-.065,a+.026,b-.014,b+.048)
+   drift+=smooth(time,a-.115,a-.025,b+.023,b+.137)
+ }
+ const tilt=5*sin(2*t)-12*prep+16*flick-9*land
+ const thumb=25*prep-15*flick+12*land
+ const wrist=[1142+6*sin(2*t)+7*watch-8*prep,984+4*sin(3*t)+17*prep-15*flick+18*land-4*settle]
+ const pivot=point(wrist,tilt-90,32)
+ const center=point(pivot,tilt+thumb-115,46)
+ return {prep,flick,land,settle,watch,drift,tilt,thumb,wrist,center}
+}
 module.exports=function lucky(z){
  const {name,u,f:time,look,height,dip,rise,air,reach,grasp,raised,wow,ix,iy,item,hop,rock,beat}=z
  const run=+(name==='right'),dance=+(name==='dance'),idle=+(name==='idle'),jump=+(name==='jump'),pick=+(name==='pickup')
  const two=sin(2*u),step=cos(2*u),airSwing=sin(air*PI*2)
- // Two ballistic coin flips, with a thumb wind-up before each release.
- const toss=max(0,1-((time-.295)/.116)**2)+max(0,1-((time-.797)/.134)**2)
- const prep=smooth(time,.12,.166,.183,.22)+smooth(time,.596,.642,.665,.72)
+ const pulse=coinHand(time)
+ const {prep,flick,land,settle,watch,drift}=pulse
+ const spring=jump*smooth(time,.755,.848,.863,.978)
+ const study=pick*smooth(time,.505,.59,.63,.733),spot=pick*smooth(time,.016,.105,.134,.236)
+ const bounce=dance*(smooth(time,.12,.199,.23,.337)+smooth(time,.59,.717,.756,.858))
  const bop=sin(u*2-.45)
- const x=idle*4*sin(u)+run*(-16+3*bop)+dance*(25*rock+6*beat)-24*reach-5*dip-11*airSwing
- const y=idle*(4*sin(u*3)+2*prep)+run*(2+10*cos(4*u-.5))+dance*(16-20*hop)+39*dip+72*reach+13*height-3*wow+pick*3*two
- const lean=idle*(2*sin(u-.9)+1.4*look)+run*(16+3*bop)+dance*(11*rock+4*beat)+13*dip+20*reach-5*wow-14*airSwing
- const headTilt=idle*(-6*toss+6*prep+3*look+1.5*sin(3*u-.64))+run*(-8+4*beat)+dance*(-8*bop+6*cos(4*u-.65))+9*dip-5*rise+13*reach-4*wow
- const squash=1-.072*dip-.052*reach+.037*height
+ const x=idle*(7*rock+6*drift-5*land)+run*(-13+4*bop)+dance*(27*rock+5*beat)-18*reach-5*dip-10*airSwing-7*study+6*spot
+ const y=idle*(4*sin(u*3)+8*prep+10*land-4*settle)+run*(2-8*cos(4*u-.35))+dance*(16-18*hop+6*beat)+40*dip+64*reach+10*height-5*wow+pick*3*two-7*spring+6*study
+ const lean=idle*(3*sin(u-.9)+1.4*look+5*prep-4*watch+6*land)+run*(15+4*sin(4*u-.52)+2*step)+dance*(10*rock+5*beat-6*bounce)+12*dip+18*reach-4*wow-10*airSwing-5*spring+6*spot
+ const headTilt=idle*(-10*watch+7*prep+6*land-4*settle+3*look+2*sin(3*u-.64))+run*(-9+4*sin(4*u-1.42))+dance*(-10*bop+6*cos(4*u-.65)+7*bounce)+9*dip-6*rise+13*reach-4*wow+10*study+9*spot-4*spring
+ const squash=1-.069*dip-.052*reach+.027*height-idle*(.032*land+.025*prep)+run*.022*cos(4*u-.99)-dance*.04*cos(4*u-.48)
  const loc=(px,py)=>{let v=px-1026,w=(py-1083)*squash;return [1026+x+v*cos(lean*d)-w*sin(lean*d),1083+y+v*sin(lean*d)+w*cos(lean*d)]}
  const root=T(x,y)+R(lean,1026,1083)+T(1026,1083)+S(1,squash)+T(-1026,-1083)
- const sway=2.3*sin(3*u-.4)+run*(10-6*beat)+dance*(5*cos(u)-5*beat)+10*airSwing-5*dip+9*reach
+ const sway=3.4*sin(3*u-.4)+run*(14-9*beat)+dance*(7*cos(u)-9*beat)+14*airSwing-8*dip+11*reach+idle*(9*flick-10*land+6*settle)
  const shirt=part('jacket-back',coat)+part('sweatshirt',sweatshirt)+part('jacket-front',panels)
  +part('collar',collar)+part('hood',hoodPart)+part('drawstring-left',tie(1032,981,56,-17+sway))
- +part('drawstring-right',tie(1052,983,54,-25+sway*.8))
- const laugh=min(1,dance*(.3+.7*hop)+wow+rise+idle*toss*.35)
+ +part('drawstring-right',tie(1052,983,54,-25+sway*.81+2.7*sin(3*u-1.16)))
+ const laugh=min(1,dance*(.18+.32*hop+.58*bounce)+wow+rise+idle*(.67*settle+.34*watch)+run*(.24+.16*bop))
  const dx=4*look,dy=2.4*sin(u*(run||dance?4:3)-1)+6*dip+5*reach-2*rise
- const nod=R(headTilt,1014,959)+T(dx,dy)
- const tuft=1.5*cos(u*3-.54)+run*6*cos(4*u-1)+dance*4*beat+8*dip-9*rise
+ const nod=R(headTilt,1014,959)+T(1014,959)+S(1,1/squash)+T(dx-1014,dy-959)
+ const tuft=3*cos(u*3-.54)+run*7*cos(4*u-1.13)+dance*5*beat+8*dip-9*rise+idle*(7*land-6*settle-5*flick)+6*study
  const neck=p('M982 960 L985 928 Q1014 915 1042 932 L1040 973Z',skin,2.05)+f('M983 944 L1041 950 L1040 968 Q1013 953 982 956Z','#ac6854')
- const crown=g(root,part('neck',neck)+g(nod,head(z,sway,tuft,laugh)))
+ const expression={...z,watch:idle*watch+pick*.6*reach,
+    flash:idle*settle,slip:idle*(3*land-1.7*settle)+run*1.6*beat+2*dip+dance*2*bounce+2*reach}
+ const crown=g(root,part('neck',neck)+g(nod,head(expression,sway,tuft,laugh)))
  bone('torso',1026,1083,1014,959,root,'')
  bone('head',1014-dx,959-dy,1010,864,root+nod,'torso')
  bone('hair-front',1010,864,945,913,root+nod+R(tuft,1010,864),'head')
  bone('hair-back',963,910,951,865,root+nod+R(.79*sway,963,910),'head')
  bone('drawstring-left',0,0,2,56,root+T(1032,981)+R(-17+sway),'torso')
- bone('drawstring-right',0,0,2,54,root+T(1052,983)+R(-25+sway*.8),'torso')
+ bone('drawstring-right',0,0,2,54,root+T(1052,983)+R(-25+sway*.81+2.7*sin(3*u-1.16)),'torso')
  // Drive each trouser leg through its hip, knee and shoe contact.
  function lower(near){
-  const s=near?-1:1,hip=loc(1028+s*(26-7*run),1091),swing=step*s,bend=two*s,back=max(0,bend)
+  const s=near?-1:1,hip=loc(1028+s*(26-7*run),1091),swing=step*s,bend=two*s,back=max(0,-bend)
   let a=[near?947:1082,1202],k=near?[974,1144]:[1075,1143],tilt=0
   if(run){
-   const carry=back**1.5
-   a=[1011+87*swing-18*carry+s*7,1203-61*carry-5*Math.abs(swing)]
-   k=add(blend(hip,a,.47),25+37*carry+11*max(0,swing),-7*carry)
-   tilt=-6*swing+42*carry
+   const carry=back**1.8
+   a=[1013+72*swing-23*carry+s*7,1202-56*carry]
+   tilt=back*(16-24*swing)
+   // Round the transition into a nearly straight leg, without a knee snap.
+   const remaining=65**2-(measure(hip,a)*.5)**2
+   const bend=Math.sqrt(80+.5*(remaining+hypot(remaining,1030)))
+   k=local(hip,a)(.51,-bend)
   }else if(dance){
-   const lift=max(0,-rock*s)*hop
-   a=add(a,24*s*lift,-39*lift)
-   k=add(k,19*rock+8*s*beat-10*s*lift,7+2*beat-24*lift)
-   tilt=-s*13*lift
+   const lift=max(0,-sin(u-.16)*s)**2
+   a=add(a,31*s*lift,-43*lift)
+   k=add(blend(hip,a,.5),16*s+7*rock+8*beat,-11*lift-6*bounce)
+   tilt=-s*21*lift
   }else if(jump){
-   a=add(a,(near?-8:41)*height,-height*(near?60:34))
-   k=add(k,31*s*dip+height*(near?39:45),22*dip-height*(near?33:26))
-   tilt=-height*(near?29:7)
+   const lift=height*(near?45+12*airSwing:29-8*airSwing)
+   a=add(a,(near?-15:36)*height,-lift)
+   k=add(blend(hip,a,.5),s*(12+24*dip+20*height),-7*height)
+   tilt=height*(near?-20:14)+11*airSwing
   }else{
-   k=add(k,.55*x+s*35*reach+14*reach,.65*y)
+   k=add(blend(hip,a,.5),s*(10+20*reach)+10*reach,-6*reach)
+   if(idle){
+     const heel=near?settle:prep*.75
+     a=add(a,0,-10*heel)
+     tilt=-s*12*heel
+     k=add(k,8*s*heel,-6*heel)
+   }
   }
   const side=near?'left':'right'
   bone('hip-'+side,...loc(1026,1083),...hip,'','torso')
@@ -189,45 +229,49 @@ module.exports=function lucky(z){
   let k=near?loc(921,1066):loc(1139,1034),a=near?loc(972,1077):loc(1140,983)
   let hand=near?30:0,thumbUp=idle&&!near,hide=near&&idle
   if(idle&&!near){
-   k=add(k,3*look+2*two,7*prep-4*toss)
-   a=add(a,3*two,12*prep-9*toss+4*sin(3*u))
-   hand=6*two+12*toss-8*prep
+   k=add(blend(h,pulse.wrist,.5),24,37+4*prep+4*land)
+   a=pulse.wrist
+   hand=pulse.tilt
   }
+  if(idle&&near)k=add(k,-6*watch,4*land-3*flick)
   if(run){
-   let alpha=90+62*step*s,beta=alpha-82+19*sin(2*u-.53)*s
-   k=point(h,alpha,64)
-   a=point(k,beta,48)
-   hand=beta+90
+   const alpha=91+52*step*s,beta=alpha-83+15*sin(2*u-.53)*s
+   k=point(h,alpha,65)
+   a=point(k,beta,50)
+   hand=beta+90-8*sin(2*u-.81)*s
   }
   // Sweep the forearm about the elbow. Linear wrist interpolation used
   // to collapse the sleeve to a point midway through the jump.
   const link=(origin,degrees,n)=>add(origin,s*cos(degrees*d)*n,sin(degrees*d)*n)
   if(jump){
-   const upper=near?51-84*rise+7*dip:49-82*rise-18*dip
-   const fore=near?126-213*rise:66-150*rise-24*dip
-   k=link(h,upper,69)
-   a=link(k,fore,54)
-   hand=s*(fore+90)
+   const drive=smooth(time,.178+s*.019,.38+s*.018,.486+s*.038,.707+s*.024)
+   const follow=smooth(time,.203+s*.019,.411+s*.028,.529+s*.043,.744+s*.02)
+   const upper=near?52-77*drive+4*dip:49-82*drive-12*dip
+   const fore=near?124-194*follow-28*dip:60-140*follow-19*dip
+   k=link(h,upper,67)
+   a=link(k,fore,52)
+   hand=s*(fore+90-10*spring)
   }
   if(dance){
    const high=.5+.5*s*sin(u-.28)
-   const upper=56-79*high,fore=near?12-111*high:4-100*high
-   k=link(h,upper,65+3*hop)
-   a=link(k,fore,49)
-   hand=s*(35-41*high)+8*beat
+   const upper=54-69*high+8*beat+9*bounce
+   const fore=9-94*high-12*bounce+14*sin(4*u-.68)
+   k=link(h,upper,64)
+   a=link(k,fore,48)
+   hand=s*(35-41*high)+11*beat-9*s*bounce
    thumbUp=true
   }
   if(pick){
    if(near){
-    hand=132*(1-grasp)+(149-91*raised)*grasp
+    hand=132*(1-grasp)+(149-91*raised-12*study)*grasp
     const target=point([ix,iy],hand+90,55)
     a=blend(loc(953,1093),target,grasp)
     const mid=blend(h,a,.5),l=measure(h,a)
     k=add(mid,-max(13,min(42,84-l*.49)),16*grasp+12*raised)
    }else{
     // Counterbalance the reach with the far arm, clear of the jacket.
-    k=link(h,45-18*reach,67)
-    a=link(k,67-45*reach-34*raised,50)
+    k=link(h,45-21*reach+6*study,67)
+    a=link(k,67-40*reach-43*raised+14*study,50)
     hand=139-52*reach-33*raised
    }
   }
@@ -239,21 +283,31 @@ module.exports=function lucky(z){
   bone('forearm-'+side,...k,...a,'','sleeve-'+side)
   const glove=T(...a)+R(hide?27:hand)+(near&&!hide?S(-1,1):'')
   bone('hand-'+side,0,0,hide?23:0,hide?0:-34,glove,'forearm-'+side)
-  if(thumbUp)bone('thumb-'+side,0,-32,-14,-56,glove,'hand-'+side)
+  const tip=glove+R(idle*pulse.thumb,0,-32)
+  if(thumbUp)bone('thumb-'+side,0,-32,-14,-56,tip,'hand-'+side)
   const gesture=hide?'pocket-hand-':thumbUp?'thumbs-up-':'fist-'
-  return {sleeve:sleeve(h,k,a,side),hand:(thumbUp&&!hide?part('thumb-'+side,g(glove,thumb)):'')+part(gesture+side,hide?tucked:cover),a,rot:hand}
+  return {sleeve:sleeve(h,k,a,side),hand:(thumbUp&&!hide?part('thumb-'+side,g(tip,thumb)):'')+part(gesture+side,hide?tucked:cover)}
  }
  let front=arm(1),back=arm(0)
  const body=g(root,shirt)
  let money=''
  if(idle){
-  const v=point(back.a,back.rot-103,78)
-  const flips=clamp((time-.179)/.232)+clamp((time-.663)/.268),spin=4*flips+.14*sin(3*u)
-  const glint=max(0,sin(u*8))**8
-  const coinMatrix=T(v[0]+toss*7,v[1]-56*toss+7*prep)+R(41+8*sin(u*5)+720*flips)+S(.30+.50*Math.abs(cos(spin*PI)),1)
+  let [x,y]=pulse.center,spin=0,flash=0
+  for(const [a,b,height,turns] of throws){
+    const t=clamp((time-a)/(b-a))
+    spin+=turns*t
+    if(t>0&&t<1){
+      // In flight the coin is independent of the moving wrist.
+      const pt=blend(coinHand(a).center,coinHand(b).center,t)
+      x=pt[0]
+      y=pt[1]-4*height*t*(1-t)
+      flash=sin(PI*t)**8
+    }
+  }
+  const coinMatrix=T(x,y)+R(41+8*sin(u*3)+360*spin)+S(.19+.71*Math.abs(cos(spin*PI*2)),1)
   bone('coin',0,0,0,-13,coinMatrix,'thumb-right')
   money=part('coin',g(coinMatrix,coin)
-    +g(T(v[0]+5+toss*7,v[1]-56*toss+7*prep-11)+S(glint),f('M0 -12 Q1 0 9 0 Q1 1 0 12 Q-1 1 -9 0 Q-1 -1 0 -12','#fff8d5')))
+    +g(T(x+6,y-11)+S(flash),f('M0 -12 Q1 0 9 0 Q1 1 0 12 Q-1 1 -9 0 Q-1 -1 0 -12','#fff8d5')))
  }
  // Keep the entire far arm on one side of the jacket in every action.
  // The coin has a free trajectory independent of the sleeve's depth.

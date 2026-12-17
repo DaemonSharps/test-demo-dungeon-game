@@ -6,7 +6,7 @@
 
 ## Устройство модели
 
-Плечо, предплечье, полосатая манжета и кисть разделены. Кисти у карманов можно поворачивать отдельно. У каждой ноги есть бедро, голень, носок и кроссовок. Дальний рукав находится за курткой. Предплечье выходит вперёд, когда герой поднимает звезду.
+Плечо, предплечье, полосатая манжета и кисть разделены. Кисти у карманов можно поворачивать отдельно. У каждой ноги есть бедро, голень, носок и кроссовок. Дальний рукав находится за курткой. Предплечье выходит вперёд, когда герой поднимает звезду. Герой приподнимает бровь, подмигивает и указывает рукой. Кисть поворачивается независимо от манжеты, а прядь и вихор двигаются с небольшой задержкой.
 
 На листе красным отмечены центры вращения, попадающие в область рисунка. Детали показаны в разном масштабе. Стороны соответствуют исходной позе на экране.
 
@@ -77,7 +77,7 @@ npm run build
 | Кисть у кармана · Л | [pocket-hand-left](parts/pocket-hand-left.svg) | `hand-left` | idle | 0 |
 | Кисть у кармана · П | [pocket-hand-right](parts/pocket-hand-right.svg) | `hand-right` | idle | 0 |
 | Палец вперёд · Л | [pointing-hand-left](parts/pointing-hand-left.svg) | `hand-left` | dance | 0 |
-| Палец вперёд · П | [pointing-hand-right](parts/pointing-hand-right.svg) | `hand-right` | idle | 136 |
+| Палец вперёд · П | [pointing-hand-right](parts/pointing-hand-right.svg) | `hand-right` | idle | 130 |
 | Бедро · Л | [thigh-left](parts/thigh-left.svg) | `thigh-left` | idle | 0 |
 | Бедро · П | [thigh-right](parts/thigh-right.svg) | `thigh-right` | idle | 0 |
 | Голень · Л | [pants-left](parts/pants-left.svg) | `shin-left` | idle | 0 |
@@ -86,4 +86,4 @@ npm run build
 | Носок · П | [sock-right](parts/sock-right.svg) | `shin-right` | idle | 0 |
 | Кроссовок · Л | [boot-left](parts/boot-left.svg) | `boot-left` | idle | 0 |
 | Кроссовок · П | [boot-right](parts/boot-right.svg) | `boot-right` | idle | 0 |
-| Звезда для подбора | [pickup-star](parts/pickup-star.svg) | `star` | pickup | 18 |
+| Звезда для подбора | [pickup-star](parts/pickup-star.svg) | `star` | pickup | 72 |
