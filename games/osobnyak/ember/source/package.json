@@ -1,0 +1,12 @@
+{
+  "name": "osobnyak-ember",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node render.js",
+    "export": "node export.js"
+  },
+  "dependencies": {
+    "sharp": "0.35.5"
+  }
+}

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Особняк · Счастливчик</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#36232b;--red:#a63d30;--muted:#735957;--line:#e4d4cc;--paper:#fffaf3;--sand:#ecdfd7;accent-color:var(--red)}
+body{margin:0;color:var(--ink);font:500 15px/1.35 'Segoe UI',system-ui,sans-serif;background:var(--paper)}
+main{max-width:1040px;margin:auto;padding:clamp(16px,3vw,40px)}
+header,.title,.controls,.bar,.options{display:flex;align-items:center}
+header{padding-bottom:18px;border-bottom:1px solid var(--line);margin-bottom:22px;justify-content:space-between}
+h1{font:700 clamp(28px,4vw,42px)/1.07 Georgia,serif;letter-spacing:-.04em;margin:0}
+header svg{color:var(--red);margin-right:11px;width:40px}
+header span,output,.bar span{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+section{display:grid;grid-template-columns:1.26fr 1fr;gap:clamp(24px,4.2vw,52px)}
+figure{margin:0;min-width:0}
+#frame{border-radius:24px;overflow:hidden;aspect-ratio:1/1;background-color:var(--sand)}
+#frame svg{display:block;height:auto;width:100%}
+#frame.clear{background-color:#fcf8f2;background-image:conic-gradient(#e9ded6 25%,transparent 0 50%,#e9ded6 0 75%,transparent 0);background-size:32px 32px}
+button,a,select{cursor:pointer;color:inherit;font:inherit;line-height:1.15;background:none;border:0;border-radius:12px;padding:0}
+button:hover,a:hover,select:hover{background:#f2e6dd}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #d78359;outline-offset:3px}
+.controls{margin:15px 0;gap:8px}
+.controls button{width:37px;height:37px;display:grid;place-items:center;flex-shrink:0}
+.controls svg{fill:currentColor;width:19px;height:19px}
+#play{background:var(--ink);border-radius:50%;width:43px;height:43px;color:white}
+#play:hover{background:var(--red)}
+#seek{width:100%;min-width:32px;cursor:pointer;height:5px}
+output{min-width:76px;text-align:right;font-size:13px;font-weight:650}
+.bar,.options{justify-content:space-between}
+.bar{margin:0 0 13px}
+h2,h3{margin:0}
+h2{font-size:24px;letter-spacing:-.6px}
+h3{font-size:18px}
+.moves,.exports{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.moves button,.exports a{border:1px solid #d9c6bb;padding:12px 0;font-weight:600;font-size:14px;text-decoration:none;text-align:center}
+.moves button[aria-pressed=true]{background:var(--red);color:white;border-color:var(--red)}
+.options{font-size:14px;gap:10px;margin-bottom:12px;color:var(--muted)}
+.options select{padding:9px 5px}
+label,.options a{display:flex;align-items:center;gap:7px;cursor:pointer}
+.options input{margin:0;width:17px;height:17px}
+.panel{padding:16px 0 18px;margin-top:22px;border-top:1px solid var(--line)}
+#layers{display:grid;grid-template-columns:1fr 1fr;gap:5px;max-height:238px;overflow:auto;scrollbar-width:thin;padding:4px}
+#layers button{font-size:13px;text-align:left;line-height:1.3;padding:8px 10px;background:#f6ece3;border-radius:9px;white-space:normal}
+#layers button:hover{background:#f2ddd0}
+#layers button[aria-pressed=true]{background:var(--ink);color:white}
+.exports a{color:var(--red);font-size:13px}
+#info{font-size:12px;line-height:1.6;color:var(--muted);margin:11px 0 0}
+#layers button:first-child{grid-column:span 2}
+@media(min-width:761px) and (max-height:810px){main{max-width:940px;padding:18px}header{padding-bottom:12px;margin-bottom:16px}header h1{font-size:35px}#layers{max-height:214px}}
+@media(max-width:760px){main{max-width:494px;padding:15px 18px 26px}header{margin-bottom:14px;padding-bottom:14px}header svg{width:24px;margin-right:6px}header span{font-size:12px}section{display:flex;flex-direction:column;gap:12px}#frame{max-height:43vh;width:auto;margin:auto}figure{display:contents}#stage{order:1}aside{display:contents}.bar{order:0;margin:0}.moves{order:2}.options{order:3;margin:0}.panel{order:4;margin:0;padding:12px 0}.exports{order:5}#info{order:6;margin:0}h2{font-size:19px}.controls{gap:4px;margin:9px 0 0}.moves button{padding:10px 0;font-size:14px}.panel .bar{margin-bottom:8px}#layers{max-height:173px}}
+</style></head>
+<body><main>
+<header><div class="title"><svg viewBox="0 0 44 44" fill="currentColor"><path d="M22 0C24 18 26 20 44 22C26 24 24 26 22 44C20 26 18 24 0 22C18 20 20 18 22 0Z"/><circle cx="36" cy="8" r="3"/><circle cx="8" cy="36" r="3"/></svg><h1>Особняк</h1></div><span>Сцена · 512 × 512 · 50 к/с</span></header>
+<section><figure><div id="stage">
+<div id="frame" role="img"></div>
+<div class="controls">
+<button id="play" title="Пауза или пуск"></button>
+<button id="previous" title="Предыдущий кадр (←)" aria-label="Предыдущий кадр"><svg viewBox="0 0 20 20"><path d="M3 3h2v14H3zM16 3 6 10l10 7z"/></svg></button>
+<button id="next" title="Следующий кадр (→)" aria-label="Следующий кадр"><svg viewBox="0 0 20 20"><path d="M15 3h2v14h-2zM4 3l10 7-10 7z"/></svg></button>
+<input id="seek" type="range" min="0" value="0" aria-label="Кадр"><output id="counter"></output>
+</div></div>
+<div class="options">
+<label><input id="bones" type="checkbox" checked>Скелет</label>
+<label><input id="clear" type="checkbox">Без фона</label>
+<select id="speed" title="Скорость" aria-label="Скорость воспроизведения"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option></select>
+</div>
+</figure>
+<aside>
+<div class="bar"><h2>Счастливчик</h2><span id="duration"></span></div>
+<div id="moves" class="moves" aria-label="Действия"></div>
+<div class="panel">
+<div class="bar"><h3>Слои</h3><span id="stats"></span></div>
+<div id="layers" aria-label="Показать один слой"></div>
+</div>
+<div class="exports">
+<a id="export" href="#">Кадр SVG ↓</a>
+<a id="pose" href="#">Поза JSON ↓</a>
+<a id="piece" href="model.svg" download>Модель ↓</a>
+</div>
+<p id="info">Выберите слой, чтобы увидеть его отдельно. Стрелки ← и → переключают кадры.</p>
+</aside>
+</section>
+</main>
+<script src="layers.js"></script>
+<script src="skeleton.js"></script>
+<script src="scene.js"></script>
+<script>
+'use strict'
+const {id,counts,frame}=window.osobnyak.scene
+const actions=Object.keys(counts),moves=['Покой','Влево','Вправо','Прыжок','Подбор','Танец']
+const vocabulary={"shoe-right":"Кроссовок · П","pants-right":"Брюки · П","pocket-right":"Карман · П","pelvis":"Бёдра","shoe-left":"Кроссовок · Л","pants-left":"Брюки · Л","pocket-left":"Карман · Л","sleeve-right":"Рукав · П","forearm-right":"Предплечье · П","jacket-back":"Куртка сзади","sweatshirt":"Свитшот","jacket-front":"Куртка спереди","collar":"Воротник","hood":"Капюшон","drawstring-left":"Шнурок · Л","drawstring-right":"Шнурок · П","hair-back":"Затылок","face":"Лицо","hair-front":"Волосы спереди","ear":"Ухо","glasses":"Очки","mouth":"Рот","blush":"Румянец","sleeve-left":"Рукав · Л","forearm-left":"Предплечье · Л","thumbs-up-right":"Большой палец · П","pocket-hand-left":"Рука в кармане · Л","coin":"Монета","fist-right":"Кулак · П","fist-left":"Кулак · Л","pickup-star":"Звезда","thumbs-up-left":"Большой палец · Л"}
+const index={"shoe-right":["idle",0],"pants-right":["idle",0],"pocket-right":["idle",0],"pelvis":["idle",0],"shoe-left":["idle",0],"pants-left":["idle",0],"pocket-left":["idle",0],"sleeve-right":["idle",0],"forearm-right":["idle",0],"jacket-back":["idle",0],"sweatshirt":["idle",0],"jacket-front":["idle",0],"collar":["idle",0],"hood":["idle",0],"drawstring-left":["idle",0],"drawstring-right":["idle",0],"hair-back":["idle",0],"face":["idle",0],"hair-front":["idle",0],"ear":["idle",0],"glasses":["idle",0],"mouth":["idle",0],"blush":["idle",0],"sleeve-left":["idle",0],"forearm-left":["idle",0],"thumbs-up-right":["idle",0],"pocket-hand-left":["idle",0],"coin":["idle",0],"fist-right":["left",0],"fist-left":["left",0],"pickup-star":["pickup",18],"thumbs-up-left":["dance",0]}
+const $=key=>document.getElementById(key)
+let act='idle',pos=0,last=0,stamp=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,raw,rig,layer=''
+function controls(holder,keys,labels,callback){
+ return keys.map((v,k)=>{
+   const btn=document.createElement('button')
+   $(holder).appendChild(btn);btn.title=v||'Все слои';btn.textContent=labels[k];btn.onclick=()=>callback(v)
+   return btn
+ })
+}
+const modes=controls('moves',actions,moves,v=>{act=v;pos=0;layer='';refresh()})
+const keys=['',...Object.keys(index)]
+const panels=controls('layers',keys,['Все слои',...keys.slice(1).map(v=>vocabulary[v]||v)],v=>{
+ layer=v
+ if(layer){
+   const [action,i]=index[layer]
+   const test=document.getElementById('frame').querySelector('[data-part="'+layer+'"]')
+   if(!test||test.getBBox().width<1||!Array.from(test.querySelectorAll('path,ellipse,circle,rect')).some(tag=>{
+     for(let q=tag;q&&q!==$('frame');q=q.parentElement)if(q.hasAttribute('opacity')&&+q.getAttribute('opacity')<.15)return false
+     return true
+   })){act=action;pos=i}
+   run(false)
+ }
+ refresh()
+})
+function draw(){
+ const m=counts[act],i=Math.floor(pos)
+ last=i
+ rig=frame(act,i/m,512,{layers:true,skeleton:$('bones').checked&&!layer,clean:$('clear').checked||!!layer})
+ raw=rig.svg
+ if(layer)raw=raw.replace(/<g data-part="([a-z0-9-]+)">([\s\S]*?)<\/g><!--end-part-->/g,(text,name)=>name===layer?text:'')
+ $('frame').innerHTML=raw
+ $('counter').value=(i+1)+' / '+m
+ $('seek').value=i
+}
+function refresh(){
+ modes.forEach((v,k)=>v.setAttribute('aria-pressed',String(actions[k]===act)))
+ panels.forEach((v,k)=>v.setAttribute('aria-pressed',String(keys[k]===layer)))
+ $('frame').setAttribute('aria-label','Счастливчик · '+moves[actions.indexOf(act)])
+ $('frame').classList.toggle('clear',$('clear').checked||!!layer)
+ $('duration').textContent=(counts[act]/50).toLocaleString('ru')+' с'
+ $('seek').max=counts[act]-1;stamp=0;draw()
+ $('piece').textContent=layer?'Деталь ↓':'Модель ↓'
+ $('piece').href=layer?'parts/'+layer+'.svg':'model.svg'
+ const fmt=(n,one,few,many)=>n+' '+({one,few,many})[new Intl.PluralRules('ru').select(n)]
+ $('stats').textContent=fmt(keys.length-1,'слой','слоя','слоёв')+' · '+fmt(rig.bones.length,'кость','кости','костей')
+ $('info').textContent=layer?'parts/'+layer+'.svg  ·  «Все слои» вернёт персонажа целиком.':'Выберите слой, чтобы увидеть его отдельно. Стрелки ← и → переключают кадры.'
+}
+function run(enabled){
+ playing=enabled;stamp=0
+ $('play').setAttribute('aria-label',enabled?'Пауза':'Старт')
+ $('play').innerHTML='<svg viewBox="0 0 20 20"><path d="'+(enabled?'M4 3h4v14H4zM12 3h4v14h-4z':'M4 2l13 8L4 18Z')+'"/></svg>'
+}
+function step(n){run(false);pos=(last+n+counts[act])%counts[act];draw()}
+$('previous').onclick=()=>step(-1)
+$('next').onclick=()=>step(1)
+$('play').onclick=()=>run(!playing)
+$('seek').oninput=()=>{run(false);pos=+$('seek').value;draw()}
+for(let input of ['clear','bones'])$(input).onchange=()=>{layer='';refresh()}
+for(let key of ['export','pose'])$(key).onclick=ev=>{
+ const a=ev.currentTarget,photo=key==='export'
+ const data=photo?raw:JSON.stringify({id,action:act,index:last,fps:50,viewBox:[0,0,460,460],bones:rig.bones},null,2)
+ a.href='data:'+(photo?'image/svg+xml':'application/json')+';charset=utf-8,'+encodeURIComponent(data)
+ a.download=id+'-'+act+'-'+String(last).padStart(3,'0')+(photo?'.svg':'.json')
+}
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,select')||e.metaKey||e.ctrlKey||e.altKey)return
+ if(e.key==='ArrowRight')step(1)
+ else if(e.key==='ArrowLeft')step(-1)
+ else if(e.code==='Space'&&!e.target.matches('button'))run(!playing)
+ else return
+ e.preventDefault()
+})
+function advance(time){
+ if(playing){
+   pos=(pos+(stamp?(time-stamp)*.05*+$('speed').value:0))%counts[act]
+   stamp=time;if(Math.floor(pos)!==last)draw()
+ }
+ requestAnimationFrame(advance)
+}
+refresh();run(playing);requestAnimationFrame(advance)
+</script></body></html>
