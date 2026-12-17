@@ -1,0 +1,1514 @@
+{
+  "format": "osobnyak-animation",
+  "version": 1,
+  "id": "luna",
+  "title": "Крыло перед лицом и за ним",
+  "action": "idle",
+  "count": 144,
+  "fps": 50,
+  "loop": true,
+  "bg": "#a7b3d2",
+  "fixed": 0,
+  "keys": [
+    {
+      "at": 0,
+      "curve": "linear",
+      "pose": {
+        "x": -1.84,
+        "y": -15.21,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 5.81,
+          "head": 1.04,
+          "ribbon": 5.33,
+          "wing-left": 32,
+          "wing-right": -23.56,
+          "antenna-left": 7.7,
+          "antenna-right": 1.21,
+          "tip-left": 11.16,
+          "tip-right": 6.83,
+          "arm-left": 13.57,
+          "arm-right": -19.08,
+          "foot-left": -16.74,
+          "foot-right": 4.54,
+          "leg-left": 14.9,
+          "leg-right": -5.37
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": -0.53
+        }
+      },
+      "depth": {
+        "wing-left": 155
+      }
+    },
+    {
+      "at": 3,
+      "curve": "linear",
+      "pose": {
+        "x": -0.03,
+        "y": -17.56,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 6,
+          "head": -0.69,
+          "ribbon": 2.66,
+          "wing-left": 34.49,
+          "wing-right": -26.22,
+          "antenna-left": 6.17,
+          "antenna-right": 0.77,
+          "tip-left": 12.31,
+          "tip-right": 5.2,
+          "arm-left": 14.87,
+          "arm-right": -21.02,
+          "foot-left": -16.03,
+          "foot-right": 5.28,
+          "leg-left": 16.73,
+          "leg-right": -3.65
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": -0.34
+        }
+      }
+    },
+    {
+      "at": 6,
+      "curve": "linear",
+      "pose": {
+        "x": 1.99,
+        "y": -19.86,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 5.78,
+          "head": -2.51,
+          "ribbon": -0.45,
+          "wing-left": 41.78,
+          "wing-right": -30.05,
+          "antenna-left": 3.71,
+          "antenna-right": 0.79,
+          "tip-left": 11.92,
+          "tip-right": 3.93,
+          "arm-left": 15.7,
+          "arm-right": -22.55,
+          "foot-left": -14.91,
+          "foot-right": 6.27,
+          "leg-left": 18.24,
+          "leg-right": -2.29
+        },
+        "expression": {
+          "blink": 0.2,
+          "happy": 0,
+          "look": -0.12
+        }
+      }
+    },
+    {
+      "at": 9,
+      "curve": "linear",
+      "pose": {
+        "x": 4.08,
+        "y": -21.97,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 5.16,
+          "head": -4.3,
+          "ribbon": -3.81,
+          "wing-left": 53.26,
+          "wing-right": -34.81,
+          "antenna-left": 0.69,
+          "antenna-right": 1.06,
+          "tip-left": 9.91,
+          "tip-right": 3.18,
+          "arm-left": 16,
+          "arm-right": -23.56,
+          "foot-left": -13.45,
+          "foot-right": 7.45,
+          "leg-left": 19.32,
+          "leg-right": -1.39
+        },
+        "expression": {
+          "blink": 1,
+          "happy": 0,
+          "look": 0.1
+        }
+      }
+    },
+    {
+      "at": 12,
+      "curve": "linear",
+      "pose": {
+        "x": 6.09,
+        "y": -23.74,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 4.19,
+          "head": -5.94,
+          "ribbon": -7.18,
+          "wing-left": 68.05,
+          "wing-right": -40.15,
+          "antenna-left": -2.38,
+          "antenna-right": 1.26,
+          "tip-left": 6.56,
+          "tip-right": 2.89,
+          "arm-left": 15.76,
+          "arm-right": -23.99,
+          "foot-left": -11.75,
+          "foot-right": 8.74,
+          "leg-left": 19.91,
+          "leg-right": -1.01
+        },
+        "expression": {
+          "blink": 0.27,
+          "happy": 0.01,
+          "look": 0.31
+        }
+      }
+    },
+    {
+      "at": 15,
+      "curve": "linear",
+      "pose": {
+        "x": 7.9,
+        "y": -25.06,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 2.94,
+          "head": -7.3,
+          "ribbon": -10.33,
+          "wing-left": 85.01,
+          "wing-right": -45.73,
+          "antenna-left": -4.98,
+          "antenna-right": 1.08,
+          "tip-left": 2.39,
+          "tip-right": 2.77,
+          "arm-left": 14.99,
+          "arm-right": -23.8,
+          "foot-left": -9.94,
+          "foot-right": 10.04,
+          "leg-left": 19.95,
+          "leg-right": -1.17
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.05,
+          "look": 0.51
+        }
+      }
+    },
+    {
+      "at": 18,
+      "curve": "linear",
+      "pose": {
+        "x": 9.37,
+        "y": -25.82,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 1.48,
+          "head": -8.3,
+          "ribbon": -13.06,
+          "wing-left": 102.9,
+          "wing-right": -51.15,
+          "antenna-left": -6.73,
+          "antenna-right": 0.3,
+          "tip-left": -1.9,
+          "tip-right": 2.42,
+          "arm-left": 13.74,
+          "arm-right": -23.02,
+          "foot-left": -8.13,
+          "foot-right": 11.27,
+          "leg-left": 19.46,
+          "leg-right": -1.87
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.12,
+          "look": 0.67
+        }
+      }
+    },
+    {
+      "at": 21,
+      "curve": "linear",
+      "pose": {
+        "x": 10.4,
+        "y": -25.98,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -0.07,
+          "head": -8.88,
+          "ribbon": -15.16,
+          "wing-left": 120.47,
+          "wing-right": -56.05,
+          "antenna-left": -7.42,
+          "antenna-right": -1.1,
+          "tip-left": -5.63,
+          "tip-right": 1.48,
+          "arm-left": 12.1,
+          "arm-right": -21.69,
+          "foot-left": -6.45,
+          "foot-right": 12.34,
+          "leg-left": 18.45,
+          "leg-right": -3.05
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.24,
+          "look": 0.78
+        }
+      }
+    },
+    {
+      "at": 24,
+      "curve": "linear",
+      "pose": {
+        "x": 10.94,
+        "y": -25.53,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -1.62,
+          "head": -8.98,
+          "ribbon": -16.51,
+          "wing-left": 136.55,
+          "wing-right": -60.09,
+          "antenna-left": -7.08,
+          "antenna-right": -2.94,
+          "tip-left": -8.27,
+          "tip-right": -0.27,
+          "arm-left": 10.18,
+          "arm-right": -19.91,
+          "foot-left": -5.01,
+          "foot-right": 13.19,
+          "leg-left": 17.01,
+          "leg-right": -4.64
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.4,
+          "look": 0.84
+        }
+      }
+    },
+    {
+      "at": 27,
+      "curve": "linear",
+      "pose": {
+        "x": 10.93,
+        "y": -24.5,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -3.06,
+          "head": -8.61,
+          "ribbon": -17,
+          "wing-left": 150.14,
+          "wing-right": -63.01,
+          "antenna-left": -5.96,
+          "antenna-right": -4.89,
+          "tip-left": -9.54,
+          "tip-right": -2.81,
+          "arm-left": 8.12,
+          "arm-right": -17.78,
+          "foot-left": -3.91,
+          "foot-right": 13.75,
+          "leg-left": 15.22,
+          "leg-right": -6.52
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.59,
+          "look": 0.84
+        }
+      }
+    },
+    {
+      "at": 30,
+      "curve": "linear",
+      "pose": {
+        "x": 10.38,
+        "y": -22.96,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -4.29,
+          "head": -7.79,
+          "ribbon": -16.6,
+          "wing-left": 160.42,
+          "wing-right": -64.59,
+          "antenna-left": -4.44,
+          "antenna-right": -6.49,
+          "tip-left": -9.49,
+          "tip-right": -5.83,
+          "arm-left": 6.04,
+          "arm-right": -15.48,
+          "foot-left": -3.22,
+          "foot-right": 13.99,
+          "leg-left": 13.22,
+          "leg-right": -8.58
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.77,
+          "look": 0.79
+        }
+      }
+    },
+    {
+      "at": 33,
+      "curve": "linear",
+      "pose": {
+        "x": 9.32,
+        "y": -21.01,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -5.23,
+          "head": -6.57,
+          "ribbon": -15.35,
+          "wing-left": 166.83,
+          "wing-right": -64.74,
+          "antenna-left": -2.91,
+          "antenna-right": -7.36,
+          "tip-left": -8.43,
+          "tip-right": -8.81,
+          "arm-left": 4.1,
+          "arm-right": -13.13,
+          "foot-left": -3,
+          "foot-right": 13.89,
+          "leg-left": 11.13,
+          "leg-right": -10.66
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.9,
+          "look": 0.68
+        }
+      }
+    },
+    {
+      "at": 36,
+      "curve": "linear",
+      "pose": {
+        "x": 7.84,
+        "y": -18.79,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -5.81,
+          "head": -5.04,
+          "ribbon": -13.33,
+          "wing-left": 169,
+          "wing-right": -63.44,
+          "antenna-left": -1.7,
+          "antenna-right": -7.21,
+          "tip-left": -6.83,
+          "tip-right": -11.16,
+          "arm-left": 2.43,
+          "arm-right": -10.92,
+          "foot-left": -3.26,
+          "foot-right": 13.46,
+          "leg-left": 9.1,
+          "leg-right": -12.63
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.95,
+          "look": 0.53
+        }
+      }
+    },
+    {
+      "at": 39,
+      "curve": "linear",
+      "pose": {
+        "x": 6.03,
+        "y": -16.44,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -6,
+          "head": -3.31,
+          "ribbon": -10.66,
+          "wing-left": 166.83,
+          "wing-right": -60.78,
+          "antenna-left": -0.98,
+          "antenna-right": -5.96,
+          "tip-left": -5.2,
+          "tip-right": -12.31,
+          "arm-left": 1.13,
+          "arm-right": -8.98,
+          "foot-left": -3.97,
+          "foot-right": 12.72,
+          "leg-left": 7.27,
+          "leg-right": -14.35
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.9,
+          "look": 0.34
+        }
+      }
+    },
+    {
+      "at": 42,
+      "curve": "linear",
+      "pose": {
+        "x": 4.01,
+        "y": -14.14,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -5.78,
+          "head": -1.49,
+          "ribbon": -7.55,
+          "wing-left": 160.42,
+          "wing-right": -56.95,
+          "antenna-left": -0.71,
+          "antenna-right": -3.79,
+          "tip-left": -3.93,
+          "tip-right": -11.92,
+          "arm-left": 0.3,
+          "arm-right": -7.45,
+          "foot-left": -5.09,
+          "foot-right": 11.73,
+          "leg-left": 5.76,
+          "leg-right": -15.71
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.77,
+          "look": 0.12
+        }
+      }
+    },
+    {
+      "at": 45,
+      "curve": "linear",
+      "pose": {
+        "x": 1.92,
+        "y": -12.03,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -5.16,
+          "head": 0.3,
+          "ribbon": -4.19,
+          "wing-left": 150.14,
+          "wing-right": -52.19,
+          "antenna-left": -0.69,
+          "antenna-right": -1.06,
+          "tip-left": -3.18,
+          "tip-right": -9.91,
+          "arm-left": 0,
+          "arm-right": -6.44,
+          "foot-left": -6.55,
+          "foot-right": 10.55,
+          "leg-left": 4.68,
+          "leg-right": -16.61
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.59,
+          "look": -0.1
+        }
+      }
+    },
+    {
+      "at": 48,
+      "curve": "linear",
+      "pose": {
+        "x": -0.09,
+        "y": -10.26,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -4.19,
+          "head": 1.94,
+          "ribbon": -0.82,
+          "wing-left": 136.55,
+          "wing-right": -46.85,
+          "antenna-left": -0.62,
+          "antenna-right": 1.74,
+          "tip-left": -2.89,
+          "tip-right": -6.56,
+          "arm-left": 0.24,
+          "arm-right": -6.01,
+          "foot-left": -8.25,
+          "foot-right": 9.26,
+          "leg-left": 4.09,
+          "leg-right": -16.99
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.4,
+          "look": -0.31
+        }
+      }
+    },
+    {
+      "at": 51,
+      "curve": "linear",
+      "pose": {
+        "x": -1.9,
+        "y": -8.94,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -2.94,
+          "head": 3.3,
+          "ribbon": 2.33,
+          "wing-left": 120.47,
+          "wing-right": -41.27,
+          "antenna-left": -0.21,
+          "antenna-right": 4.12,
+          "tip-left": -2.77,
+          "tip-right": -2.39,
+          "arm-left": 1.01,
+          "arm-right": -6.2,
+          "foot-left": -10.06,
+          "foot-right": 7.96,
+          "leg-left": 4.05,
+          "leg-right": -16.83
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.24,
+          "look": -0.51
+        }
+      }
+    },
+    {
+      "at": 54,
+      "curve": "linear",
+      "pose": {
+        "x": -3.37,
+        "y": -8.18,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -1.48,
+          "head": 4.3,
+          "ribbon": 5.06,
+          "wing-left": 102.9,
+          "wing-right": -35.85,
+          "antenna-left": 0.73,
+          "antenna-right": 5.7,
+          "tip-left": -2.42,
+          "tip-right": 1.9,
+          "arm-left": 2.26,
+          "arm-right": -6.98,
+          "foot-left": -11.87,
+          "foot-right": 6.73,
+          "leg-left": 4.54,
+          "leg-right": -16.13
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.12,
+          "look": -0.67
+        }
+      }
+    },
+    {
+      "at": 57,
+      "curve": "linear",
+      "pose": {
+        "x": -4.4,
+        "y": -8.02,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 0.07,
+          "head": 4.88,
+          "ribbon": 7.16,
+          "wing-left": 85.01,
+          "wing-right": -30.95,
+          "antenna-left": 2.22,
+          "antenna-right": 6.3,
+          "tip-left": -1.48,
+          "tip-right": 5.63,
+          "arm-left": 3.9,
+          "arm-right": -8.31,
+          "foot-left": -13.55,
+          "foot-right": 5.66,
+          "leg-left": 5.55,
+          "leg-right": -14.95
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.05,
+          "look": -0.78
+        }
+      }
+    },
+    {
+      "at": 60,
+      "curve": "linear",
+      "pose": {
+        "x": -4.94,
+        "y": -8.47,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 1.62,
+          "head": 4.98,
+          "ribbon": 8.51,
+          "wing-left": 68.05,
+          "wing-right": -26.91,
+          "antenna-left": 4.08,
+          "antenna-right": 5.94,
+          "tip-left": 0.27,
+          "tip-right": 8.27,
+          "arm-left": 5.82,
+          "arm-right": -10.09,
+          "foot-left": -14.99,
+          "foot-right": 4.81,
+          "leg-left": 6.99,
+          "leg-right": -13.36
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.01,
+          "look": -0.84
+        }
+      }
+    },
+    {
+      "at": 63,
+      "curve": "linear",
+      "pose": {
+        "x": -4.93,
+        "y": -9.5,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 3.06,
+          "head": 4.61,
+          "ribbon": 9,
+          "wing-left": 53.26,
+          "wing-right": -23.99,
+          "antenna-left": 5.96,
+          "antenna-right": 4.89,
+          "tip-left": 2.81,
+          "tip-right": 9.54,
+          "arm-left": 7.88,
+          "arm-right": -12.22,
+          "foot-left": -16.09,
+          "foot-right": 4.25,
+          "leg-left": 8.78,
+          "leg-right": -11.48
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": -0.84
+        }
+      }
+    },
+    {
+      "at": 66,
+      "curve": "linear",
+      "pose": {
+        "x": -4.38,
+        "y": -11.04,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 4.29,
+          "head": 3.79,
+          "ribbon": 8.6,
+          "wing-left": 41.78,
+          "wing-right": -22.41,
+          "antenna-left": 7.44,
+          "antenna-right": 3.49,
+          "tip-left": 5.83,
+          "tip-right": 9.49,
+          "arm-left": 9.96,
+          "arm-right": -14.52,
+          "foot-left": -16.78,
+          "foot-right": 4.01,
+          "leg-left": 10.78,
+          "leg-right": -9.42
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": -0.79
+        }
+      }
+    },
+    {
+      "at": 69,
+      "curve": "linear",
+      "pose": {
+        "x": -3.32,
+        "y": -12.99,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 5.23,
+          "head": 2.57,
+          "ribbon": 7.35,
+          "wing-left": 34.49,
+          "wing-right": -22.26,
+          "antenna-left": 8.1,
+          "antenna-right": 2.17,
+          "tip-left": 8.81,
+          "tip-right": 8.43,
+          "arm-left": 11.9,
+          "arm-right": -16.87,
+          "foot-left": -17,
+          "foot-right": 4.11,
+          "leg-left": 12.87,
+          "leg-right": -7.34
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": -0.68
+        }
+      }
+    },
+    {
+      "at": 72,
+      "curve": "linear",
+      "pose": {
+        "x": -1.84,
+        "y": -15.21,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 5.81,
+          "head": 1.04,
+          "ribbon": 5.33,
+          "wing-left": 32,
+          "wing-right": -23.56,
+          "antenna-left": 7.7,
+          "antenna-right": 1.21,
+          "tip-left": 11.16,
+          "tip-right": 6.83,
+          "arm-left": 13.57,
+          "arm-right": -19.08,
+          "foot-left": -16.74,
+          "foot-right": 4.54,
+          "leg-left": 14.9,
+          "leg-right": -5.37
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": -0.53
+        }
+      },
+      "depth": {
+        "wing-left": 105
+      }
+    },
+    {
+      "at": 75,
+      "curve": "linear",
+      "pose": {
+        "x": -0.03,
+        "y": -17.56,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 6,
+          "head": -0.69,
+          "ribbon": 2.66,
+          "wing-left": 34.49,
+          "wing-right": -26.22,
+          "antenna-left": 6.17,
+          "antenna-right": 0.77,
+          "tip-left": 12.31,
+          "tip-right": 5.2,
+          "arm-left": 14.87,
+          "arm-right": -21.02,
+          "foot-left": -16.03,
+          "foot-right": 5.28,
+          "leg-left": 16.73,
+          "leg-right": -3.65
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": -0.34
+        }
+      }
+    },
+    {
+      "at": 78,
+      "curve": "linear",
+      "pose": {
+        "x": 1.99,
+        "y": -19.86,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 5.78,
+          "head": -2.51,
+          "ribbon": -0.45,
+          "wing-left": 41.78,
+          "wing-right": -30.05,
+          "antenna-left": 3.71,
+          "antenna-right": 0.79,
+          "tip-left": 11.92,
+          "tip-right": 3.93,
+          "arm-left": 15.7,
+          "arm-right": -22.55,
+          "foot-left": -14.91,
+          "foot-right": 6.27,
+          "leg-left": 18.24,
+          "leg-right": -2.29
+        },
+        "expression": {
+          "blink": 0.2,
+          "happy": 0,
+          "look": -0.12
+        }
+      }
+    },
+    {
+      "at": 81,
+      "curve": "linear",
+      "pose": {
+        "x": 4.08,
+        "y": -21.97,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 5.16,
+          "head": -4.3,
+          "ribbon": -3.81,
+          "wing-left": 53.26,
+          "wing-right": -34.81,
+          "antenna-left": 0.69,
+          "antenna-right": 1.06,
+          "tip-left": 9.91,
+          "tip-right": 3.18,
+          "arm-left": 16,
+          "arm-right": -23.56,
+          "foot-left": -13.45,
+          "foot-right": 7.45,
+          "leg-left": 19.32,
+          "leg-right": -1.39
+        },
+        "expression": {
+          "blink": 1,
+          "happy": 0,
+          "look": 0.1
+        }
+      }
+    },
+    {
+      "at": 84,
+      "curve": "linear",
+      "pose": {
+        "x": 6.09,
+        "y": -23.74,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 4.19,
+          "head": -5.94,
+          "ribbon": -7.18,
+          "wing-left": 68.05,
+          "wing-right": -40.15,
+          "antenna-left": -2.38,
+          "antenna-right": 1.26,
+          "tip-left": 6.56,
+          "tip-right": 2.89,
+          "arm-left": 15.76,
+          "arm-right": -23.99,
+          "foot-left": -11.75,
+          "foot-right": 8.74,
+          "leg-left": 19.91,
+          "leg-right": -1.01
+        },
+        "expression": {
+          "blink": 0.27,
+          "happy": 0.01,
+          "look": 0.31
+        }
+      }
+    },
+    {
+      "at": 87,
+      "curve": "linear",
+      "pose": {
+        "x": 7.9,
+        "y": -25.06,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 2.94,
+          "head": -7.3,
+          "ribbon": -10.33,
+          "wing-left": 85.01,
+          "wing-right": -45.73,
+          "antenna-left": -4.98,
+          "antenna-right": 1.08,
+          "tip-left": 2.39,
+          "tip-right": 2.77,
+          "arm-left": 14.99,
+          "arm-right": -23.8,
+          "foot-left": -9.94,
+          "foot-right": 10.04,
+          "leg-left": 19.95,
+          "leg-right": -1.17
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.05,
+          "look": 0.51
+        }
+      }
+    },
+    {
+      "at": 90,
+      "curve": "linear",
+      "pose": {
+        "x": 9.37,
+        "y": -25.82,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 1.48,
+          "head": -8.3,
+          "ribbon": -13.06,
+          "wing-left": 102.9,
+          "wing-right": -51.15,
+          "antenna-left": -6.73,
+          "antenna-right": 0.3,
+          "tip-left": -1.9,
+          "tip-right": 2.42,
+          "arm-left": 13.74,
+          "arm-right": -23.02,
+          "foot-left": -8.13,
+          "foot-right": 11.27,
+          "leg-left": 19.46,
+          "leg-right": -1.87
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.12,
+          "look": 0.67
+        }
+      }
+    },
+    {
+      "at": 93,
+      "curve": "linear",
+      "pose": {
+        "x": 10.4,
+        "y": -25.98,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -0.07,
+          "head": -8.88,
+          "ribbon": -15.16,
+          "wing-left": 120.47,
+          "wing-right": -56.05,
+          "antenna-left": -7.42,
+          "antenna-right": -1.1,
+          "tip-left": -5.63,
+          "tip-right": 1.48,
+          "arm-left": 12.1,
+          "arm-right": -21.69,
+          "foot-left": -6.45,
+          "foot-right": 12.34,
+          "leg-left": 18.45,
+          "leg-right": -3.05
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.24,
+          "look": 0.78
+        }
+      }
+    },
+    {
+      "at": 96,
+      "curve": "linear",
+      "pose": {
+        "x": 10.94,
+        "y": -25.53,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -1.62,
+          "head": -8.98,
+          "ribbon": -16.51,
+          "wing-left": 136.55,
+          "wing-right": -60.09,
+          "antenna-left": -7.08,
+          "antenna-right": -2.94,
+          "tip-left": -8.27,
+          "tip-right": -0.27,
+          "arm-left": 10.18,
+          "arm-right": -19.91,
+          "foot-left": -5.01,
+          "foot-right": 13.19,
+          "leg-left": 17.01,
+          "leg-right": -4.64
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.4,
+          "look": 0.84
+        }
+      }
+    },
+    {
+      "at": 99,
+      "curve": "linear",
+      "pose": {
+        "x": 10.93,
+        "y": -24.5,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -3.06,
+          "head": -8.61,
+          "ribbon": -17,
+          "wing-left": 150.14,
+          "wing-right": -63.01,
+          "antenna-left": -5.96,
+          "antenna-right": -4.89,
+          "tip-left": -9.54,
+          "tip-right": -2.81,
+          "arm-left": 8.12,
+          "arm-right": -17.78,
+          "foot-left": -3.91,
+          "foot-right": 13.75,
+          "leg-left": 15.22,
+          "leg-right": -6.52
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.59,
+          "look": 0.84
+        }
+      }
+    },
+    {
+      "at": 102,
+      "curve": "linear",
+      "pose": {
+        "x": 10.38,
+        "y": -22.96,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -4.29,
+          "head": -7.79,
+          "ribbon": -16.6,
+          "wing-left": 160.42,
+          "wing-right": -64.59,
+          "antenna-left": -4.44,
+          "antenna-right": -6.49,
+          "tip-left": -9.49,
+          "tip-right": -5.83,
+          "arm-left": 6.04,
+          "arm-right": -15.48,
+          "foot-left": -3.22,
+          "foot-right": 13.99,
+          "leg-left": 13.22,
+          "leg-right": -8.58
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.77,
+          "look": 0.79
+        }
+      }
+    },
+    {
+      "at": 105,
+      "curve": "linear",
+      "pose": {
+        "x": 9.32,
+        "y": -21.01,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -5.23,
+          "head": -6.57,
+          "ribbon": -15.35,
+          "wing-left": 166.83,
+          "wing-right": -64.74,
+          "antenna-left": -2.91,
+          "antenna-right": -7.36,
+          "tip-left": -8.43,
+          "tip-right": -8.81,
+          "arm-left": 4.1,
+          "arm-right": -13.13,
+          "foot-left": -3,
+          "foot-right": 13.89,
+          "leg-left": 11.13,
+          "leg-right": -10.66
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.9,
+          "look": 0.68
+        }
+      }
+    },
+    {
+      "at": 108,
+      "curve": "linear",
+      "pose": {
+        "x": 7.84,
+        "y": -18.79,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -5.81,
+          "head": -5.04,
+          "ribbon": -13.33,
+          "wing-left": 169,
+          "wing-right": -63.44,
+          "antenna-left": -1.7,
+          "antenna-right": -7.21,
+          "tip-left": -6.83,
+          "tip-right": -11.16,
+          "arm-left": 2.43,
+          "arm-right": -10.92,
+          "foot-left": -3.26,
+          "foot-right": 13.46,
+          "leg-left": 9.1,
+          "leg-right": -12.63
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.95,
+          "look": 0.53
+        }
+      }
+    },
+    {
+      "at": 111,
+      "curve": "linear",
+      "pose": {
+        "x": 6.03,
+        "y": -16.44,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -6,
+          "head": -3.31,
+          "ribbon": -10.66,
+          "wing-left": 166.83,
+          "wing-right": -60.78,
+          "antenna-left": -0.98,
+          "antenna-right": -5.96,
+          "tip-left": -5.2,
+          "tip-right": -12.31,
+          "arm-left": 1.13,
+          "arm-right": -8.98,
+          "foot-left": -3.97,
+          "foot-right": 12.72,
+          "leg-left": 7.27,
+          "leg-right": -14.35
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.9,
+          "look": 0.34
+        }
+      }
+    },
+    {
+      "at": 114,
+      "curve": "linear",
+      "pose": {
+        "x": 4.01,
+        "y": -14.14,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -5.78,
+          "head": -1.49,
+          "ribbon": -7.55,
+          "wing-left": 160.42,
+          "wing-right": -56.95,
+          "antenna-left": -0.71,
+          "antenna-right": -3.79,
+          "tip-left": -3.93,
+          "tip-right": -11.92,
+          "arm-left": 0.3,
+          "arm-right": -7.45,
+          "foot-left": -5.09,
+          "foot-right": 11.73,
+          "leg-left": 5.76,
+          "leg-right": -15.71
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.77,
+          "look": 0.12
+        }
+      }
+    },
+    {
+      "at": 117,
+      "curve": "linear",
+      "pose": {
+        "x": 1.92,
+        "y": -12.03,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -5.16,
+          "head": 0.3,
+          "ribbon": -4.19,
+          "wing-left": 150.14,
+          "wing-right": -52.19,
+          "antenna-left": -0.69,
+          "antenna-right": -1.06,
+          "tip-left": -3.18,
+          "tip-right": -9.91,
+          "arm-left": 0,
+          "arm-right": -6.44,
+          "foot-left": -6.55,
+          "foot-right": 10.55,
+          "leg-left": 4.68,
+          "leg-right": -16.61
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.59,
+          "look": -0.1
+        }
+      }
+    },
+    {
+      "at": 120,
+      "curve": "linear",
+      "pose": {
+        "x": -0.09,
+        "y": -10.26,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -4.19,
+          "head": 1.94,
+          "ribbon": -0.82,
+          "wing-left": 136.55,
+          "wing-right": -46.85,
+          "antenna-left": -0.62,
+          "antenna-right": 1.74,
+          "tip-left": -2.89,
+          "tip-right": -6.56,
+          "arm-left": 0.24,
+          "arm-right": -6.01,
+          "foot-left": -8.25,
+          "foot-right": 9.26,
+          "leg-left": 4.09,
+          "leg-right": -16.99
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.4,
+          "look": -0.31
+        }
+      }
+    },
+    {
+      "at": 123,
+      "curve": "linear",
+      "pose": {
+        "x": -1.9,
+        "y": -8.94,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -2.94,
+          "head": 3.3,
+          "ribbon": 2.33,
+          "wing-left": 120.47,
+          "wing-right": -41.27,
+          "antenna-left": -0.21,
+          "antenna-right": 4.12,
+          "tip-left": -2.77,
+          "tip-right": -2.39,
+          "arm-left": 1.01,
+          "arm-right": -6.2,
+          "foot-left": -10.06,
+          "foot-right": 7.96,
+          "leg-left": 4.05,
+          "leg-right": -16.83
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.24,
+          "look": -0.51
+        }
+      }
+    },
+    {
+      "at": 126,
+      "curve": "linear",
+      "pose": {
+        "x": -3.37,
+        "y": -8.18,
+        "zoom": 0.885,
+        "angles": {
+          "torso": -1.48,
+          "head": 4.3,
+          "ribbon": 5.06,
+          "wing-left": 102.9,
+          "wing-right": -35.85,
+          "antenna-left": 0.73,
+          "antenna-right": 5.7,
+          "tip-left": -2.42,
+          "tip-right": 1.9,
+          "arm-left": 2.26,
+          "arm-right": -6.98,
+          "foot-left": -11.87,
+          "foot-right": 6.73,
+          "leg-left": 4.54,
+          "leg-right": -16.13
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.12,
+          "look": -0.67
+        }
+      }
+    },
+    {
+      "at": 129,
+      "curve": "linear",
+      "pose": {
+        "x": -4.4,
+        "y": -8.02,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 0.07,
+          "head": 4.88,
+          "ribbon": 7.16,
+          "wing-left": 85.01,
+          "wing-right": -30.95,
+          "antenna-left": 2.22,
+          "antenna-right": 6.3,
+          "tip-left": -1.48,
+          "tip-right": 5.63,
+          "arm-left": 3.9,
+          "arm-right": -8.31,
+          "foot-left": -13.55,
+          "foot-right": 5.66,
+          "leg-left": 5.55,
+          "leg-right": -14.95
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.05,
+          "look": -0.78
+        }
+      }
+    },
+    {
+      "at": 132,
+      "curve": "linear",
+      "pose": {
+        "x": -4.94,
+        "y": -8.47,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 1.62,
+          "head": 4.98,
+          "ribbon": 8.51,
+          "wing-left": 68.05,
+          "wing-right": -26.91,
+          "antenna-left": 4.08,
+          "antenna-right": 5.94,
+          "tip-left": 0.27,
+          "tip-right": 8.27,
+          "arm-left": 5.82,
+          "arm-right": -10.09,
+          "foot-left": -14.99,
+          "foot-right": 4.81,
+          "leg-left": 6.99,
+          "leg-right": -13.36
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0.01,
+          "look": -0.84
+        }
+      }
+    },
+    {
+      "at": 135,
+      "curve": "linear",
+      "pose": {
+        "x": -4.93,
+        "y": -9.5,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 3.06,
+          "head": 4.61,
+          "ribbon": 9,
+          "wing-left": 53.26,
+          "wing-right": -23.99,
+          "antenna-left": 5.96,
+          "antenna-right": 4.89,
+          "tip-left": 2.81,
+          "tip-right": 9.54,
+          "arm-left": 7.88,
+          "arm-right": -12.22,
+          "foot-left": -16.09,
+          "foot-right": 4.25,
+          "leg-left": 8.78,
+          "leg-right": -11.48
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": -0.84
+        }
+      }
+    },
+    {
+      "at": 138,
+      "curve": "linear",
+      "pose": {
+        "x": -4.38,
+        "y": -11.04,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 4.29,
+          "head": 3.79,
+          "ribbon": 8.6,
+          "wing-left": 41.78,
+          "wing-right": -22.41,
+          "antenna-left": 7.44,
+          "antenna-right": 3.49,
+          "tip-left": 5.83,
+          "tip-right": 9.49,
+          "arm-left": 9.96,
+          "arm-right": -14.52,
+          "foot-left": -16.78,
+          "foot-right": 4.01,
+          "leg-left": 10.78,
+          "leg-right": -9.42
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": -0.79
+        }
+      }
+    },
+    {
+      "at": 141,
+      "curve": "linear",
+      "pose": {
+        "x": -3.32,
+        "y": -12.99,
+        "zoom": 0.885,
+        "angles": {
+          "torso": 5.23,
+          "head": 2.57,
+          "ribbon": 7.35,
+          "wing-left": 34.49,
+          "wing-right": -22.26,
+          "antenna-left": 8.1,
+          "antenna-right": 2.17,
+          "tip-left": 8.81,
+          "tip-right": 8.43,
+          "arm-left": 11.9,
+          "arm-right": -16.87,
+          "foot-left": -17,
+          "foot-right": 4.11,
+          "leg-left": 12.87,
+          "leg-right": -7.34
+        },
+        "expression": {
+          "blink": 0,
+          "happy": 0,
+          "look": -0.68
+        }
+      }
+    }
+  ],
+  "points": {
+    "wing-left.start": [
+      9,
+      10
+    ]
+  }
+}

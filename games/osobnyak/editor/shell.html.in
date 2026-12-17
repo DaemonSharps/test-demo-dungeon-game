@@ -31,12 +31,14 @@
  <section class="canvasbox">
   <div class="canvasbar">
    <div class="switch" id="gizmos">
-    <button id="poseMode" aria-pressed="true" title="Поворачивать кости"><i data-icon="joint"></i>Скелет</button>
+    <button id="poseMode" aria-pressed="true" title="Поворачивать кости"><i data-icon="joint"></i>Поза</button>
+    <button id="rigMode" title="Редактировать точки скелета"><i data-icon="points"></i>Скелет</button>
+    <button id="layersMode" title="Настроить порядок наложения"><i data-icon="layers"></i>Слои Z</button>
     <button id="moveMode" title="Перемещать персонажа" aria-label="Перемещать персонажа"><i data-icon="move"></i></button>
     <button id="viewMode" title="Без скелета" aria-label="Без скелета"><i data-icon="eye"></i></button>
    </div>
    <div class="group">
-    <button id="onion" class="icon" aria-pressed="false" title="Показать соседние ключевые позы" aria-label="Соседние позы"><i data-icon="layers"></i></button>
+    <button id="onion" class="icon" aria-pressed="false" title="Показать соседние ключевые позы" aria-label="Соседние позы"><i data-icon="onion"></i></button>
     <button id="full" class="icon" title="Увеличить рабочую область" aria-label="Увеличить рабочую область"><i data-icon="full"></i></button>
    </div>
   </div>
@@ -46,7 +48,7 @@
   </div></div>
   <div id="tip">Тяните за суставы, чтобы изменить позу</div>
  </section>
- <aside class="inspector">
+ <aside class="inspector" id="posePanel">
   <div class="line"><h2>Поза</h2><button id="clearPose" class="text" title="Сбросить все правки позы в текущем кадре">Сбросить</button></div>
   <div class="boneBox">
    <div class="group"><select id="joint" title="Выбранная кость" aria-label="Выбранная кость"></select><button id="zero" class="icon" title="Сбросить угол" aria-label="Сбросить угол"><i data-icon="reset"></i></button></div>
@@ -67,6 +69,48 @@
   <div class="rule"></div>
   <div class="line"><h3>Фон</h3><input type="color" id="color" title="Цвет фона" aria-label="Цвет фона"></div>
   <div class="line swatches"><button data-bg="#ecdfd7" aria-label="Песочный"></button><button data-bg="#fffdf7" aria-label="Белый"></button><button data-bg="#333140" aria-label="Графитовый"></button><button data-bg="#accfc1" aria-label="Мятный"></button><button data-bg="#eebfc1" aria-label="Розовый"></button><button data-bg="transparent" class="check" title="Прозрачный" aria-label="Прозрачный фон"></button></div>
+ </aside>
+ <aside class="editPanel" id="rigPanel" hidden>
+  <div class="editHead">
+   <div class="line"><h2>Скелет</h2><button class="text" id="clearRig" title="Вернуть все точки в исходное положение">Сбросить всё</button></div>
+   <p class="description">Точки скелета задают центры вращения для всей анимации.</p>
+   <div class="editBox">
+    <select id="boneSelect" aria-label="Кость скелета"></select>
+    <div class="twoWay"><button id="startPoint" title="Центр вращения кости">Начало</button><button id="endPoint" title="Конечная точка кости">Конец</button></div>
+    <div class="coordinates">
+     <label class="tag">X <input type="number" step="0.1" id="pointX" aria-label="Координата точки X"></label>
+     <label class="tag">Y <input type="number" step="0.1" id="pointY" aria-label="Координата точки Y"></label>
+    </div>
+    <button class="wide" id="resetPoint"><i data-icon="reset"></i>Вернуть точку</button>
+   </div>
+  </div>
+  <div class="subPanel">
+   <div class="line"><h3>Связанные кости</h3><span class="badge" id="linkedCount"></span></div>
+   <div id="linkedBones"></div>
+   <p class="description" id="pointInfo"></p>
+   <button id="tryPose" class="wide"><i data-icon="joint"></i>Проверить в позе</button>
+  </div>
+ </aside>
+ <aside class="editPanel" id="layersPanel" hidden>
+  <div class="editHead">
+   <div class="line"><h2>Слои Z</h2><button class="text" id="clearLayers" title="Сбросить порядок всех слоёв на всём клипе">Сбросить всё</button></div>
+   <div class="twoWay"><button id="clipDepth" title="Задать единое значение слоя для всего клипа">Весь клип</button><button id="frameDepth" title="До следующей смены Z этого слоя">С кадра</button></div>
+   <div class="editBox">
+    <div class="line"><h3 id="layerTitle"></h3><label class="tag zValue">Z <input id="depthValue" type="number" min="-99999" max="99999" step="1" aria-label="Глубина слоя Z"></label></div>
+    <div class="line orderBar">
+     <button id="front" title="На передний план" aria-label="На передний план"><i data-icon="top"></i></button>
+     <button id="upLayer" title="На слой выше" aria-label="На слой выше"><i data-icon="raise"></i></button>
+     <button id="downLayer" title="На слой ниже" aria-label="На слой ниже"><i data-icon="lower"></i></button>
+     <button id="back" title="На задний план" aria-label="На задний план"><i data-icon="bottom"></i></button>
+     <button id="resetLayer" title="Вернуть исходный Z слоя" aria-label="Сбросить Z слоя"><i data-icon="reset"></i></button>
+    </div>
+    <div id="depthInfo" class="description"></div>
+   </div>
+  </div>
+  <div class="subPanel">
+   <div class="line"><h3>Ближе к зрителю</h3><span class="badge" id="layerCount"></span></div>
+   <div id="layerList" aria-label="Список слоёв"></div>
+  </div>
  </aside>
 </section>
 <section class="timeline" aria-label="Шкала времени">
@@ -119,7 +163,9 @@
   <li>Переместите красную линию на другой кадр и измените позу. Ромбики ключей можно перетаскивать по времени.</li>
   <li>Пробел запускает просмотр. Для плавного повтора включите зацикливание. Выберите «Экспорт GIF» и нажмите «Создать GIF».</li>
  </ol>
- <p>«Закрепить позу» останавливает движение основы. Ваши ключи продолжают работать. «Сохранить» скачивает файл проекта для дальнейшей правки.</p>
+ <p>В режиме «Скелет» передвигайте точки мышью или задавайте X и Y. Начало кости определяет центр её поворота. Вернитесь в «Позу», чтобы проверить движение.</p>
+ <p>В «Слоях Z» нажмите на деталь рисунка или выберите её из списка. Чем больше Z, тем ближе деталь. «Весь клип» заменяет все правки Z этой детали. «С кадра» меняет порядок до следующего ключа Z этой детали.</p>
+ <p>«Закрепить позу» останавливает движение основы. Ваши ключи продолжают работать. «Сохранить» скачивает проект вместе со скелетом и слоями.</p>
  <p>← → &nbsp; кадр &nbsp;·&nbsp; ⇧ ← → &nbsp; ключ &nbsp;·&nbsp; K &nbsp; поставить ключ<br>Ctrl + C / V &nbsp; копировать и вставить правки позы</p>
 </dialog>
 <div id="toast" role="status" hidden></div>

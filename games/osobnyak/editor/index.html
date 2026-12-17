@@ -189,6 +189,82 @@ progress{width:100%;height:12px}
  .expanded .canvasbox{height:100dvh}
 }
 @media(max-width:413px){.duration{order:1;margin:auto}#total{display:none}.tools .group{flex:1}.library,.inspector{padding:10px}.tiny{display:none}#keyTools{flex-basis:100%}.project i{display:none}}
+
+/* The stage stays in place when changing the tool on the right. */
+#board[data-mode=layers] #handles{pointer-events:none}
+#board[data-mode=layers] #art g[data-part]{pointer-events:visiblePainted;cursor:pointer}
+#board[data-mode=layers] #art .picked{filter:drop-shadow(0 0 1.6px #ff7b32) drop-shadow(0 0 .65px #ffb786)}
+#board[data-mode=rig] #handles [data-end]{cursor:move}
+#keys b.hasDepth:before{content:'';position:absolute;bottom:0;background:var(--teal);height:4px;width:10px;border-radius:4px}
+.editPanel{border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0;gap:15px;min-height:0}
+.editPanel h3{line-height:1.24}
+.editPanel button.text{font-size:12px;padding:4px 1px}
+.editPanel .description{line-height:1.46;color:var(--sub);font-size:12px;margin:9px 0}
+.editPanel .editBox{background:var(--base);border-radius:11px;padding:12px}
+.editBox .line{height:auto}
+.editBox select{width:100%}
+.twoWay{display:flex;gap:3px;padding:3px;border-radius:9px;margin:11px 0;background:#e8ddd3}
+.twoWay button{flex:1;font-size:12px;padding:8px 0;border-radius:7px;gap:3px}
+.twoWay button[aria-pressed=true]:not(.portrait){background:var(--ink);color:var(--milk);box-shadow:0 1px 3px #20132722}
+.editPanel .tag{min-width:0;padding:7px 8px;line-height:1.3}
+.editPanel input[type=number]{width:0}
+.coordinates{display:flex;gap:8px}
+.coordinates label{flex:1}
+.editPanel .wide{padding:9px 3px;background:var(--milk);font-size:12.5px}
+.editPanel .wide:hover,.orderBar button:hover{background:#ffeadc}
+#resetPoint{margin-top:11px}
+#boneSelect{font-weight:620;padding:9px}
+.subPanel{display:flex;flex-direction:column;min-height:0;flex:1}
+.badge{font-size:11px;color:var(--sub);border-radius:6px;padding:2px 6px;background:var(--base)}
+#linkedBones{margin:8px 0 0;max-height:126px;overflow:auto;scrollbar-width:thin}
+#linkedBones button{display:flex;justify-content:space-between;font-size:12px;width:100%;padding:8px 7px;white-space:normal;text-align:left}
+#linkedBones button span{font-size:11px;font-weight:450}
+#pointInfo{margin:10px 0 15px}
+#tryPose{margin-top:auto;color:var(--rust)}
+.zValue{flex:0 0 80px}
+#layerTitle{font-weight:660;font-size:13px;overflow-wrap:anywhere}
+.orderBar{gap:4px;margin-top:10px;height:auto}
+.orderBar button{padding:7px 0;border-radius:7px;flex:1;background:var(--milk);border:1px solid #e6d8cb}
+.orderBar button:last-child{margin-left:4px}
+#depthInfo{margin:9px 0 0;font-size:11.5px;line-height:1.3}
+#layerList{position:relative;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#d6c3b9 transparent;overscroll-behavior:contain;flex:1;contain:size;min-height:140px;margin:6px -6px 0;user-select:none}
+#layerList button{width:100%;font-size:12.5px;padding:0 8px 0 0;gap:4px;height:32px;display:flex;justify-content:flex-start;text-align:left;font-weight:550;position:relative}
+#layerList button span{overflow:hidden;text-overflow:ellipsis}
+#layerList button.custom small{color:#04726a;font-weight:700}
+#layerList button.keyed span:before{content:'◆';color:var(--teal);font-size:9px;margin-right:4px}
+#layerList button.drop{box-shadow:inset 0 0 0 1.5px var(--clay)}
+#layerList .grip{color:#a48c80;cursor:grab;height:100%;width:24px;pointer-events:auto;touch-action:none}
+#layerList .grip svg{pointer-events:none;stroke-width:3}
+#layerList small{margin-left:auto;font-size:11.5px;color:var(--sub);font-weight:500}
+@media(max-height:822px) and (min-width:1001px){
+ .editPanel{gap:9px}.editPanel .editBox{padding:10px}.editPanel .twoWay{margin:8px 0}
+ #linkedBones{max-height:98px}#pointInfo{margin:8px 0}
+}
+@media(max-width:1150px){
+ .canvasbar{margin-left:8px;margin-right:8px}.canvasbar button{padding:5px 7px}
+}
+@media(max-width:1000px){
+ .editPanel{grid-area:settings;border-top:1px solid var(--line);border-left:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+ #layerList{min-height:174px}.subPanel{min-width:0}
+}
+@media(max-width:720px){
+ .editPanel{order:3;gap:13px;border:1px solid var(--line)}
+ #tip{font-size:11.5px}
+}
+@media(max-width:555px){
+ .editPanel{display:flex;gap:10px}
+ #layerList{min-height:205px}
+ .editPanel .editBox{padding:10px}
+ #rigPanel .description{margin:6px 0}
+ .canvasbar{gap:4px}
+ #gizmos button,.canvasbar>.group button{min-width:26px;padding:6px;gap:3px}
+ #gizmos button:not([aria-label]) i{display:none}
+}
+@media(max-width:380px){
+ .canvasbar{margin:6px 4px}#gizmos button,.canvasbar>.group button{padding:3px 4px;font-size:11px;min-width:23px}
+ .canvasbar i svg{width:16px}
+ #tip{font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -218,12 +294,14 @@ progress{width:100%;height:12px}
  <section class="canvasbox">
   <div class="canvasbar">
    <div class="switch" id="gizmos">
-    <button id="poseMode" aria-pressed="true" title="Поворачивать кости"><i data-icon="joint"></i>Скелет</button>
+    <button id="poseMode" aria-pressed="true" title="Поворачивать кости"><i data-icon="joint"></i>Поза</button>
+    <button id="rigMode" title="Редактировать точки скелета"><i data-icon="points"></i>Скелет</button>
+    <button id="layersMode" title="Настроить порядок наложения"><i data-icon="layers"></i>Слои Z</button>
     <button id="moveMode" title="Перемещать персонажа" aria-label="Перемещать персонажа"><i data-icon="move"></i></button>
     <button id="viewMode" title="Без скелета" aria-label="Без скелета"><i data-icon="eye"></i></button>
    </div>
    <div class="group">
-    <button id="onion" class="icon" aria-pressed="false" title="Показать соседние ключевые позы" aria-label="Соседние позы"><i data-icon="layers"></i></button>
+    <button id="onion" class="icon" aria-pressed="false" title="Показать соседние ключевые позы" aria-label="Соседние позы"><i data-icon="onion"></i></button>
     <button id="full" class="icon" title="Увеличить рабочую область" aria-label="Увеличить рабочую область"><i data-icon="full"></i></button>
    </div>
   </div>
@@ -233,7 +311,7 @@ progress{width:100%;height:12px}
   </div></div>
   <div id="tip">Тяните за суставы, чтобы изменить позу</div>
  </section>
- <aside class="inspector">
+ <aside class="inspector" id="posePanel">
   <div class="line"><h2>Поза</h2><button id="clearPose" class="text" title="Сбросить все правки позы в текущем кадре">Сбросить</button></div>
   <div class="boneBox">
    <div class="group"><select id="joint" title="Выбранная кость" aria-label="Выбранная кость"></select><button id="zero" class="icon" title="Сбросить угол" aria-label="Сбросить угол"><i data-icon="reset"></i></button></div>
@@ -254,6 +332,48 @@ progress{width:100%;height:12px}
   <div class="rule"></div>
   <div class="line"><h3>Фон</h3><input type="color" id="color" title="Цвет фона" aria-label="Цвет фона"></div>
   <div class="line swatches"><button data-bg="#ecdfd7" aria-label="Песочный"></button><button data-bg="#fffdf7" aria-label="Белый"></button><button data-bg="#333140" aria-label="Графитовый"></button><button data-bg="#accfc1" aria-label="Мятный"></button><button data-bg="#eebfc1" aria-label="Розовый"></button><button data-bg="transparent" class="check" title="Прозрачный" aria-label="Прозрачный фон"></button></div>
+ </aside>
+ <aside class="editPanel" id="rigPanel" hidden>
+  <div class="editHead">
+   <div class="line"><h2>Скелет</h2><button class="text" id="clearRig" title="Вернуть все точки в исходное положение">Сбросить всё</button></div>
+   <p class="description">Точки скелета задают центры вращения для всей анимации.</p>
+   <div class="editBox">
+    <select id="boneSelect" aria-label="Кость скелета"></select>
+    <div class="twoWay"><button id="startPoint" title="Центр вращения кости">Начало</button><button id="endPoint" title="Конечная точка кости">Конец</button></div>
+    <div class="coordinates">
+     <label class="tag">X <input type="number" step="0.1" id="pointX" aria-label="Координата точки X"></label>
+     <label class="tag">Y <input type="number" step="0.1" id="pointY" aria-label="Координата точки Y"></label>
+    </div>
+    <button class="wide" id="resetPoint"><i data-icon="reset"></i>Вернуть точку</button>
+   </div>
+  </div>
+  <div class="subPanel">
+   <div class="line"><h3>Связанные кости</h3><span class="badge" id="linkedCount"></span></div>
+   <div id="linkedBones"></div>
+   <p class="description" id="pointInfo"></p>
+   <button id="tryPose" class="wide"><i data-icon="joint"></i>Проверить в позе</button>
+  </div>
+ </aside>
+ <aside class="editPanel" id="layersPanel" hidden>
+  <div class="editHead">
+   <div class="line"><h2>Слои Z</h2><button class="text" id="clearLayers" title="Сбросить порядок всех слоёв на всём клипе">Сбросить всё</button></div>
+   <div class="twoWay"><button id="clipDepth" title="Задать единое значение слоя для всего клипа">Весь клип</button><button id="frameDepth" title="До следующей смены Z этого слоя">С кадра</button></div>
+   <div class="editBox">
+    <div class="line"><h3 id="layerTitle"></h3><label class="tag zValue">Z <input id="depthValue" type="number" min="-99999" max="99999" step="1" aria-label="Глубина слоя Z"></label></div>
+    <div class="line orderBar">
+     <button id="front" title="На передний план" aria-label="На передний план"><i data-icon="top"></i></button>
+     <button id="upLayer" title="На слой выше" aria-label="На слой выше"><i data-icon="raise"></i></button>
+     <button id="downLayer" title="На слой ниже" aria-label="На слой ниже"><i data-icon="lower"></i></button>
+     <button id="back" title="На задний план" aria-label="На задний план"><i data-icon="bottom"></i></button>
+     <button id="resetLayer" title="Вернуть исходный Z слоя" aria-label="Сбросить Z слоя"><i data-icon="reset"></i></button>
+    </div>
+    <div id="depthInfo" class="description"></div>
+   </div>
+  </div>
+  <div class="subPanel">
+   <div class="line"><h3>Ближе к зрителю</h3><span class="badge" id="layerCount"></span></div>
+   <div id="layerList" aria-label="Список слоёв"></div>
+  </div>
  </aside>
 </section>
 <section class="timeline" aria-label="Шкала времени">
@@ -306,7 +426,9 @@ progress{width:100%;height:12px}
   <li>Переместите красную линию на другой кадр и измените позу. Ромбики ключей можно перетаскивать по времени.</li>
   <li>Пробел запускает просмотр. Для плавного повтора включите зацикливание. Выберите «Экспорт GIF» и нажмите «Создать GIF».</li>
  </ol>
- <p>«Закрепить позу» останавливает движение основы. Ваши ключи продолжают работать. «Сохранить» скачивает файл проекта для дальнейшей правки.</p>
+ <p>В режиме «Скелет» передвигайте точки мышью или задавайте X и Y. Начало кости определяет центр её поворота. Вернитесь в «Позу», чтобы проверить движение.</p>
+ <p>В «Слоях Z» нажмите на деталь рисунка или выберите её из списка. Чем больше Z, тем ближе деталь. «Весь клип» заменяет все правки Z этой детали. «С кадра» меняет порядок до следующего ключа Z этой детали.</p>
+ <p>«Закрепить позу» останавливает движение основы. Ваши ключи продолжают работать. «Сохранить» скачивает проект вместе со скелетом и слоями.</p>
  <p>← → &nbsp; кадр &nbsp;·&nbsp; ⇧ ← → &nbsp; ключ &nbsp;·&nbsp; K &nbsp; поставить ключ<br>Ctrl + C / V &nbsp; копировать и вставить правки позы</p>
 </dialog>
 <div id="toast" role="status" hidden></div>
@@ -3689,6 +3811,11 @@ module.exports={id,counts,pose,frame,svg}
 <script>
 (function(){
 const lines={
+ points:'M8 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM22 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM14 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM6 8l4 8m3 0 5-6M8 5l8 1',
+ onion:'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0ZM22 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z',
+ raise:'M5 13l7-7 7 7m-7-7v14',lower:'M5 11l7 7 7-7m-7 7V4',
+ top:'M5 3h14M5 14l7-7 7 7m-7-7v14',bottom:'M5 21h14M5 10l7 7 7-7m-7 7V3',
+ grip:'M9 5h.3M9 12h.3M9 19h.3M15 5h.3M15 12h.3M15 19h.3',
  pen:'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4',
  undo:'M9 5 3 11l6 6M4 11h10q7 0 7 8',
  redo:'M15 5l6 6-6 6m5-6H10q-7 0-7 8',
@@ -3762,8 +3889,10 @@ function bind(id,name,b){
   if(['face','grin','mouth','eye','ear','brows','brows-and-nose','hairpin','blush','headphone','headband','hair-curl','hair-back','hair-temple','hair-front','hair-bangs','fringe','glasses','stitches','yawn','cheek','teardrop','horn'].includes(type))return ['head']
   return ['torso']
 }
-function setup(bones,pose){
-  const bindRoot=bones.find(b=>b.id==='torso').start
+function setup(original,pose,proj){
+  const {bones,refs}=Points.resolve(original,proj.points,proj.action==='left')
+  // Keep the zoom centre fixed when the user edits the root joint.
+  const bindRoot=original.find(b=>b.id==='torso').start
   const mat=identity().translate(pose.x+bindRoot[0],pose.y+bindRoot[1]).scale(pose.zoom).translate(-bindRoot[0],-bindRoot[1])
   const index=new Map(bones.map(b=>[b.id,b]))
   const byID=new Map()
@@ -3779,7 +3908,7 @@ function setup(bones,pose){
     return rec
   }
   for(const key of index.keys())place(key)
-  return {byID,center:getXY(mat,bindRoot),matrix:mat}
+  return {byID,refs,center:byID.get('torso').base,matrix:mat}
 }
 function svgTransform(node,cache){
   if(cache.has(node))return cache.get(node)
@@ -3801,7 +3930,7 @@ function render(scene,proj,frame,pose,side=512,clean=false){
     const x=230+(t>=.84?43:z.ix-z.cx),y=422+(t>=.84?-27:z.iy-z.gy)
     raw.bones.push({id:'star',start:[x,y],end:[x,y-24],parent:null})
   }
-  const skeleton=setup(raw.bones,pose)
+  const skeleton=setup(raw.bones,pose,proj)
   const el=document.createElement('div')
   el.innerHTML=raw.svg
   const svg=el.firstElementChild
@@ -3833,7 +3962,8 @@ function render(scene,proj,frame,pose,side=512,clean=false){
       shadow.setAttribute('opacity',String(1-.8*lift))
     }
   }
-  return {...skeleton,svg}
+  const layers=Depth.apply(svg,Motion.depthAt(proj,frame))
+  return {...skeleton,svg,layers}
 }
 globalThis.Rig={render,label,bind,getXY}
 })()
@@ -3857,7 +3987,9 @@ function create(id,title,scene,action='idle'){
     fixed:null,keys:[{at:0,curve:'ease',pose:clean()}]}
 }
 function sample(project,at){
-  const {keys,count,loop}=project
+  const {count,loop}=project
+  // A Z event between two pose keys must not restart their easing curve.
+  const keys=project.keys.filter(k=>!k.depthOnly)
   const exact=keys.find(k=>k.at===at)
   if(exact)return plain(exact.pose)
   let after=keys.findIndex(k=>k.at>at)
@@ -3882,11 +4014,12 @@ function put(project,at,pose,curve){
   const keys=project.keys
   let key=keys.find(k=>k.at===at)
   if(!key){
-    key={at,curve:curve||[...keys].reverse().find(k=>k.at<at)?.curve||'ease'}
+    key={at,curve:curve||[...keys].reverse().find(k=>!k.depthOnly&&k.at<at)?.curve||'ease'}
     keys.push(key)
     keys.sort((a,b)=>a.at-b.at)
   }
   if(curve)key.curve=curve
+  delete key.depthOnly
   key.pose=plain(pose)
   return key
 }
@@ -3898,6 +4031,55 @@ function resize(p,n){
     start=key.at+1
   })
   p.count=n
+}
+// Draw order changes are discrete. A null event releases this part back to
+// the clip's default depth, independent of the other animated layers.
+function depthAt(p,at){
+  const result={...p.depth}
+  for(const key of p.keys){
+    if(key.at>at)break
+    if(!key.depth)continue
+    for(const [id,z] of Object.entries(key.depth)){
+      if(z!==null)result[id]=z
+      else if(p.depth?.[id]!==undefined)result[id]=p.depth[id]
+      else delete result[id]
+    }
+  }
+  return result
+}
+function setDepth(p,at,id,value,keyed){
+  const clear=owner=>{
+    if(!owner.depth)return
+    delete owner.depth[id]
+    if(!Object.keys(owner.depth).length)delete owner.depth
+  }
+  if(!keyed){
+    for(const k of p.keys)clear(k)
+    p.keys=p.keys.filter(k=>!k.depthOnly||k.depth)
+    if(value===null)clear(p)
+    else (p.depth??={})[id]=value
+    return
+  }
+  let k=p.keys.find(k=>k.at===at)
+  if(!k){
+    k=put(p,at,sample(p,at))
+    k.depthOnly=true
+  }
+  ;(k.depth??={})[id]=value
+}
+function readMap(input,kind){
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length>128)throw Error('Неверные настройки скелета или слоёв')
+  const result={}
+  for(const [k,v] of Object.entries(input)){
+    if(kind==='points'){
+      if(!/^[a-z][a-z-]{0,40}\.(start|end)$/.test(k)||!Array.isArray(v)||v.length!==2)throw Error('Неверная точка скелета')
+      result[k]=v.map(x=>number(x,-4096,4096))
+    }else{
+      if(!/^[a-z][a-z-]{0,40}$/.test(k)||['constructor','prototype'].includes(k))throw Error('Неверное имя слоя')
+      result[k]=v===null&&kind==='event'?null:number(v,-99999,99999)
+    }
+  }
+  return result
 }
 function parse(raw,actors){
   let x
@@ -3919,13 +4101,91 @@ function parse(raw,actors){
       pose.angles[name]=number(value,-720,720)
     }
     for(const key of ['blink','happy','look'])pose.expression[key]=number(s.expression[key],key==='look'?-1:0,1)
-    return {at:k.at,curve:k.curve,pose}
+    const key={at:k.at,curve:k.curve,pose}
+    if(k.depth!==undefined)key.depth=readMap(k.depth,'event')
+    if(k.depthOnly===true&&key.depth)key.depthOnly=true
+    return key
   })
+  if(keys.every(k=>k.depthOnly))throw Error('Нужен хотя бы один ключ позы')
   if(typeof x.bg!=='string'||!/^([#][0-9a-f]{6}|transparent)$/i.test(x.bg))throw Error('Неизвестный фон')
-  return {format:signature,version:1,id:x.id,title:String(x.title||'Моя анимация').slice(0,64),action:x.action,
+  const project={format:signature,version:1,id:x.id,title:String(x.title||'Моя анимация').slice(0,64),action:x.action,
     count:x.count,fps:x.fps,loop:Boolean(x.loop),bg:x.bg.toLowerCase(),fixed:x.fixed===null?null:number(x.fixed,0,1),keys}
+  if(x.points!==undefined)project.points=readMap(x.points,'points')
+  if(x.depth!==undefined)project.depth=readMap(x.depth,'depth')
+  return project
 }
-globalThis.Motion={moves,clean,plain,limit,speed,palette,curves,create,sample,put,resize,parse}
+globalThis.Motion={moves,clean,plain,limit,speed,palette,curves,create,sample,put,resize,parse,depthAt,setDepth}
+})()
+
+</script>
+<script>
+/* Coincident endpoints share a joint. Offsets follow the original local axes
+   of the bone as the base motion turns, including mirrored movement. */
+(function(){
+'use strict'
+const endpoints=['start','end']
+function resolve(bones,offsets={},mirrored=false){
+  const original=new Map(bones.map(b=>[b.id,b]))
+  const refs=new Map()
+  function reference(b,side){
+    const key=b.id+'.'+side
+    if(refs.has(key))return refs.get(key)
+    const o=b[side],parent=original.get(b.parent)
+    if(side==='start'&&parent){
+      for(const s of endpoints){
+        const q=parent[s]
+        if(Math.hypot(o[0]-q[0],o[1]-q[1])<=.005){
+          const ref=reference(parent,s)
+          refs.set(key,ref)
+          return ref
+        }
+      }
+    }
+    const axis=side==='start'&&parent?parent:b
+    const dx=axis.end[0]-axis.start[0],dy=axis.end[1]-axis.start[1]
+    const len=Math.hypot(dx,dy)
+    const u=len>1e-5?dx/len:1,v=len>1e-5?dy/len:0
+    const sign=mirrored?-1:1
+    const [a,c]=offsets[key]||[0,0]
+    const shift=[a*u-c*v*sign,a*v+c*u*sign]
+    const ref={id:b.id,side,key,u,v,sign,shift,origin:o,links:[]}
+    refs.set(key,ref)
+    return ref
+  }
+  const edited=bones.map(b=>{
+    const row={...b}
+    for(const side of endpoints){
+      const ref=reference(b,side)
+      ref.links.push({id:b.id,side})
+      row[side]=b[side].map((n,i)=>n+ref.shift[i])
+    }
+    return row
+  })
+  return {bones:edited,refs}
+}
+function describe(live,id,side){
+  const ref=live.refs.get(id+'.'+side)
+  const owner=live.byID.get(ref.id)
+  const matrix=ref.side==='start'?owner.above:owner.matrix
+  const b=live.byID.get(id),pos=side==='start'?b.base:b.tip
+  const original=Rig.getXY(matrix,ref.origin)
+  const inverse=matrix.inverse()
+  function move(p,x,y){
+    const [X,Y]=Rig.getXY(inverse,[x,y])
+    const dx=X-ref.origin[0],dy=Y-ref.origin[1]
+    const round=n=>Motion.limit(+n.toFixed(5),-4096,4096)
+    const val=[round(dx*ref.u+dy*ref.v),round((dy*ref.u-dx*ref.v)*ref.sign)]
+    if(Math.hypot(...val)<.0001)clear(p,ref.key)
+    else (p.points??={})[ref.key]=val
+  }
+  return {...ref,move,pos,original}
+}
+function clear(p,key){
+  if(!p.points)return
+  delete p.points[key]
+  if(!Object.keys(p.points).length)delete p.points
+}
+globalThis.Points={resolve,describe,clear}
 })()
 
 </script>
@@ -4084,6 +4344,176 @@ globalThis.Motion={moves,clean,plain,limit,speed,palette,curves,create,sample,pu
     }catch{ return false }
   }
 })(globalThis)
+
+</script>
+<script>
+// SVG uses painter's order. Split only the ancestor groups needed to interleave
+// parts. Reusing the actual part nodes preserves edits, clip paths and bindings.
+;(function (api) {
+  'use strict'
+  const layouts = new WeakMap()
+
+  function layout(nodes) {
+    // Limit changes to the common character group. Effects before and after the
+    // character, the camera, and the optional horizontal mirror stay untouched.
+    let root = nodes[0].parentNode
+    while (!root.contains(nodes[nodes.length - 1])) root = root.parentNode
+    const branches = new Set()
+    const original = new Map()
+    nodes.forEach((node,i)=>{
+      original.set(node, {auto:(i+1)*10})
+      for (let p=node.parentNode; p!==root && !branches.has(p); p=p.parentNode) branches.add(p)
+    })
+    // Keep resources and untagged children in their own slots. A layer travels
+    // with its whole chain of transforms, including masks and group opacity.
+    const slots = []
+    function visit(parent, path) {
+      for (let child=parent.firstChild; child; child=child.nextSibling) {
+        if (branches.has(child)) {
+          visit(child, path.concat(child))
+          continue
+        }
+        const item = {node:child, path}
+        if (original.has(child)) {
+          const marker = child.nextSibling
+          if (marker?.nodeType===8 && marker.data==='end-part') {
+            item.marker = marker
+            child = marker
+          }
+          original.get(item.node).item = item
+          slots.push(null)
+        } else slots.push(item)
+      }
+    }
+    visit(root, [])
+    return {root,original,slots}
+  }
+
+  function paint({root,original,slots}, ordered) {
+    const fragment = root.ownerDocument.createDocumentFragment()
+    const parents = [fragment]
+    let previous = [], next = 0
+    for (const slot of slots) {
+      const {node,path,marker} = slot || original.get(ordered[next++].node).item
+      // Adjacent parts in one original branch retain their common wrapper.
+      let same = 0
+      while (same<path.length && path[same]===previous[same]) same++
+      parents.length = same+1
+      for (let i=same; i<path.length; i++) {
+        const shell = path[i].cloneNode(false)
+        parents[i].appendChild(shell)
+        parents.push(shell)
+      }
+      const holder = parents[path.length]
+      holder.appendChild(node)
+      if (marker) holder.appendChild(marker)
+      previous = path
+    }
+    root.replaceChildren(fragment)
+  }
+
+  function apply(svg, overrides) {
+    const nodes = Array.from(svg.querySelectorAll('g[data-part]'))
+    let state = layouts.get(svg)
+    if (state && (state.original.size!==nodes.length || !svg.contains(state.root) ||
+        nodes.some(node=>!state.original.has(node)))) {
+      layouts.delete(svg)
+      state = null
+    }
+    const ordered = nodes.map((node,i)=>{
+      const id = node.getAttribute('data-part')
+      const auto = state ? state.original.get(node).auto : (i+1)*10
+      const value = overrides && Object.hasOwn(overrides,id) ? overrides[id] : undefined
+      return {id,auto,z:Number.isFinite(value) ? value : auto,node}
+    })
+    if (!overrides && !state) return ordered
+    ordered.sort((a,b)=>a.z-b.z || a.auto-b.auto)
+    if (ordered.some((item,i)=>item.node!==nodes[i])) {
+      if (!state) {
+        state = layout(nodes)
+        layouts.set(svg,state)
+      }
+      paint(state,ordered)
+    }
+    return ordered
+  }
+  api.Depth = {apply}
+})(globalThis)
+
+</script>
+<script>
+;(function(){
+'use strict'
+// Drawing layers are independent of bone IDs. A single joint can move several drawings.
+const common = {
+  head:'Голова', face:'Лицо', eye:'Глаз', brows:'Брови', mouth:'Рот', grin:'Улыбка',
+  cheek:'Щека', blush:'Румянец', ear:'Ухо', neck:'Шея', body:'Тело', torso:'Корпус',
+  hair:'Волосы', 'hair-back':'Волосы сзади', 'hair-front':'Волосы спереди',
+  'hair-bangs':'Чёлка', 'hair-side':'Боковая прядь', 'hair-curl':'Локон',
+  arm:'Плечо', forearm:'Предплечье', hand:'Кисть', palm:'Ладонь', fist:'Кулак', paw:'Лапка',
+  leg:'Нога', shin:'Голень', boot:'Ботинок', shoe:'Кроссовок', slipper:'Туфелька',
+  sleeve:'Рукав', cuff:'Манжета', jacket:'Куртка', pocket:'Карман', collar:'Воротник',
+  drawcord:'Шнурок', drawstring:'Шнурок', hood:'Капюшон', hoodie:'Толстовка',
+  buttons:'Пуговицы', waist:'Пояс', pelvis:'Верх брюк', pants:'Штанина', trousers:'Штанина',
+  shirt:'Рубашка', shorts:'Шорты', skirt:'Юбка', stitches:'Стежки', crown:'Корона',
+  tail:'Хвост', 'tail-flight':'Хвост в полёте', 'pickup-star':'Звезда для подбора'
+}
+const specific = {
+  ember:{
+    head:'Голова-пламя', crown:'Корона на груди', waistband:'Резинка по низу',
+    pocket:'Карман худи', grin:'Улыбка с клыком'
+  },
+  noir:{
+    jacket:'Пиджак', 'brows-and-nose':'Брови и нос', hairpin:'Заколка', tie:'Галстук',
+    lapels:'Лацканы', 'ribbon-top':'Верхняя лента', 'ribbon-bottom':'Нижняя лента',
+    'folded-arm':'Согнутая рука', 'folded-sleeve':'Согнутый рукав',
+    'folded-hand':'Кисть у груди', hand:'Кулак'
+  },
+  patch:{
+    face:'Мордочка', 'eye-left':'Глаз-крестик', 'eye-right':'Глаз-пуговица',
+    shirt:'Футболка', 'shirt-emblem':'Звезда на груди', waist:'Пояс шорт', grin:'Зубастая улыбка'
+  },
+  ace:{
+    shirt:'Футболка', jacket:'Борт куртки', spade:'Пика на рукаве', boot:'Кроссовок',
+    'hair-temple':'Прядь у виска', 'hair-locks':'Длинные пряди', 'hair-tuft':'Вихор',
+    'pointing-hand':'Палец вперёд', hand:'Сжатая кисть'
+  },
+  luna:{
+    antenna:'Усик', wing:'Крыло', bow:'Бант', ribbon:'Лента банта',
+    underskirt:'Нижняя юбка', collar:'Меховой воротник', arm:'Лапка', face:'Голова'
+  },
+  lock:{
+    horn:'Рожок', teardrop:'Капля пота', vest:'Жилет', patch:'Нашивка',
+    zipper:'Молния', hand:'Кулак', key:'Золотой ключ'
+  },
+  anchor:{
+    head:'Тканевая голова', shirt:'Майка', button:'Глаз-пуговица', knot:'Узелок',
+    loop:'Петля', 'loop-middle':'Средняя петля', anchor:'Якорь на груди', hand:'Кулак'
+  },
+  echo:{
+    hair:'Боковая прядь', headband:'Дужка наушников', headphone:'Наушник',
+    fringe:'Чёлка', sweater:'Свитер', collar:'Ворот свитера', yawn:'Зевок',
+    'sleeve-star':'Звезда на рукаве'
+  },
+  lucky:{
+    'jacket-back':'Спинка куртки', 'jacket-front':'Борта куртки', sweatshirt:'Толстовка',
+    'hair-back':'Кудри сзади', 'hair-front':'Кудри спереди', glasses:'Очки', coin:'Монета',
+    'thumbs-up':'Палец вверх', 'pocket-hand':'Рука в кармане'
+  }
+}
+function lookup(table, key){
+  return table && Object.hasOwn(table, key) ? table[key] : undefined
+}
+globalThis.partName = (heroId, partId) => {
+  const id = String(partId ?? '').trim()
+  const suffix = id.match(/-(left|right)$/)?.[1]
+  const side = suffix === 'left' ? ' · Л' : suffix === 'right' ? ' · П' : ''
+  const base = id.replace(/-(left|right)$/, '')
+  const hero = lookup(specific, heroId)
+  const label = lookup(hero, id) || lookup(hero, base) || lookup(common, base)
+  return (label || (base ? 'Слой «'+base.replace(/[-_]+/g,' ')+'»' : 'Слой')) + side
+}
+})()
 
 </script>
 <script>
@@ -4492,6 +4922,269 @@ globalThis.Motion={moves,clean,plain,limit,speed,palette,curves,create,sample,pu
 
 </script>
 <script>
+/* Editor-only controls. Only the model in the project is used for GIF output. */
+;(function(){
+'use strict'
+const $=id=>document.getElementById(id)
+const on=(id,ev,fn)=>$(id).addEventListener(ev,fn)
+const click=(id,fn)=>on(id,'click',fn)
+const press=(b,active)=>b.setAttribute('aria-pressed',String(active))
+const set=(id,x)=>{if($(id).value!==String(x))$(id).value=x}
+const show=n=>+n.toFixed(2)
+const ends={start:'Начало',end:'Конец'}
+globalThis.installEditing=function({state,select,adjust,refresh,stop,toast}){
+  let side='start',part=null,keyed=false,drag=null,makeVisible=false
+  const point=()=>{
+    const {live,selected}=state()
+    return Points.describe(live,selected,side)
+  }
+  function activeSide(which){side=which}
+  function selectPoint(id,which){
+    stop();select(id);side=which;refresh()
+  }
+  function drawPoints(el){
+    const {live,selected,p}=state()
+    const active=point()
+    let edges='',guide='',pins=''
+    const nodes=new Map()
+    for(const [id,b] of live.byID){
+      const on=id===selected
+      const d='M'+b.base+' L'+b.tip
+      edges+='<path d="'+d+'" stroke="#332436" stroke-width="'+(on?7:4.7)+'"/><path d="'+d+'" stroke="'+(on?'#ff8b4e':'#87ead1')+'" stroke-width="'+(on?4:2.5)+'"/><path d="'+d+'" stroke="transparent" stroke-width="12" data-id="'+id+'"/>'
+      for(const s of ['start','end']){
+        const k=live.refs.get(id+'.'+s).key
+        if(!nodes.has(k)||on)nodes.set(k,{id,s,pos:s==='start'?b.base:b.tip})
+      }
+    }
+    if(p.points?.[active.key]){
+      guide='<path d="M'+active.original+' L'+active.pos+'" stroke="#803931" stroke-width="1.7" stroke-dasharray="3 4"/><circle cx="'+active.original[0]+'" cy="'+active.original[1]+'" r="4" fill="none" stroke="#803931" stroke-width="1.6"/>'
+    }
+    let chosen=''
+    for(const [k,{id,s,pos}] of nodes){
+      const isActive=k===active.key
+      const fill=isActive?'#fa7738':p.points?.[k]?'#ffca60':id===selected?'#ffe09a':'#fffaf0'
+      const mark='<g data-id="'+id+'" data-end="'+s+'" transform="translate('+pos+')"><title>'+Rig.label(id)+' · '+ends[s]+'</title><circle r="10" fill="transparent"/>'+
+        (isActive?'<circle r="10" stroke="#fff9ee" stroke-width="2"/><circle r="7.5" stroke="#442637" stroke-width="2" fill="'+fill+'"/><path d="M-3 0H3M0 -3V3" stroke="#412638" stroke-width="1.7"/>':
+        '<circle r="'+(id===selected?6.3:5.3)+'" stroke="#372339" stroke-width="2" fill="'+fill+'"/>')+'</g>'
+      if(isActive)chosen=mark
+      else pins+=mark
+    }
+    el.innerHTML='<g stroke-linecap="round" fill="none">'+edges+guide+pins+chosen+'</g>'
+  }
+  function rigPanel(){
+    const {p,live,selected}=state()
+    const list=$('boneSelect'),ids=[...live.byID.keys()]
+    if(list.dataset.list!==ids.join(',')){
+      list.replaceChildren(...ids.map(id=>new Option(Rig.label(id),id)))
+      list.dataset.list=ids.join(',')
+    }
+    set('boneSelect',selected)
+    const handle=point()
+    for(const k in ends)press($(k+'Point'),side===k)
+    set('pointX',show(handle.pos[0]));set('pointY',show(handle.pos[1]))
+    $('resetPoint').disabled=!p.points?.[handle.key]
+    $('clearRig').disabled=!p.points
+    $('linkedCount').textContent=handle.links.length
+    const box=$('linkedBones'),tag=p.id+'-'+handle.key+'-'+side+'-'+selected+'-'+ids.join(',')
+    if(box.dataset.key!==tag){
+      box.dataset.key=tag
+      box.replaceChildren(...handle.links.map(({id,side:s})=>{
+        const b=document.createElement('button'),small=document.createElement('span')
+        b.textContent=Rig.label(id);small.textContent=ends[s];b.append(small)
+        press(b,id===selected&&side===s)
+        b.onclick=()=>selectPoint(id,s)
+        return b
+      }))
+    }
+    $('pointInfo').textContent=handle.links.length>1?'Общая точка двигается у всех связанных костей.':side==='start'?'Перенесите точку, вокруг которой вращается деталь.':'Эта точка задаёт длину и направление кости. Она служит ручкой для поворота.'
+  }
+  on('boneSelect','change',e=>selectPoint(e.target.value,'start'))
+  for(const s in ends)click(s+'Point',()=>selectPoint(state().selected,s))
+  for(const [i,id] of ['pointX','pointY'].entries())on(id,'change',e=>{
+    const v=e.target.valueAsNumber
+    if(!Number.isFinite(v))return refresh()
+    adjust(()=>{
+      const h=point(),xy=h.pos.slice()
+      xy[i]=Motion.limit(v,-2048,2048)
+      h.move(state().p,...xy)
+    })
+  })
+  click('resetPoint',()=>adjust(()=>Points.clear(state().p,point().key)))
+  click('clearRig',()=>adjust(()=>{delete state().p.points}))
+  click('tryPose',()=>{
+    if(side==='end'){
+      const child=point().links.find(x=>x.side==='start')
+      if(child){select(child.id);side='start'}
+    }
+    $('poseMode').click()
+  })
+
+  function markedLayer(){
+    const {live}=state()
+    return live.layers.find(x=>x.id===part)
+  }
+  function selectLayer(id,scroll=true){
+    stop()
+    if(!state().live.layers.some(x=>x.id===id))return
+    part=id;makeVisible=scroll;layerPanel()
+  }
+  function layerPanel(){
+    const {live,p,at,selected}=state()
+    const rows=[...live.layers].reverse()
+    if(!rows.length)return
+    if(!markedLayer()){
+      const choice=rows.find(x=>x.id===selected)||rows.find(x=>x.node.dataset.joint===selected)||rows[0]
+      part=choice.id;makeVisible=true
+    }
+    const current=markedLayer(),i=rows.indexOf(current)
+    const visibleZ=Motion.depthAt(p,at)
+    const allEvents=p.keys.filter(k=>Object.hasOwn(k.depth||{},part))
+    const event=allEvents.filter(k=>k.at<=at).at(-1)
+    const key=p.keys.find(k=>k.at===at)
+    const list=$('layerList')
+    const signature=p.id+'-'+rows.map(x=>x.id).join(',')
+    if(list.dataset.list!==signature){
+      makeVisible=true
+      const y=list.scrollTop
+      list.dataset.list=signature
+      list.replaceChildren(...rows.map(r=>{
+        const b=document.createElement('button'),grip=document.createElement('i'),label=document.createElement('span'),val=document.createElement('small')
+        b.dataset.part=r.id
+        grip.innerHTML=icon('grip');grip.className='grip';grip.title='Перетащите для изменения порядка'
+        label.textContent=partName(p.id,r.id)
+        b.title=label.textContent
+        b.append(grip,label,val)
+        return b
+      }))
+      list.scrollTop=y
+    }
+    rows.forEach((r,j)=>{
+      const b=list.children[j]
+      press(b,r===current)
+      b.classList.toggle('custom',Object.hasOwn(visibleZ,r.id))
+      b.classList.toggle('keyed',Object.hasOwn(key?.depth||{},r.id))
+      b.lastChild.textContent=show(r.z)
+      r.node.classList.toggle('picked',r===current)
+    })
+    if(makeVisible){
+      const row=list.children[i]
+      if(row.offsetTop<list.scrollTop)list.scrollTop=row.offsetTop
+      else if(row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=row.offsetTop+row.offsetHeight-list.clientHeight
+      makeVisible=false
+    }
+    $('layerCount').textContent=rows.length
+    $('layerTitle').textContent=partName(p.id,part)
+    set('depthValue',show(current.z))
+    press($('frameDepth'),keyed);press($('clipDepth'),!keyed)
+    $('frameDepth').textContent='С кадра '+(at+1)
+    $('upLayer').disabled=$('front').disabled=i===0
+    $('downLayer').disabled=$('back').disabled=i===rows.length-1
+    $('clearLayers').disabled=!p.depth&&!p.keys.some(k=>k.depth)
+    $('resetLayer').disabled=keyed?!event:!allEvents.length&&p.depth?.[part]===undefined
+    $('resetLayer').title=keyed?'Вернуть Z клипа с этого кадра':'Вернуть исходный Z на всём клипе'
+    $('depthInfo').textContent=!keyed&&allEvents.length?'Правка заменит ключи Z этого слоя.':
+      event&&event.depth[part]!==null?'Z с кадра '+(event.at+1)+' · исходный '+current.auto:
+      'Исходный Z '+current.auto+' · выше значит ближе'
+  }
+  function setOrder(id,z){
+    makeVisible=true
+    adjust(()=>{const {p,at}=state();Motion.setDepth(p,at,id,z,keyed)})
+  }
+  function reorder(index){
+    const {live}=state()
+    const rows=[...live.layers].reverse()
+    const from=rows.findIndex(x=>x.id===part)
+    if(from<0||index<0||index>=rows.length||index===from)return
+    const item=rows.splice(from,1)[0]
+    const before=rows[index-1],after=rows[index]
+    let z=!before?Math.max(after.z+10,1000):!after?Math.min(before.z-10,-1000):Math.round((before.z+after.z)*500)/1000
+    if((!before||z<before.z)&&(!after||z>after.z)&&Math.abs(z)<=99999)return setOrder(part,z)
+    // Equal manual levels leave no gap. Allocate space just for the tied run.
+    rows.splice(index,0,item)
+    let lo=index,hi=index
+    while(lo>0&&rows[lo-1].z===before?.z)lo--
+    while(hi<rows.length-1&&rows[hi+1].z===after?.z)hi++
+    const top=rows[lo-1]?.z??99999,bottom=rows[hi+1]?.z??-99999
+    const step=Math.min(10,(top-bottom)/(hi-lo+2))
+    const first=Motion.limit((before?.z??after.z)+step*(index-lo),bottom+step*(hi-lo+1),top-step)
+    makeVisible=true
+    adjust(()=>{
+      const {p,at}=state()
+      for(let j=lo;j<=hi;j++)Motion.setDepth(p,at,rows[j].id,first-step*(j-lo),keyed)
+    })
+  }
+  click('clipDepth',()=>{stop();keyed=false;layerPanel()})
+  click('frameDepth',()=>{stop();keyed=true;layerPanel()})
+  click('clearLayers',()=>adjust(()=>{
+    const {p}=state()
+    delete p.depth
+    p.keys=p.keys.filter(k=>!k.depthOnly)
+    for(const k of p.keys)delete k.depth
+  }))
+  click('resetLayer',()=>setOrder(part,null))
+  on('depthValue','change',e=>{
+    const v=e.target.valueAsNumber
+    if(!Number.isFinite(v))return refresh()
+    setOrder(part,Motion.limit(v,-99999,99999))
+  })
+  for(const action of ['front','upLayer','downLayer','back'])click(action,()=>{
+    const rows=[...state().live.layers].reverse()
+    const i=rows.findIndex(x=>x.id===part)
+    reorder({front:0,back:rows.length-1,upLayer:i-1,downLayer:i+1}[action])
+  })
+  on('art','click',e=>{
+    if(state().mode!=='layers')return
+    const id=e.target.closest('g[data-part]')?.dataset.part
+    if(id)selectLayer(id)
+  })
+  const list=$('layerList')
+  on('layerList','click',e=>{
+    if(e.target.closest('.grip'))return
+    const row=e.target.closest('button[data-part]')
+    if(row)selectLayer(row.dataset.part,false)
+  })
+  on('layerList','pointerdown',e=>{
+    if(!e.target.closest('.grip')||drag||e.button!==0)return
+    e.preventDefault()
+    selectLayer(e.target.closest('button').dataset.part,false)
+    drag={pointer:e.pointerId,index:null}
+    list.setPointerCapture(e.pointerId)
+  })
+  on('layerList','pointermove',e=>{
+    if(!drag||e.pointerId!==drag.pointer)return
+    const r=list.getBoundingClientRect(),h=list.firstChild.offsetHeight
+    if(e.clientY<r.top+12)list.scrollTop-=h*.45
+    if(e.clientY>r.bottom-12)list.scrollTop+=h*.45
+    drag.index=Motion.limit(Math.floor((list.scrollTop+e.clientY-r.top)/h),0,list.children.length-1)
+    for(const [i,b] of [...list.children].entries())b.classList.toggle('drop',i===drag.index)
+  })
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])on('layerList',ev,e=>{
+    if(!drag||e.pointerId!==drag.pointer)return
+    const {index}=drag;drag=null
+    for(const b of list.children)b.classList.remove('drop')
+    if(ev==='pointerup'&&index!==null)reorder(index)
+  })
+  function view(){
+    const {mode}=state()
+    $('posePanel').hidden=mode==='rig'||mode==='layers'
+    $('rigPanel').hidden=mode!=='rig'
+    $('layersPanel').hidden=mode!=='layers'
+    $('board').dataset.mode=mode
+  }
+  function controls(){
+    const {mode}=state()
+    if(mode==='rig')rigPanel()
+    if(mode==='layers')layerPanel()
+  }
+  function reset(){
+    side='start';part=null;keyed=false;makeVisible=true
+  }
+  return {view,controls,drawPoints,activeSide,point,reset}
+}
+})()
+
+</script>
+<script>
 (function(){
 'use strict'
 const $=id=>document.getElementById(id)
@@ -4513,6 +5206,8 @@ const click=(id,fn)=>listen(id,'click',fn)
 const pressed=(el,state)=>el.setAttribute('aria-pressed',String(state))
 const fmt=n=>Number(n.toFixed(2))
 const val=(id,v)=>{if($(id).value!==String(v))$(id).value=v}
+const modes=['pose','rig','layers','move','view']
+const editing=installEditing({state:()=>({p,live,selected,at,mode}),select:id=>selected=id,adjust,refresh,stop,toast})
 function slider(id,v){
  const el=$(id);val(id,v)
  el.style.setProperty('--p',100*(Number(el.value)-Number(el.min))/(Number(el.max||100)-Number(el.min))+'%')
@@ -4552,7 +5247,7 @@ function choose(id){
   try{const saved=localStorage.getItem(storage(id));if(saved){const loaded=parse(saved,scenes);if(loaded.id===id)p=loaded}}catch{}
   at=0;history=[];future=[]
  }
- selected='head';mode='pose';copyBuffer=null;refresh()
+ selected='head';copyBuffer=null;editing.reset();refresh()
 }
 function stop(){
  if(!playing)return
@@ -4576,7 +5271,9 @@ function tick(){
  raf=requestAnimationFrame(tick)
 }
 const keyAt=()=>p.keys.find(k=>k.at===at)
-const prevKey=()=>p.keys.filter(k=>k.at<=at).at(-1)||(p.loop?p.keys.at(-1):p.keys[0])
+const poses=()=>p.keys.filter(k=>!k.depthOnly)
+const prevKey=()=>poses().filter(k=>k.at<=at).at(-1)||(p.loop?poses().at(-1):poses()[0])
+const deletable=()=>keyAt()&&(keyAt().depthOnly||poses().length>1||keyAt().depth)
 const setAt=i=>{stop();at=limit(Math.round(i),0,p.count-1);draw();controls()}
 function step(dir,key){
  if(!key)return setAt((at+dir+p.count)%p.count)
@@ -4587,10 +5284,10 @@ function poseEdit(fn){adjust(()=>{let temp=sample(p,at);fn(temp);put(p,at,temp)}
 function paintHandles(){
  const el=$('handles')
  el.replaceChildren()
- el.style.cursor=mode==='view'||playing?'default':'grab'
- if(playing||mode==='view')return
+ el.style.cursor=mode==='view'||playing?'default':mode==='rig'?'crosshair':'grab'
+ if(playing||mode==='view'||mode==='layers')return
+ if(mode==='rig')return editing.drawPoints(el)
  let lines='',dots='',chosen=''
- const clicked=live.byID.get(selected)
  const [x,y]=live.center
  if(mode==='pose')for(const [id,b] of live.byID){
     const active=selected===id,color=active?'#ff7b32':'#50e0c3'
@@ -4604,12 +5301,13 @@ function paintHandles(){
 function draw(){
  const scene=scenes[p.id],pose=sample(p,at),transparent=p.bg==='transparent'
  live=Rig.render(scene,p,at,pose,512,transparent)
+ if(!live.byID.has(selected))selected='head'
  $('art').replaceChildren(live.svg)
  $('board').classList.toggle('check',transparent)
  $('ghosts').replaceChildren()
- if(skin&&!playing&&p.keys.length>1){
-   const prev=p.keys.filter(k=>k.at<at).at(-1)||(p.loop?p.keys.at(-1):null)
-   const next=p.keys.find(k=>k.at>at)||(p.loop?p.keys[0]:null)
+ if(skin&&!playing&&poses().length>1){
+   const prev=poses().filter(k=>k.at<at).at(-1)||(p.loop?poses().at(-1):null)
+   const next=poses().find(k=>k.at>at)||(p.loop?poses()[0]:null)
    for(const k of new Set([prev,next])){
      if(!k||k.at===at)continue
      const g=Rig.render(scene,p,k.at,k.pose,512,true).svg
@@ -4624,6 +5322,8 @@ function draw(){
  val('frame',at+1)
  for(const node of $('keys').children)node.classList.toggle('active',Number(node.dataset.at)===at)
  $('tip').textContent=playing?'Просмотр · '+(at/p.fps).toLocaleString('ru',{maximumFractionDigits:2})+' с':
+ mode==='rig'?'Тяните за точку, чтобы изменить скелет':
+ mode==='layers'?'Нажмите на деталь или перетащите слой в списке':
  mode==='pose'?'Тяните за суставы для поворота, за ромб — для переноса':mode==='move'?'Перетащите героя по сцене':'Просмотр без скелета'
 }
 function controls(){
@@ -4642,11 +5342,13 @@ function controls(){
  slider('zoom',Math.round(p0.zoom*100));$('zoomVal').value=Math.round(p0.zoom*100)+'%'
  for(const k of ['blink','happy','look'])slider(k,Math.round(p0.expression[k]*100))
  val('curve',prevKey().curve)
- $('del').disabled=!keyAt()||p.keys.length===1
+ $('del').disabled=!deletable()
  $('paste').disabled=!copyBuffer
- $('add').title=keyAt()?'В этом кадре уже есть ключ':'Запомнить позу · K'
- $('keyCount').textContent='Ключей: '+p.keys.length+'  ·  '+(keyAt()?'Ключевой кадр':'Между ключами')
+ $('add').title=keyAt()&&!keyAt().depthOnly?'В этом кадре уже есть ключ позы':'Запомнить позу · K'
+ $('keyCount').textContent='Ключей: '+p.keys.length+'  ·  '+(keyAt()?.depthOnly?'Ключ Z':keyAt()?.depth?'Поза и Z':keyAt()?'Ключевой кадр':'Между ключами')
+ $('note').textContent=mode==='rig'?'Правки скелета действуют на весь клип':mode==='layers'?'Зелёная метка под ключом показывает смену Z':'Правки позы создают ключ автоматически'
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
+ editing.controls()
 }
 function lane(){
  const span=p.count/p.fps
@@ -4656,14 +5358,15 @@ function lane(){
  diamonds()
 }
 function diamonds(){
- $('keys').innerHTML=p.keys.map(k=>'<b data-at="'+k.at+'" class="'+(k.at===at?'active':'')+'" style="left:'+100*k.at/(p.count-1)+'%" title="Кадр '+(k.at+1)+'"></b>').join('')
+ $('keys').innerHTML=p.keys.map(k=>'<b data-at="'+k.at+'" class="'+(k.at===at?'active':'')+(k.depth?' hasDepth':'')+'" style="left:'+100*k.at/(p.count-1)+'%" title="Кадр '+(k.at+1)+(k.depth?' · Слои Z':'')+'"></b>').join('')
 }
 function refresh(){
  val('title',p.title);$('who').textContent=names[p.id]
  for(const b of $('cast').children)pressed(b,b.dataset.hero===p.id)
  for(const b of $('moves').children)pressed(b,b.dataset.action===p.action)
  pressed($('loop'),p.loop);pressed($('onion'),skin)
- for(const m of ['pose','move','view'])pressed($(m+'Mode'),m===mode)
+ for(const m of modes)pressed($(m+'Mode'),m===mode)
+ editing.view()
  const fixed=p.fixed!==null
  $('baseMode').textContent=fixed?'Поза':'Движение'
  pressed($('freeze'),fixed)
@@ -4699,7 +5402,7 @@ for(const b of document.querySelectorAll('[data-bg]')){
  if(b.dataset.bg!=='transparent')b.style.backgroundColor=b.dataset.bg
  b.onclick=()=>adjust(()=>p.bg=b.dataset.bg)
 }
-for(let m of ['pose','move','view'])click(m+'Mode',()=>{stop();mode=m;refresh()})
+for(let m of modes)click(m+'Mode',()=>{stop();mode=m;refresh()})
 click('onion',()=>{skin=!skin;refresh()})
 click('full',()=>{document.body.classList.toggle('expanded');fit()})
 click('help',()=>{stop();$('manual').showModal()})
@@ -4710,9 +5413,15 @@ click('center',()=>poseEdit(temp=>{temp.x=0;temp.y=0;temp.zoom=1}))
 click('zero',()=>poseEdit(temp=>delete temp.angles[selected]))
 click('clearPose',()=>adjust(()=>put(p,at,clean())))
 click('add',()=>{adjust(()=>put(p,at,sample(p,at)));toast('Ключ · кадр '+(at+1))})
-click('copy',()=>{stop();copyBuffer=plain({pose:sample(p,at),curve:prevKey().curve});controls();toast('Правки позы скопированы')})
-click('paste',()=>{if(copyBuffer)adjust(()=>put(p,at,copyBuffer.pose,copyBuffer.curve))})
-click('del',()=>{if(keyAt()&&p.keys.length>1)adjust(()=>p.keys=p.keys.filter(k=>k.at!==at))})
+click('copy',()=>{stop();copyBuffer=plain({pose:sample(p,at),curve:prevKey().curve,depth:keyAt()?.depth});controls();toast(copyBuffer.depth?'Поза и ключи Z скопированы':'Правки позы скопированы')})
+click('paste',()=>{if(copyBuffer)adjust(()=>{
+ const key=put(p,at,copyBuffer.pose,copyBuffer.curve)
+ if(copyBuffer.depth)key.depth=plain(copyBuffer.depth)
+})})
+click('del',()=>{if(deletable())adjust(()=>{
+ if(!keyAt().depthOnly&&poses().length===1)delete keyAt().depth
+ else p.keys=p.keys.filter(k=>k.at!==at)
+})})
 click('prev',()=>step(-1));click('next',()=>step(1));click('play',toggle)
 click('loop',()=>adjust(()=>p.loop=!p.loop))
 listen('joint','change',e=>{stop();selected=e.target.value;mode='pose';refresh()})
@@ -4759,13 +5468,24 @@ function coords(e){
 }
 const angleAt=(pt,pivot)=>Math.atan2(pt[1]-pivot[1],pt[0]-pivot[0])*180/Math.PI
 listen('handles','pointerdown',e=>{
- if(e.button!==0||gesture||mode==='view')return
- const id=mode==='move'?'root':e.target.closest('[data-id]')?.dataset.id||'root'
+ if(e.button!==0||gesture||mode==='view'||mode==='layers')return
+ const target=e.target.closest('[data-id]')
+ const id=mode==='move'?'root':target?.dataset.id||'root'
+ if(mode==='rig'&&!target)return
  $('board').focus({preventScroll:true})
  stop();e.preventDefault()
  const node=live.byID.get(id)
  if(node)selected=id
  const start=coords(e),temp=sample(p,at)
+ if(mode==='rig'){
+   editing.activeSide(target.dataset.end||'start')
+   if(target.dataset.end){
+     gesture={pointer:e.pointerId,start,from:snap(),point:editing.point()}
+     $('handles').setPointerCapture(e.pointerId)
+   }
+   paintHandles();controls()
+   return
+ }
  gesture={pointer:e.pointerId,start,from:snap(),id,node,pose:temp,last:node?angleAt(start,node.base):0,spin:0}
  $('handles').setPointerCapture(e.pointerId)
  paintHandles();controls()
@@ -4776,6 +5496,13 @@ listen('handles','pointermove',e=>{
  const now=coords(e),dx=now[0]-g.start[0],dy=now[1]-g.start[1]
  if(!g.moved&&Math.hypot(dx,dy)<.6)return
  g.moved=true
+ if(g.point){
+   let x=g.point.pos[0]+dx,y=g.point.pos[1]+dy
+   if(e.shiftKey){x=Math.round(x/5)*5;y=Math.round(y/5)*5}
+   g.point.move(p,x,y)
+   draw();controls()
+   return
+ }
  const temp=plain(g.pose)
  if(!g.node){
    temp.x=limit(fmt(g.pose.x+dx),-640,640);temp.y=limit(fmt(g.pose.y+dy),-640,640)
@@ -4832,8 +5559,11 @@ for(const kind of ['snapshot','blank'])click(kind,()=>{
    p.fixed=capture?(prev.fixed??pos/prev.count):0
    p.fps=prev.fps;p.count=p.fps*2
    p.bg=prev.bg
+   if(prev.points)p.points=plain(prev.points)
+   const z=capture?Motion.depthAt(prev,pos):prev.depth
+   if(z&&Object.keys(z).length)p.depth=plain(z)
    if(capture)p.keys[0].pose=sample(prev,pos)
-   mode='pose';selected='head';at=0
+   mode='pose';selected='head';at=0;editing.reset()
  })
  toast('Перейдите на другой кадр и измените позу')
 })
@@ -4852,7 +5582,7 @@ listen('file','change',async e=>{
  try{
    if(file.size>15e6)throw Error('Файл проекта слишком большой')
    const loaded=parse(await file.text(),scenes)
-   choose(loaded.id)
+   mode='pose';choose(loaded.id)
    adjust(()=>{p=loaded;at=0})
    toast('Проект открыт')
  }catch(err){toast(err.message)}
@@ -4860,6 +5590,7 @@ listen('file','change',async e=>{
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]')||gesture)return
  const mod=e.ctrlKey||e.metaKey
+ if(e.code==='Enter'&&e.target.matches('input[type=number]')){e.target.blur();e.preventDefault();return}
  if(e.code==='Escape'){document.body.classList.remove('expanded');fit();return}
  if(mod&&e.code==='KeyS'){e.preventDefault();document.activeElement?.blur();$('save').click();return}
  if(e.target.matches('input,select,textarea'))return

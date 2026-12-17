@@ -42,8 +42,10 @@ function bind(id,name,b){
   if(['face','grin','mouth','eye','ear','brows','brows-and-nose','hairpin','blush','headphone','headband','hair-curl','hair-back','hair-temple','hair-front','hair-bangs','fringe','glasses','stitches','yawn','cheek','teardrop','horn'].includes(type))return ['head']
   return ['torso']
 }
-function setup(bones,pose){
-  const bindRoot=bones.find(b=>b.id==='torso').start
+function setup(original,pose,proj){
+  const {bones,refs}=Points.resolve(original,proj.points,proj.action==='left')
+  // Keep the zoom centre fixed when the user edits the root joint.
+  const bindRoot=original.find(b=>b.id==='torso').start
   const mat=identity().translate(pose.x+bindRoot[0],pose.y+bindRoot[1]).scale(pose.zoom).translate(-bindRoot[0],-bindRoot[1])
   const index=new Map(bones.map(b=>[b.id,b]))
   const byID=new Map()
@@ -59,7 +61,7 @@ function setup(bones,pose){
     return rec
   }
   for(const key of index.keys())place(key)
-  return {byID,center:getXY(mat,bindRoot),matrix:mat}
+  return {byID,refs,center:byID.get('torso').base,matrix:mat}
 }
 function svgTransform(node,cache){
   if(cache.has(node))return cache.get(node)
@@ -81,7 +83,7 @@ function render(scene,proj,frame,pose,side=512,clean=false){
     const x=230+(t>=.84?43:z.ix-z.cx),y=422+(t>=.84?-27:z.iy-z.gy)
     raw.bones.push({id:'star',start:[x,y],end:[x,y-24],parent:null})
   }
-  const skeleton=setup(raw.bones,pose)
+  const skeleton=setup(raw.bones,pose,proj)
   const el=document.createElement('div')
   el.innerHTML=raw.svg
   const svg=el.firstElementChild
@@ -113,7 +115,8 @@ function render(scene,proj,frame,pose,side=512,clean=false){
       shadow.setAttribute('opacity',String(1-.8*lift))
     }
   }
-  return {...skeleton,svg}
+  const layers=Depth.apply(svg,Motion.depthAt(proj,frame))
+  return {...skeleton,svg,layers}
 }
 globalThis.Rig={render,label,bind,getXY}
 })()

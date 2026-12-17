@@ -15,7 +15,9 @@ function create(id,title,scene,action='idle'){
     fixed:null,keys:[{at:0,curve:'ease',pose:clean()}]}
 }
 function sample(project,at){
-  const {keys,count,loop}=project
+  const {count,loop}=project
+  // A Z event between two pose keys must not restart their easing curve.
+  const keys=project.keys.filter(k=>!k.depthOnly)
   const exact=keys.find(k=>k.at===at)
   if(exact)return plain(exact.pose)
   let after=keys.findIndex(k=>k.at>at)
@@ -40,11 +42,12 @@ function put(project,at,pose,curve){
   const keys=project.keys
   let key=keys.find(k=>k.at===at)
   if(!key){
-    key={at,curve:curve||[...keys].reverse().find(k=>k.at<at)?.curve||'ease'}
+    key={at,curve:curve||[...keys].reverse().find(k=>!k.depthOnly&&k.at<at)?.curve||'ease'}
     keys.push(key)
     keys.sort((a,b)=>a.at-b.at)
   }
   if(curve)key.curve=curve
+  delete key.depthOnly
   key.pose=plain(pose)
   return key
 }
@@ -56,6 +59,55 @@ function resize(p,n){
     start=key.at+1
   })
   p.count=n
+}
+// Draw order changes are discrete. A null event releases this part back to
+// the clip's default depth, independent of the other animated layers.
+function depthAt(p,at){
+  const result={...p.depth}
+  for(const key of p.keys){
+    if(key.at>at)break
+    if(!key.depth)continue
+    for(const [id,z] of Object.entries(key.depth)){
+      if(z!==null)result[id]=z
+      else if(p.depth?.[id]!==undefined)result[id]=p.depth[id]
+      else delete result[id]
+    }
+  }
+  return result
+}
+function setDepth(p,at,id,value,keyed){
+  const clear=owner=>{
+    if(!owner.depth)return
+    delete owner.depth[id]
+    if(!Object.keys(owner.depth).length)delete owner.depth
+  }
+  if(!keyed){
+    for(const k of p.keys)clear(k)
+    p.keys=p.keys.filter(k=>!k.depthOnly||k.depth)
+    if(value===null)clear(p)
+    else (p.depth??={})[id]=value
+    return
+  }
+  let k=p.keys.find(k=>k.at===at)
+  if(!k){
+    k=put(p,at,sample(p,at))
+    k.depthOnly=true
+  }
+  ;(k.depth??={})[id]=value
+}
+function readMap(input,kind){
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length>128)throw Error('Неверные настройки скелета или слоёв')
+  const result={}
+  for(const [k,v] of Object.entries(input)){
+    if(kind==='points'){
+      if(!/^[a-z][a-z-]{0,40}\.(start|end)$/.test(k)||!Array.isArray(v)||v.length!==2)throw Error('Неверная точка скелета')
+      result[k]=v.map(x=>number(x,-4096,4096))
+    }else{
+      if(!/^[a-z][a-z-]{0,40}$/.test(k)||['constructor','prototype'].includes(k))throw Error('Неверное имя слоя')
+      result[k]=v===null&&kind==='event'?null:number(v,-99999,99999)
+    }
+  }
+  return result
 }
 function parse(raw,actors){
   let x
@@ -77,11 +129,18 @@ function parse(raw,actors){
       pose.angles[name]=number(value,-720,720)
     }
     for(const key of ['blink','happy','look'])pose.expression[key]=number(s.expression[key],key==='look'?-1:0,1)
-    return {at:k.at,curve:k.curve,pose}
+    const key={at:k.at,curve:k.curve,pose}
+    if(k.depth!==undefined)key.depth=readMap(k.depth,'event')
+    if(k.depthOnly===true&&key.depth)key.depthOnly=true
+    return key
   })
+  if(keys.every(k=>k.depthOnly))throw Error('Нужен хотя бы один ключ позы')
   if(typeof x.bg!=='string'||!/^([#][0-9a-f]{6}|transparent)$/i.test(x.bg))throw Error('Неизвестный фон')
-  return {format:signature,version:1,id:x.id,title:String(x.title||'Моя анимация').slice(0,64),action:x.action,
+  const project={format:signature,version:1,id:x.id,title:String(x.title||'Моя анимация').slice(0,64),action:x.action,
     count:x.count,fps:x.fps,loop:Boolean(x.loop),bg:x.bg.toLowerCase(),fixed:x.fixed===null?null:number(x.fixed,0,1),keys}
+  if(x.points!==undefined)project.points=readMap(x.points,'points')
+  if(x.depth!==undefined)project.depth=readMap(x.depth,'depth')
+  return project
 }
-globalThis.Motion={moves,clean,plain,limit,speed,palette,curves,create,sample,put,resize,parse}
+globalThis.Motion={moves,clean,plain,limit,speed,palette,curves,create,sample,put,resize,parse,depthAt,setDepth}
 })()
